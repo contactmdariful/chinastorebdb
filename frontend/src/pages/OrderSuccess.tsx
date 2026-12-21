@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { readCheckoutSuccess, type CheckoutSuccessSummary } from '@/lib/checkoutSuccessCache';
 import { supabase } from '@/integrations/supabase/client';
-import Layout from '@/components/layout/Layout';
-import OrderSuccessView from '@/components/checkout/OrderSuccessView';
+import LandingThankYou, { ThankYouShell } from '@/components/checkout/LandingThankYou';
 import SEOHead from '@/components/common/SEOHead';
 
 interface OrderData {
@@ -16,6 +15,7 @@ interface OrderData {
   subtotal?: number;
   shippingCost?: number;
   total: number;
+  paid?: boolean;
   shippingZone?: 'inside_dhaka' | 'outside_dhaka';
 }
 
@@ -67,6 +67,7 @@ const OrderSuccess = () => {
             subtotal: order.subtotal,
             shippingCost: order.shipping_cost,
             total: order.total,
+            paid: order.payment_status === 'paid',
             shippingZone: order.shipping_zone as 'inside_dhaka' | 'outside_dhaka',
           });
         }
@@ -81,40 +82,34 @@ const OrderSuccess = () => {
 
   if (loading) {
     return (
-      <Layout>
-      <SEOHead title="Order Confirmed - ChinaStoreBD" canonicalPath="/order-success" noindex />
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        </div>
-      </Layout>
+      <ThankYouShell>
+        <SEOHead title="Order Confirmed - ChinaStoreBD" canonicalPath="/order-success" noindex />
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </ThankYouShell>
     );
   }
 
   if (!orderData) {
     return (
-      <Layout>
-        <div className="flex min-h-[60vh] items-center justify-center text-muted-foreground">
-          We could not find that order.
-        </div>
-      </Layout>
+      <ThankYouShell>
+        <p className="text-center">এই অর্ডারটি খুঁজে পাওয়া যায়নি।</p>
+      </ThankYouShell>
     );
   }
 
   return (
-    <Layout hideMobileNav>
-      <OrderSuccessView
-        orderNumber={orderData.orderNumber}
-        orderId={orderData.orderId}
-        customerName={orderData.customerName}
-        customerPhone={orderData.customerPhone}
-        customerAddress={orderData.customerAddress}
-        items={orderData.items}
-        subtotal={orderData.subtotal}
-        shippingCost={orderData.shippingCost}
-        total={orderData.total}
-        shippingZone={orderData.shippingZone}
-      />
-    </Layout>
+    <LandingThankYou
+      orderNumber={orderData.orderNumber}
+      orderId={orderData.orderId}
+      customerName={orderData.customerName}
+      customerPhone={orderData.customerPhone}
+      customerAddress={orderData.customerAddress}
+      items={orderData.items}
+      shippingCost={orderData.shippingCost}
+      total={orderData.total}
+      paid={orderData.paid}
+      shippingZone={orderData.shippingZone}
+    />
   );
 };
 
