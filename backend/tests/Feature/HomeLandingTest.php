@@ -194,7 +194,7 @@ class HomeLandingTest extends TestCase
 
         $section = json_decode((string) DB::table('landing_pages')->where('id', $id)->value('content'), true)['sections'][0];
         $w = $section['columns'][0]['widgets'];
-        $this->assertSame(['padT' => 18, 'padB' => 18], $section['style']['m']);
+        $this->assertEquals(['padT' => 18, 'padB' => 18], $section['style']['m']); // MySQL JSON reorders keys
         $this->assertSame([50, 32], [$w[0]['style']['size'], $w[0]['style']['m']['size']]);
         $this->assertSame(21, $w[1]['style']['m']['size']);
     }
