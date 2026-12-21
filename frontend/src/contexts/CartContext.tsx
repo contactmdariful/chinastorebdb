@@ -1,6 +1,7 @@
 import { createStableContext } from '@/lib/stableContext';
 import React, { useContext, useState, ReactNode, useCallback, useEffect, useRef } from 'react';
 import { trackMetaEvent } from '@/lib/metaPixel';
+import { trackAd } from '@/lib/trackingHub';
 import { applyCartAddition } from '@/lib/cartAddition';
 import { lineTotal, normalizeTiers } from '@/lib/quantityTiers';
 import { supabase } from '@/integrations/supabase/client';
@@ -87,9 +88,10 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   },[]);
   useEffect(()=>{
     const events=additions.current.splice(0);
-    for(const {item,added} of events)void trackMetaEvent('AddToCart',{
+    for(const {item,added} of events){void trackMetaEvent('AddToCart',{
       content_ids:[item.productId],value:item.price*added,currency:'BDT',num_items:added,
     });
+    trackAd('add_to_cart',{value:item.price*added,items:[{id:item.productId,name:item.productName,price:item.price,quantity:added}]});}
   },[items]);
   const [isCheckoutOpen, setCheckoutOpen] = useState(false);
 

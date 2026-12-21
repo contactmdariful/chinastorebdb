@@ -85,6 +85,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { title: 'Meta Pixel & CAPI', url: '/admin/settings?tab=meta-tracking', perm: 'settings.view' },
       { title: 'Meta events', url: '/admin/meta-events' },
       { title: 'Microsoft Clarity', url: '/admin/settings?tab=clarity', perm: 'settings.view' },
+      { title: 'Tracking hub', url: '/admin/settings?tab=tracking-hub', perm: 'settings.view' },
       { title: 'Banners', url: '/admin/banners', perm: 'content.view' },
     ],
   },

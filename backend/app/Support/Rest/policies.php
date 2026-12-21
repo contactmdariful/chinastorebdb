@@ -47,7 +47,7 @@ return [
         'read' => 'staff', 'write' => 'staff',
         'public_read_where' => [['key', 'in', ['announcement_bar', 'site_info', 'shipping_rates', 'single_quantity_mode',
             'advance_payment_config', 'order_limit_config', 'meta_tracking_config', 'payment_gateway_public',
-            'clarity_config', 'purchase_info']]],
+            'clarity_config', 'purchase_info', 'tracking_hub']]],
     ],
     'theme_settings' => ['read' => 'public', 'write' => 'admin'],
     'storefront_revision' => ['read' => 'public', 'write' => 'none', 'public_read_where' => [['id', '=', 1]]],

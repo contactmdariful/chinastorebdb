@@ -16,6 +16,7 @@ use App\Functions\LowStockNotification;
 use App\Functions\ManageTeam;
 use App\Functions\OrderLock;
 use App\Functions\PaymentGateway;
+use App\Functions\TiktokEvents;
 use App\Functions\Uddoktapay;
 use App\Functions\CheckCourierHistory;
 use App\Functions\CheckDuplicateOrder;
@@ -68,6 +69,7 @@ class FunctionsController extends Controller
         'order-lock' => OrderLock::class,
         'uddoktapay' => Uddoktapay::class,
         'payment-gateway' => PaymentGateway::class,
+        'tiktok-events' => TiktokEvents::class,
         'low-stock-notification' => LowStockNotification::class,
         'generate-sitemap' => GenerateSitemap::class,
         'generate-product-feed' => GenerateProductFeed::class,
@@ -94,6 +96,7 @@ class FunctionsController extends Controller
         'meta-pixel-test' => 20,
         'meta-capi' => 900,
         'payment-gateway' => 60,
+        'tiktok-events' => 240,
     ];
 
     public function handle(Request $request, string $name, string $subpath = ''): Response

@@ -14,6 +14,7 @@ import { syncClarity } from "@/lib/clarity";
 import { useClarityConfig } from "@/lib/storeSettings";
 import { useAuth } from "@/contexts/AuthContext";
 import { markStaffDevice } from "@/lib/clarity";
+import { syncTrackingHub, useTrackingHubConfig } from "@/lib/trackingHub";
 const MetaTrackingRoot = () => { useMetaTracking(); return null; };
 const ClarityRoot = () => {
   const { pathname } = useLocation();
@@ -23,6 +24,15 @@ const ClarityRoot = () => {
   const id = clarity?.enabled ? clarity.project_id : '';
   useEffect(() => { if (staff) markStaffDevice(); }, [staff]);
   useEffect(() => { void syncClarity(pathname, id); }, [pathname, id, staff]);
+  return null;
+};
+
+const TrackingHubRoot = () => {
+  const { pathname } = useLocation();
+  const { data: hub } = useTrackingHubConfig();
+  const { isAdmin, isStaff, isSuperAdmin } = useAuth();
+  const staff = isAdmin || isStaff || isSuperAdmin;
+  useEffect(() => { if (hub) void syncTrackingHub(pathname, hub); }, [pathname, hub, staff]);
   return null;
 };
 
@@ -193,6 +203,7 @@ const App = () => (
                 <ScrollToTop />
                 <MetaTrackingRoot />
                 <ClarityRoot />
+                <TrackingHubRoot />
                 <AppErrorBoundary>
                 <Suspense fallback={<RouteFallback />}>
                   <Routes>
