@@ -40,7 +40,7 @@ interface PrintableInvoiceProps {
 const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
   ({ order, orderItems, siteInfo, courierName, regularDelivery }, ref) => {
 
-    const storeName = siteInfo?.name_en || 'Zabely.com';
+    const storeName = siteInfo?.name_en || 'ChinaStoreBD';
     const logoUrl = siteInfo?.header_logo_url || siteInfo?.logo_url || siteInfo?.square_logo_url;
     const n = (v: unknown) => Number(v || 0);
     const tk = (v: number) => `৳${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;

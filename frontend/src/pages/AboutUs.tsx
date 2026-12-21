@@ -37,7 +37,7 @@ const AboutUs = () => {
   const { data: footerSettings } = useFooterSettings();
   const { data: siteInfo } = useSiteInfo();
 
-  const siteName = siteInfo?.name_en || 'Zabely.com';
+  const siteName = siteInfo?.name_en || 'ChinaStoreBD';
   const title = page?.title_en || 'About Us';
   const content = page?.content_en ? DOMPurify.sanitize(page.content_en) : '';
 

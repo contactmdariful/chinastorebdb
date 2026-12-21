@@ -67,7 +67,7 @@ final class CourierApi
                 'item_quantity' => 1,
                 'item_weight' => self::or($req['item_weight'] ?? null, 0.5),
                 'amount_to_collect' => $req['amount_to_collect'] ?? null,
-                'item_description' => self::or($req['item_description'] ?? null, 'Zabely.com Items'),
+                'item_description' => self::or($req['item_description'] ?? null, 'ChinaStoreBD Items'),
             ]);
         if (! $r->successful()) {
             throw new \RuntimeException('Pathao order creation failed: '.$r->body());
@@ -158,7 +158,7 @@ final class CourierApi
                 'value' => self::js($amount),
                 'pickup_store_id' => self::or($req['store_id'] ?? null, ''),
                 'parcel_details_json' => json_encode([[
-                    'name' => self::or($req['item_description'] ?? null, 'Zabely.com Items'),
+                    'name' => self::or($req['item_description'] ?? null, 'ChinaStoreBD Items'),
                     'category' => 'Fashion', 'value' => $amount,
                 ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ]);

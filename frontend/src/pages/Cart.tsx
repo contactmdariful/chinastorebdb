@@ -15,7 +15,7 @@ const Cart = () => {
 
   return (
     <Layout>
-      <SEOHead title="Shopping Cart - Zabely.com" canonicalPath="/cart" noindex />
+      <SEOHead title="Shopping Cart - ChinaStoreBD" canonicalPath="/cart" noindex />
       <div className="page-header-minimal">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="font-bold text-foreground flex items-center gap-3">

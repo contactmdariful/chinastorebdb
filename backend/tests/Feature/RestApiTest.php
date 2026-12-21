@@ -212,8 +212,8 @@ class RestApiTest extends TestCase
     {
         $h = $this->staff();
         $this->withHeaders($h + ['Prefer' => 'resolution=merge-duplicates,return=representation'])
-            ->postJson($this->q('site_settings', ['on_conflict' => 'key', 'select' => 'key,value']), ['key' => 'site_info', 'value' => ['name' => 'Zabely.com']])
-            ->assertStatus(201)->assertExactJson([['key' => 'site_info', 'value' => ['name' => 'Zabely.com']]]);
+            ->postJson($this->q('site_settings', ['on_conflict' => 'key', 'select' => 'key,value']), ['key' => 'site_info', 'value' => ['name' => 'ChinaStoreBD']])
+            ->assertStatus(201)->assertExactJson([['key' => 'site_info', 'value' => ['name' => 'ChinaStoreBD']]]);
         $this->assertSame(2, DB::table('site_settings')->count());
 
         $this->withHeaders($h + ['Prefer' => 'return=representation'])->deleteJson($this->q('product_images', ['image_url' => 'eq.c.jpg']))

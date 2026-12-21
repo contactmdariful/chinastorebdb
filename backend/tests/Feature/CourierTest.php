@@ -106,7 +106,7 @@ class CourierTest extends TestCase
         $this->book(['courier_code' => 'redx'])->assertOk()->assertJson(['consignment_id' => '25115566']);
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'redx') && $r->hasHeader('API-ACCESS-TOKEN', 'Bearer RX-TOKEN')
             && $r['cash_collection_amount'] === '1060' && $r['parcel_weight'] === '500' && $r['delivery_area'] === 'Dhaka'
-            && json_decode($r['parcel_details_json'], true) === [['name' => 'Zabely.com Items', 'category' => 'Fashion', 'value' => 1060]]);
+            && json_decode($r['parcel_details_json'], true) === [['name' => 'ChinaStoreBD Items', 'category' => 'Fashion', 'value' => 1060]]);
     }
 
     public function test_tracking(): void

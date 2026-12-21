@@ -109,7 +109,7 @@ const CustomerDashboard = () => {
   if (authLoading) {
     return (
       <Layout>
-      <SEOHead title="My Account - Zabely.com" canonicalPath="/my-orders" noindex />
+      <SEOHead title="My Account - ChinaStoreBD" canonicalPath="/my-orders" noindex />
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>

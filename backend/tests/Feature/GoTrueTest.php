@@ -42,7 +42,7 @@ class GoTrueTest extends TestCase
     public function test_sign_in_returns_a_supabase_session_with_a_decodable_jwt(): void
     {
         $u = $this->supabaseUser();
-        $res = $this->signIn('Admin@Zabely.com')->assertOk()
+        $res = $this->signIn('Admin@chinastorebdb.com')->assertOk()
             ->assertJsonStructure(['access_token', 'token_type', 'expires_in', 'expires_at', 'refresh_token',
                 'user' => ['id', 'aud', 'role', 'email', 'app_metadata', 'user_metadata', 'created_at']])
             ->assertJsonPath('token_type', 'bearer')

@@ -82,7 +82,7 @@ const OrderSuccess = () => {
   if (loading) {
     return (
       <Layout>
-      <SEOHead title="Order Confirmed - Zabely.com" canonicalPath="/order-success" noindex />
+      <SEOHead title="Order Confirmed - ChinaStoreBD" canonicalPath="/order-success" noindex />
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
         </div>

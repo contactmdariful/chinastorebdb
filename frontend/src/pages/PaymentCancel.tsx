@@ -86,7 +86,7 @@ const PaymentCancel = () => {
 
   return (
     <Layout>
-      <SEOHead title="Payment Cancelled - Zabely.com" canonicalPath="/payment-cancel" noindex />
+      <SEOHead title="Payment Cancelled - ChinaStoreBD" canonicalPath="/payment-cancel" noindex />
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-12">
         <div className="max-w-2xl mx-auto space-y-6">
           

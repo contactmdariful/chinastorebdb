@@ -25,7 +25,7 @@ export default function LabelPrintDialog({ orders, open, onOpenChange }: { order
     setBusy(true);
     rememberLabelSize(size);
     try {
-      const n = await printShippingLabels(w, booked, size, { name: site?.name_en || 'Zabely.com', phone: site?.phone });
+      const n = await printShippingLabels(w, booked, size, { name: site?.name_en || 'ChinaStoreBD', phone: site?.phone });
       toast({ title: `${n} label${n === 1 ? '' : 's'} ready to print` });
       onOpenChange(false);
     } catch (e) {

@@ -1,6 +1,6 @@
-# Zabely.com — self-hosted (React + Laravel + MySQL on cPanel)
+# ChinaStoreBD — self-hosted (React + Laravel + MySQL on cPanel)
 
-The same Zabely.com website — same design, same pages, same features — moved off Lovable/Supabase onto
+The same ChinaStoreBD website — same design, same pages, same features — moved off Lovable/Supabase onto
 your own hosting.
 
 | Part | Before | Now |

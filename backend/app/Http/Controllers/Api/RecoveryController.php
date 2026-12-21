@@ -42,10 +42,10 @@ class RecoveryController extends Controller
             $link = rtrim((string) config('app.url'), '/').'/auth/v1/verify?'.http_build_query(['token' => $token, 'type' => 'recovery',
                 'redirect_to' => self::safeRedirect($request->query('redirect_to'))]);
             try {
-                Mail::raw("Zabely.com — reset your password\n\nOpen this link to choose a new password (valid for one hour, works once):\n\n$link\n\n"
+                Mail::raw("ChinaStoreBD — reset your password\n\nOpen this link to choose a new password (valid for one hour, works once):\n\n$link\n\n"
                     ."If you did not ask for this, ignore this e-mail; your password stays the same.\n\n"
                     ."পাসওয়ার্ড রিসেট করতে উপরের লিংকটি খুলুন (১ ঘণ্টা কার্যকর)। আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন।",
-                    fn ($m) => $m->to($user->email)->subject('Reset your Zabely.com password'));
+                    fn ($m) => $m->to($user->email)->subject('Reset your ChinaStoreBD password'));
             } catch (\Throwable $e) {
                 Log::error('AUTH_RECOVER_MAIL', ['error' => $e->getMessage()]);
 

@@ -23,7 +23,7 @@ class LandingPageTrackingTest extends TestCase
         Cache::flush();
         $this->dir = sys_get_temp_dir().'/zb-public-'.Str::random(6);
         mkdir($this->dir.'/.vite', 0777, true);
-        file_put_contents($this->dir.'/index.html', '<!doctype html><html lang="bn"><head><meta charset="UTF-8" /><title>Zabely.com – Online Shopping</title>'
+        file_put_contents($this->dir.'/index.html', '<!doctype html><html lang="bn"><head><meta charset="UTF-8" /><title>ChinaStoreBD – Online Shopping</title>'
             .'<meta name="description" content="home"><meta property="og:type" content="website" /><meta property="og:url" content="https://chinastorebdb.com/" />'
             .'<meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:image" content="https://chinastorebdb.com/og.png" />'
             .'<link rel="canonical" href="https://chinastorebdb.com/" /><script type="module" src="/assets/index-a.js"></script></head><body><div id="root"></div></body></html>');

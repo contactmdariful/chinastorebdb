@@ -63,8 +63,8 @@ export default defineConfig(({ mode }) => ({
       // cached icon would hide a new favicon).
       includeAssets: [],
       manifest: {
-        name: "Zabely.com – Online Shopping",
-        short_name: "Zabely.com",
+        name: "ChinaStoreBD – Online Shopping",
+        short_name: "ChinaStoreBD",
         description: "আপনার পছন্দের পণ্য কিনুন সেরা দামে",
         theme_color: "#7C3AED",
         background_color: "#f8f9fb",

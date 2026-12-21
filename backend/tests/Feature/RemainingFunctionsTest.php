@@ -155,7 +155,7 @@ class RemainingFunctionsTest extends TestCase
         $admin = $this->user('admin');
         $this->fn('manage-team', ['action' => 'invite'], $this->user('staff')['h'])->assertStatus(403);
         $this->fn('manage-team', ['action' => 'invite', 'email' => 'new@chinastorebdb.com', 'password' => 'Team1234', 'role' => 'super_admin'], $admin['h'])->assertStatus(403);
-        $r = $this->fn('manage-team', ['action' => 'invite', 'email' => 'New@Zabely.com', 'password' => 'Team1234', 'role' => 'staff'], $admin['h'])->assertOk();
+        $r = $this->fn('manage-team', ['action' => 'invite', 'email' => 'New@chinastorebdb.com', 'password' => 'Team1234', 'role' => 'staff'], $admin['h'])->assertOk();
         $uid = $r->json('user_id');
         $this->assertSame(['New', 'New', 1], array_values((array) DB::table('team_profiles')->where('user_id', $uid)->first(['full_name', 'display_name', 'is_active'])));
         $this->assertNotNull($this->signIn('new@chinastorebdb.com', 'Team1234'));

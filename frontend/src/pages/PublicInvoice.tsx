@@ -56,7 +56,7 @@ const PublicInvoice = () => {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-muted/30">
-      <SEOHead title="Invoice - Zabely.com" canonicalPath="/invoice" noindex />
+      <SEOHead title="Invoice - ChinaStoreBD" canonicalPath="/invoice" noindex />
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );

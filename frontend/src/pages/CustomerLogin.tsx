@@ -254,7 +254,7 @@ const CustomerLogin = () => {
   if (view === 'password-setup') {
     return (
       <Layout>
-      <SEOHead title="Customer Login - Zabely.com" canonicalPath="/customer/login" noindex />
+      <SEOHead title="Customer Login - ChinaStoreBD" canonicalPath="/customer/login" noindex />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="max-w-md mx-auto">
             <Card>

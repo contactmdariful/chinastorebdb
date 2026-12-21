@@ -1074,7 +1074,7 @@ const Settings = () => {
                           id="name-en"
                           value={nameEn}
                           onChange={(e) => setNameEn(e.target.value)}
-                          placeholder="Zabely.com"
+                          placeholder="ChinaStoreBD"
                         />
                       </div>
                     </div>

@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 import { useMetaTrackingConfig } from '@/hooks/useMetaTrackingConfig';
 
 const DEFAULT_SITE_URL = 'https://chinastorebdb.com';
-const SITE_NAME = 'Zabely.com';
-const DEFAULT_TITLE = 'Zabely.com | Online Shopping in Bangladesh';
+const SITE_NAME = 'ChinaStoreBD';
+const DEFAULT_TITLE = 'ChinaStoreBD | Online Shopping in Bangladesh';
 const DEFAULT_DESCRIPTION =
-  'Zabely.com — Shop quality products at the best prices with fast delivery across Bangladesh.';
+  'ChinaStoreBD — Shop quality products at the best prices with fast delivery across Bangladesh.';
 const MAX_DESCRIPTION_LENGTH = 160;
 
 interface SEOHeadProps {
@@ -18,7 +18,7 @@ interface SEOHeadProps {
   noindex?: boolean;
 }
 
-/** Ensure "… | Zabely.com" suffix without duplicating it. */
+/** Ensure "… | ChinaStoreBD" suffix without duplicating it. */
 const formatTitle = (raw?: string): string => {
   const base = (raw && raw.trim()) || '';
   if (!base) return DEFAULT_TITLE;

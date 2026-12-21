@@ -67,7 +67,7 @@ const Header = () => {
     onFocus: () => setFocused(which), onBlur: () => setFocused((f) => (f === which ? '' : f)),
   });
 
-  const siteName = siteInfo?.name_en || 'Zabely.com';
+  const siteName = siteInfo?.name_en || 'ChinaStoreBD';
   const logoUrl = siteInfo?.header_logo_url || siteInfo?.logo_url || logoFallback;
   const menuItems = menuData?.items || [];
   const hasCustomMenu = menuItems.length > 0;

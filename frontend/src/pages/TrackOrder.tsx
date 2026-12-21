@@ -173,7 +173,7 @@ const TrackOrder = () => {
 
   return (
     <Layout>
-      <SEOHead title="Track Order - Zabely.com" canonicalPath="/track-order" noindex />
+      <SEOHead title="Track Order - ChinaStoreBD" canonicalPath="/track-order" noindex />
       <div className="page-header-minimal">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-2xl">
           <h1 className="font-bold text-foreground">Track Your Order</h1>

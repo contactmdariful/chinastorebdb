@@ -12,19 +12,19 @@ const Install = () => {
 
   return (
     <Layout>
-      <SEOHead title="Install App - Zabely.com" canonicalPath="/install" noindex />
+      <SEOHead title="Install App - ChinaStoreBD" canonicalPath="/install" noindex />
       <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
         <div className="max-w-lg w-full text-center space-y-8">
           {/* App Icon */}
           <div className="flex justify-center">
             <div className="h-24 w-24 rounded-3xl bg-primary/10 flex items-center justify-center shadow-lg">
-              <img src="/pwa-512x512.png" alt="Zabely.com" className="h-20 w-20 rounded-2xl" />
+              <img src="/pwa-512x512.png" alt="ChinaStoreBD" className="h-20 w-20 rounded-2xl" />
             </div>
           </div>
 
           <div className="space-y-3">
             <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              Zabely.com অ্যাপ ইনস্টল করুন
+              ChinaStoreBD অ্যাপ ইনস্টল করুন
             </h1>
             <p className="text-muted-foreground text-lg">
               ব্রাউজার থেকেই সরাসরি আপনার ফোনে ইনস্টল করুন — কোনো Play Store বা App Store দরকার নেই!

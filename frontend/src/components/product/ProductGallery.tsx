@@ -235,7 +235,7 @@ const ProductGallery = ({ images, videoUrl, productName, discountPercent = 0, fr
             src={getOptimizedImageUrl(overrideImage, 600)}
             srcSet={getImageSrcSet(overrideImage, GALLERY_WIDTHS)}
             sizes={GALLERY_SIZES}
-            alt={`${productName} - Zabely.com`}
+            alt={`${productName} - ChinaStoreBD`}
             className="w-full h-full object-contain cursor-zoom-in"
             width={600}
             height={600}
@@ -253,7 +253,7 @@ const ProductGallery = ({ images, videoUrl, productName, discountPercent = 0, fr
                   src={getOptimizedImageUrl(image.image_url, 600)}
                   srcSet={getImageSrcSet(image.image_url, GALLERY_WIDTHS)}
                   sizes={GALLERY_SIZES}
-                  alt={`${productName} - Zabely.com`}
+                  alt={`${productName} - ChinaStoreBD`}
                   className="h-full w-full flex-none object-contain cursor-zoom-in"
                   loading="eager"
                   fetchPriority="high"
@@ -266,7 +266,7 @@ const ProductGallery = ({ images, videoUrl, productName, discountPercent = 0, fr
                   src={getOptimizedImageUrl(image.image_url, 600)}
                   srcSet={getImageSrcSet(image.image_url, GALLERY_WIDTHS)}
                   sizes={GALLERY_SIZES}
-                  alt={`${productName} ${i + 1} - Zabely.com`}
+                  alt={`${productName} ${i + 1} - ChinaStoreBD`}
                   className="h-full w-full flex-none object-contain cursor-zoom-in"
                   decoding="async"
                   width={600}

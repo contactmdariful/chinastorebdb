@@ -46,7 +46,7 @@ final class GenerateProductFeed extends EdgeFunction
                     .($r['mpn'] ? "\n      <g:mpn>{$x($r['mpn'])}</g:mpn>" : '')."\n    </item>";
             }, $rows));
             $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\">\n  <channel>\n"
-                ."    <title>Zabely.com Product Feed</title>\n    <link>".self::SITE."</link>\n"
+                ."    <title>ChinaStoreBD Product Feed</title>\n    <link>".self::SITE."</link>\n"
                 ."    <description>Real product data feed for Google Merchant Center.</description>\n$items\n  </channel>\n</rss>";
 
             return response($xml, 200, $this->cors() + ['Content-Type' => 'application/xml; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);

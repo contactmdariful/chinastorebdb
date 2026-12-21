@@ -24,7 +24,7 @@ const ContactUs = () => {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [submitting, setSubmitting] = useState(false);
 
-  const siteName = siteInfo?.name_en || 'Zabely.com';
+  const siteName = siteInfo?.name_en || 'ChinaStoreBD';
   const title = page?.title_en || 'Contact Us';
   const content = page?.content_en ? DOMPurify.sanitize(page.content_en) : '';
 

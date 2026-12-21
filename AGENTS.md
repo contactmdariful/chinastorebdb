@@ -1,6 +1,6 @@
 # Rules for this repository
 
-- Goal: the live Zabely.com, unchanged in design and behaviour, on React + Laravel + MySQL hosted on cPanel.
+- Goal: the live ChinaStoreBD, unchanged in design and behaviour, on React + Laravel + MySQL hosted on cPanel.
   Never redesign. `frontend/` changes only where it talks to Supabase.
 - The live repo `contactmdariful/zabelycom` and its Supabase project are read-only sources. Never write to them from here.
 - MySQL schema mirrors Supabase 1:1: same table and column names, same UUID ids (CHAR(36)). Every Supabase

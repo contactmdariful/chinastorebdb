@@ -102,7 +102,7 @@ const PaymentSuccess = () => {
   if (isVerifying) {
     return (
       <Layout>
-      <SEOHead title="Payment Success - Zabely.com" canonicalPath="/payment-success" noindex />
+      <SEOHead title="Payment Success - ChinaStoreBD" canonicalPath="/payment-success" noindex />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
           <Loader2 className="h-12 w-12 mx-auto animate-spin text-primary mb-4" />
           <p className="text-muted-foreground">Verifying payment...</p>

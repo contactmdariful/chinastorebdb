@@ -91,7 +91,7 @@ class ProductPageController extends Controller
         $origin = rtrim((string) config('app.url', 'https://chinastorebdb.com'), '/');
         $url = $origin.'/product/'.rawurlencode($slug);
         $name = (string) ($p['name_en'] ?? '');
-        $title = str_ends_with($name, 'Zabely.com') ? $name : $name.' | Zabely.com';
+        $title = str_ends_with($name, 'ChinaStoreBD') ? $name : $name.' | ChinaStoreBD';
         $desc = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($p['short_description'] ?: $p['description_html'] ?: $p['description_en'] ?: $name))));
         $desc = mb_substr($desc, 0, 300);
         $images = $p['product_images'] ?? [];

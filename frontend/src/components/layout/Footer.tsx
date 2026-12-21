@@ -60,7 +60,7 @@ const Footer = () => {
     return () => io.disconnect();
   }, [d.animate]);
 
-  const siteName = siteInfo?.name_en || 'Zabely.com';
+  const siteName = siteInfo?.name_en || 'ChinaStoreBD';
   const ownFooterLogo = (siteInfo as any)?.footer_logo_url as string | undefined;
   // A logo uploaded for the footer keeps its colours; the header logo is turned white to suit the dark footer.
   const footerLogoUrl = ownFooterLogo || (siteInfo as any)?.header_logo_url || (siteInfo as any)?.logo_url;

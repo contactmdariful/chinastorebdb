@@ -23,7 +23,7 @@ class ProductPageTest extends TestCase
         Cache::flush();
         $this->dir = sys_get_temp_dir().'/zb-public-'.Str::random(6);
         mkdir($this->dir.'/.vite', 0777, true);
-        file_put_contents($this->dir.'/index.html', '<!doctype html><html lang="bn"><head><meta charset="UTF-8" /><title>Zabely.com – Online Shopping</title>'
+        file_put_contents($this->dir.'/index.html', '<!doctype html><html lang="bn"><head><meta charset="UTF-8" /><title>ChinaStoreBD – Online Shopping</title>'
             .'<meta name="description" content="home"><meta property="og:type" content="website" /><meta property="og:url" content="https://chinastorebdb.com/" />'
             .'<meta property="og:title" content="home" /><meta property="og:description" content="home" /><meta property="og:image" content="https://chinastorebdb.com/og.png" />'
             .'<link rel="canonical" href="https://chinastorebdb.com/" /><script type="module" src="/assets/index-a.js"></script></head><body><div id="root"></div></body></html>');
@@ -48,7 +48,7 @@ class ProductPageTest extends TestCase
         $r = $this->get('/product/shoe-rack')->assertOk();
         $this->assertStringContainsString('no-cache', (string) $r->headers->get('Cache-Control'));
         $html = $r->getContent();
-        $this->assertStringContainsString('<title>শু র‍্যাক | Shoe Rack | Zabely.com</title>', $html);
+        $this->assertStringContainsString('<title>শু র‍্যাক | Shoe Rack | ChinaStoreBD</title>', $html);
         $this->assertMatchesRegularExpression('#<link rel="canonical" href="https?://[^"]+/product/shoe-rack" />#', $html);
         $this->assertStringContainsString('<meta property="og:image" content="https://chinastorebdb.com/storage/v1/object/public/product-images/rack.webp" />', $html);
         $this->assertStringContainsString('content="স্টিলের ৪ লেয়ার র‍্যাক"', $html);

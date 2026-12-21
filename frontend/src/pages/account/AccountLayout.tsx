@@ -35,7 +35,7 @@ export default function AccountLayout() {
   const all = [...MAIN, ...MORE];
   return (
     <Layout>
-      <SEOHead title="My Account - Zabely.com" canonicalPath="/account" noindex />
+      <SEOHead title="My Account - ChinaStoreBD" canonicalPath="/account" noindex />
       <div className="container mx-auto px-3 py-4 sm:px-6 lg:px-8 lg:py-8">
         {/* phones and tablets: a strip of tabs */}
         <nav aria-label="Account" className="-mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">

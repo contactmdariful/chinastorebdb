@@ -30,7 +30,7 @@ class RecoveryAndScheduleTest extends TestCase
 
     private function linkFromMail(): string
     {
-        preg_match('#https://zabely\.com/auth/v1/verify\?\S+#', $this->mails[count($this->mails) - 1]->getTextBody(), $m);
+        preg_match('#https://chinastorebdb\.com/auth/v1/verify\?\S+#', $this->mails[count($this->mails) - 1]->getTextBody(), $m);
 
         return $m[0];
     }
@@ -41,7 +41,7 @@ class RecoveryAndScheduleTest extends TestCase
             ->assertOk()->assertExactJson([]);
         $this->assertCount(0, $this->mails); // unknown address: same answer, no mail
 
-        $this->postJson('/auth/v1/recover?redirect_to='.urlencode('https://chinastorebdb.com/admin/reset-password'), ['email' => ' Owner@Zabely.com '])->assertOk();
+        $this->postJson('/auth/v1/recover?redirect_to='.urlencode('https://chinastorebdb.com/admin/reset-password'), ['email' => ' Owner@chinastorebdb.com '])->assertOk();
         $this->assertCount(1, $this->mails);
         $this->assertSame('owner@chinastorebdb.com', $this->mails[0]->getTo()[0]->getAddress());
         $this->postJson('/auth/v1/recover', ['email' => 'owner@chinastorebdb.com'])->assertStatus(429);

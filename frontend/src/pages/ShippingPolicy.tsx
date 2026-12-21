@@ -67,7 +67,7 @@ const ShippingPolicy = () => {
   const [lang, setLang] = useState<Lang>('bn');
   const { data: page, isLoading } = useStaticPage('shipping-policy');
   const { data: siteInfo } = useSiteInfo();
-  const siteName = siteInfo?.name_en || 'Zabely.com';
+  const siteName = siteInfo?.name_en || 'ChinaStoreBD';
   const t = content_i18n[lang];
   const title = page?.title_en || t.defaultTitle;
   const content = page?.content_en ? DOMPurify.sanitize(page.content_en) : '';
