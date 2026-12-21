@@ -147,7 +147,14 @@ const CSS = `
 .lp-root img{max-width:100%;display:block}
 .lp-row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin:0 auto;width:100%}
 .lp-col{min-width:0;display:flex;flex-direction:column}
-.lp-f-lalsalu #order{zoom:1.18}
+.lp-f-lalsalu #order{zoom:1.18;text-align:left}
+.lp-f-lalsalu #order,.lp-f-lalsalu #order *{font-family:'Lal Salu','Hind Siliguri','Noto Sans Bengali',sans-serif!important}
+.lp-f-lalsalu ul li{align-items:center!important}
+.lp-f-lalsalu ul li>span:first-child{margin-top:0!important}
+@container (max-width:719px){
+ .lp-f-lalsalu [data-id]{text-align:center!important;--jc:center!important;--ai:center!important;--fd:column!important}
+ .lp-f-lalsalu [data-id] div:not(#order,#order *){text-align:center!important}
+}
 @container (max-width:719px){
  .lp-f-lalsalu #order{zoom:1.04}
  .lp-f-lalsalu p,.lp-f-lalsalu blockquote,.lp-f-lalsalu li span,.lp-f-lalsalu [data-id] span{line-height:1.4!important}

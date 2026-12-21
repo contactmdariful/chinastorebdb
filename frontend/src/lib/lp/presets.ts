@@ -270,7 +270,7 @@ function beltSections(): Section[] {
       cl(6, [
         H(NAME, { align: 'left', size: 38, m: { size: 32 } }),
         T('যাদের গোপ*নাঙ্গ ছোট ও চিকন। ইনস্ট্যান্ট মোটা ও লম্বা করতে চান, বাজারে অনেক মেডি*সিন সেবন করে কোন ফলাফল পাচ্ছেন না — তাদের জন্য ভালো কার্যকরী তাৎক্ষণিক সমাধান আমাদের এই বেল্ট সিস্টেম প্রিমিয়াম কন*ডম।', { align: 'left', size: 23 }),
-        wd('button', { text: 'এখনই কিনুন', action: 'order' }, { align: 'left', size: 24 }),
+        wd('button', { text: 'এখনই অর্ডার করুন', action: 'order' }, { align: 'left', size: 24 }),
       ], {}, 'center'),
       cl(6, [photo('', 'মূল ২য় ছবি এখানে দিন')], {}, 'center'),
     ], { ...pad }, { maxW: 900, reverseM: true, name: 'ছবি ও বর্ণনা' }),

@@ -237,6 +237,12 @@
   font-weight: 600 900;
   font-display: swap;
 }
+/* A Lal Salu landing page uses it everywhere, the order form, bottom bar and pop-up lists included. */
+body.lp-lalsalu,
+body.lp-lalsalu * {
+  font-family: 'Lal Salu','Hind Siliguri','Noto Sans Bengali',sans-serif !important;
+}
+
 /* Landing pages: rounded display face for headlines and price numbers (only downloaded when a page uses it). */
 @font-face {
   font-family: 'Baloo Da 2';
