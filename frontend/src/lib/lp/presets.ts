@@ -273,7 +273,7 @@ function beltSections(): Section[] {
         wd('button', { text: 'এখনই অর্ডার করুন', action: 'order' }, { align: 'left', size: 24 }),
       ], {}, 'center'),
       cl(6, [photo('', 'মূল ২য় ছবি এখানে দিন')], {}, 'center'),
-    ], { ...pad }, { maxW: 900, reverseM: true, name: 'ছবি ও বর্ণনা' }),
+    ], { ...pad }, { maxW: 900, name: 'ছবি ও বর্ণনা' }),
     sc([cl(12, [
       H(`কেন নিবেন এই ${NAME}?`, { size: 40, m: { size: 32 } }),
       ...points.map((text) => wd('icon-list', { items: [{ text }], icon: 'CheckCircle2' }, { ...card, size: 22, radius: 16, padT: 16, padB: 16, padL: 18, padR: 18 })),
