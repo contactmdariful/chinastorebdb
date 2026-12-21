@@ -138,4 +138,24 @@ class HomeLandingTest extends TestCase
         $this->assertSame(['five', 'seven', 'six'], array_column($list, 'slug'));
         $this->assertArrayNotHasKey('cost_price', $list[0]);
     }
+
+    public function test_warm_offer_pages_get_the_original_wording_and_keep_photos(): void
+    {
+        $id = $this->page('offer');
+        $content = ['v' => 2, 'pageStyle' => new \stdClass, 'sections' => [['columns' => [['widgets' => [
+            ['type' => 'badge', 'props' => ['text' => 'সহবাস চলবে একটানা ৩০ থেকে ৪০ মিনিট!']],
+            ['type' => 'image', 'props' => ['src' => '/storage/v1/object/public/product-images/a.webp', 'alt' => 'বেল্ট সিস্টেম প্রিমিয়াম']],
+            ['type' => 'text', 'props' => ['text' => 'My own edit']],
+        ]]]]]];
+        DB::table('landing_pages')->where('id', $id)->update(['template_key' => 'warm-offer', 'content' => json_encode($content, JSON_UNESCAPED_UNICODE)]);
+
+        (require database_path('migrations/2026_12_22_000100_warm_offer_original_text.php'))->up();
+
+        $raw = (string) DB::table('landing_pages')->where('id', $id)->value('content');
+        $this->assertStringContainsString('"pageStyle":{}', str_replace(' ', '', $raw));
+        $w = json_decode($raw, true)['sections'][0]['columns'][0]['widgets'];
+        $this->assertSame('সহ*বাস চলবে একটানা ৩০ থেকে ৪০ মিনিট!', $w[0]['props']['text']);
+        $this->assertSame('/storage/v1/object/public/product-images/a.webp', $w[1]['props']['src']);
+        $this->assertSame('My own edit', $w[2]['props']['text']);
+    }
 }

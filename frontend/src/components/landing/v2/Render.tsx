@@ -447,18 +447,38 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
   // Muted only because the browser blocked sound: the first tap, click or key anywhere on the page turns the sound on.
   useEffect(() => {
     if (!muted) return;
-    const on = () => { if (file) { if (vid.current) vid.current.muted = false; } else player.current?.unMute?.(); setMuted(false); };
-    const evs = ['pointerdown', 'touchend', 'keydown', 'click'] as const;
-    evs.forEach((n) => document.addEventListener(n, on, { once: true, passive: true }));
-    return () => evs.forEach((n) => document.removeEventListener(n, on));
-  }, [muted, file]);
-  const unmute = () => { if (file) { if (vid.current) vid.current.muted = false; } else player.current?.unMute?.(); setMuted(false); };
+    // Only a real tap, click or key press lets a browser play sound. A scroll also fires pointerdown / touchend,
+    // and unmuting then would be refused and use up the chance, so those are not listened to.
+    const on = (e: Event) => { if (!box.current?.contains(e.target as Node)) soundOn(false); };
+    const evs = ['click', 'keydown'] as const;
+    evs.forEach((n) => document.addEventListener(n, on, true));
+    return () => evs.forEach((n) => document.removeEventListener(n, on, true));
+  }, [muted, file]); // eslint-disable-line react-hooks/exhaustive-deps
+  const soundOn = (restart: boolean) => {
+    if (file) {
+      const v = vid.current; if (!v) return;
+      if (restart) v.currentTime = 0;
+      v.muted = false;
+      void v.play()?.catch(() => {});
+    } else {
+      const pl = player.current; if (!pl?.unMute) return;
+      pl.unMute(); pl.setVolume?.(100);
+      if (restart) pl.seekTo?.(0, true);
+      pl.playVideo?.();
+    }
+    setMuted(false);
+  };
   return (
     <div ref={box} style={{ position: 'relative', ...frame, overflow: 'hidden', ...(yt ? { backgroundImage: `url(https://i.ytimg.com/vi/${yt}/hqdefault.jpg)`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}) }}>
       {file
         ? <video ref={vid} src={file} controls playsInline loop={loop} preload="metadata" poster={poster} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
         : <div data-yt style={{ width: '100%', height: '100%' }} />}
-      {muted && <button type="button" onClick={unmute} className="lp-sheen" style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', zIndex: 3, border: 0, borderRadius: 99, padding: '10px 18px', background: 'rgba(16,38,74,.92)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.3)' }}>🔊 সাউন্ড চালু করুন</button>}
+      {muted && (
+        // Over the whole video, so one tap anywhere on it starts it again from the beginning with sound.
+        <button type="button" onClick={() => soundOn(true)} aria-label="সাউন্ড চালু করুন" style={{ position: 'absolute', inset: 0, zIndex: 3, border: 0, padding: 0, background: 'rgba(0,0,0,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <span className="lp-sheen" style={{ borderRadius: 99, padding: '14px 24px', background: 'rgba(16,38,74,.94)', color: '#fff', fontWeight: 800, fontSize: 17, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>🔊 ট্যাপ করে সাউন্ড চালু করুন</span>
+        </button>
+      )}
     </div>
   );
 }
