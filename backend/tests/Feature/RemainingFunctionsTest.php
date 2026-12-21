@@ -260,7 +260,7 @@ class RemainingFunctionsTest extends TestCase
         $this->fn('low-stock-notification', [], ['Authorization' => 'Bearer public-anon-key'])->assertStatus(401);
         $h = $this->user('staff')['h'];
         $this->fn('low-stock-notification', [], $h)->assertOk()->assertExactJson(['success' => true, 'message' => 'Sent 2/2 notifications', 'criticalCount' => 1, 'lowStockCount' => 1]);
-        $this->assertSame(['CRITICAL stock: 1 item(s). Rack (Default): 0. chinastorebdb.com', 'LOW stock: 1 item(s). Rack (Default): 4. chinastorebdb.com'],
+        $this->assertSame(['CRITICAL stock: 1 item(s). Rack (Default): 0. zabely.com', 'LOW stock: 1 item(s). Rack (Default): 4. zabely.com'],
             DB::table('sms_logs')->orderBy('created_at')->pluck('message')->all());
         $this->fn('low-stock-notification', ['action' => 'setup-cron', 'hour' => 9, 'minute' => 30], $h)->assertOk()->assertJson(['cron_expression' => '30 3 * * *', 'bst_time' => '09:30 BST']);
     }
