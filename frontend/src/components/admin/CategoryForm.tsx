@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { slugify, slugOr } from '@/lib/slugify';
 import { PUBLIC_IMAGE_CACHE_CONTROL } from '@/lib/publicImageCache';
 import { prepareImageUpload } from '@/lib/prepareImageUpload';
 import { Button } from '@/components/ui/button';
@@ -55,17 +56,10 @@ const CategoryForm = ({ category, defaultType, onSuccess, onCancel }: CategoryFo
     },
   });
 
-  const generateSlug = (name: string) => {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-  };
-
   const handleNameEnChange = (value: string) => {
     setNameEn(value);
     if (!category) {
-      setSlug(generateSlug(value));
+      setSlug(slugify(value));
     }
   };
 
@@ -111,11 +105,10 @@ const CategoryForm = ({ category, defaultType, onSuccess, onCancel }: CategoryFo
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!nameEn.trim()) throw new Error('Please fill in the category name');
-      if (!slug.trim()) throw new Error('Slug is required');
 
       const categoryData = {
         name_en: nameEn.trim(),
-        slug: slug.trim(),
+        slug: slug.trim() || slugOr(nameEn, 'category'),
         type,
         sort_order: sortOrder,
         is_active: isActive,

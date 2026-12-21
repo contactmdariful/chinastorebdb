@@ -3,6 +3,7 @@ import { adminThumbUrl } from '@/lib/adminThumb';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { slugify, slugOr } from '@/lib/slugify';
 import { logActivity } from '@/lib/activityLogger';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -184,19 +185,6 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
     return acc;
   }, {} as Record<string, Category[]>);
 
-  const generateSlug = (name: string, addSuffix = false) => {
-    const baseSlug = name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-    
-    if (addSuffix) {
-      const suffix = Date.now().toString(36).slice(-4);
-      return `${baseSlug}-${suffix}`;
-    }
-    return baseSlug;
-  };
-
   const checkSlugExists = async (slug: string, excludeId?: string): Promise<boolean> => {
     let query = supabase.from('products').select('id').eq('slug', slug);
     if (excludeId) {
@@ -214,12 +202,12 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         throw new Error('Compare Price অবশ্যই Selling Price-এর চেয়ে বেশি হতে হবে');
       }
 
-      let slug = formData.slug || generateSlug(formData.name_en);
+      let slug = formData.slug.trim() || slugOr(formData.name_en, 'product');
       
       // Check if slug exists and make it unique if needed
       const slugExists = slug !== product?.slug && await checkSlugExists(slug, product?.id);
       if (slugExists) {
-        slug = generateSlug(formData.name_en, true);
+        slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
       }
       
       const productData = {
@@ -449,7 +437,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           />
           {(formData.name_en || formData.slug) && (
             <p className="text-xs text-muted-foreground">
-              Slug: <span className="font-medium text-foreground">{formData.slug || generateSlug(formData.name_en)}</span>
+              Slug: <span className="font-medium text-foreground">{formData.slug || slugify(formData.name_en) || 'সেভ করলে নিজে তৈরি হবে'}</span>
             </p>
           )}
         </div>
@@ -696,7 +684,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
             <DialogFooter>
               <Button variant="outline" onClick={() => { setShowQuickBrand(false); setQuickBrandName(''); }}>Cancel</Button>
               <Button disabled={!quickBrandName || createBrand.isPending} onClick={async () => {
-                const slug = quickBrandName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+                const slug = slugOr(quickBrandName, 'brand');
                 try {
                   const result = await createBrand.mutateAsync({ name: quickBrandName, slug, logo_url: null, is_active: true, sort_order: 0 });
                   setFormData(prev => ({ ...prev, brand_id: result.id }));
@@ -772,7 +760,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
             <DialogFooter>
               <Button variant="outline" onClick={() => { setShowQuickCategory(false); setQuickCatName(''); }}>Cancel</Button>
               <Button disabled={!quickCatName} onClick={async () => {
-                const slug = quickCatName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+                const slug = slugOr(quickCatName, 'category');
                 try {
                   const { data, error } = await supabase.from('categories').insert({
                     name_en: quickCatName, slug, type: quickCatType, is_active: true, sort_order: 0,
