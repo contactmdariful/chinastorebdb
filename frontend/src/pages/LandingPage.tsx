@@ -90,6 +90,13 @@ function LandingView({ slug }: { slug: string }) {
   const simpleBar = packages.options.length > 1 || data?.page?.content?.theme?.font === 'lalsalu';
   const viewed = useRef('');
 
+  const lalSalu = data?.page?.content?.theme?.font === 'lalsalu';
+  useEffect(() => {
+    if (!lalSalu) return;
+    document.body.classList.add('lp-lalsalu');
+    return () => document.body.classList.remove('lp-lalsalu');
+  }, [lalSalu]);
+
   useEffect(() => {
     if (!page) return;
     const prev = document.title;
