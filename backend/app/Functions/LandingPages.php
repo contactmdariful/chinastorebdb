@@ -10,9 +10,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Landing pages (/functions/v1/landing-pages).
- *  - public:  get (live page by slug, plus its product and the public settings), view (count a visit)
+ *  - public:  get (live page by slug, plus its product and the public settings), home (the page chosen for "/"),
+ *             view (count a visit)
  *  - landing.view:   list, load, revisions, revision, blocks_list, stats, settings_get
- *  - landing.manage: save, delete (to trash), restore, purge, duplicate, block_save, block_delete, settings_save
+ *  - landing.manage: save, home_set, delete (to trash), restore, purge, duplicate, block_save, block_delete, settings_save
  * A page is live when it is published, or scheduled and its time has come. Trashed pages are never live.
  * A page is a list of blocks (content JSON) or pasted HTML. Nothing here touches orders, tracking or the product itself.
  */
@@ -35,13 +36,18 @@ final class LandingPages extends EdgeFunction
             if ($action === 'get') {
                 return $this->get($request, (string) ($b['slug'] ?? ''));
             }
+            if ($action === 'home') {
+                $slug = self::homeSlug();
+
+                return $this->json(($slug !== null ? $this->publicPayload($slug) : null) ?? ['page' => null]);
+            }
             if ($action === 'view') {
                 return $this->view((string) ($b['slug'] ?? ''));
             }
             if ($deny = $this->denyUnlessStaff($request)) {
                 return $deny;
             }
-            $manage = ['save', 'delete', 'restore', 'purge', 'duplicate', 'block_save', 'block_delete', 'settings_save'];
+            $manage = ['save', 'delete', 'restore', 'purge', 'duplicate', 'home_set', 'block_save', 'block_delete', 'settings_save'];
             $need = in_array($action, $manage, true) ? 'landing.manage' : 'landing.view';
             if (! $request->user()->access()->can($need)) {
                 return $this->json(['error' => 'You do not have permission for this'], 403);
@@ -49,7 +55,8 @@ final class LandingPages extends EdgeFunction
             $uid = (string) $request->user()->id;
 
             return match ($action) {
-                'list' => $this->json(['pages' => $this->list(! empty($b['trash']))]),
+                'list' => $this->json(['pages' => $this->list(! empty($b['trash'])), 'home_id' => self::homeId()]),
+                'home_set' => $this->homeSet((string) ($b['id'] ?? '')),
                 'load' => $this->load((string) ($b['id'] ?? '')),
                 'save' => $this->save($b, $uid),
                 'delete' => $this->trash((string) ($b['id'] ?? ''), true),
@@ -126,6 +133,42 @@ final class LandingPages extends EdgeFunction
         }
 
         return $this->json(['ok' => true]);
+    }
+
+    /** The page chosen in the admin for the main domain "/", whether or not it is live now. */
+    public static function homeId(): ?string
+    {
+        $raw = DB::table('landing_settings')->where('key', 'home')->value('value');
+        $v = is_string($raw) ? json_decode($raw, true) : null;
+        $id = is_array($v) ? ($v['page_id'] ?? null) : null;
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    /** The slug "/" shows: the chosen page while it is live, else null. */
+    public static function homeSlug(): ?string
+    {
+        $id = self::homeId();
+        $p = $id !== null ? DB::table('landing_pages')->where('id', $id)->first() : null;
+
+        return $p && self::isLive($p) ? (string) $p->slug : null;
+    }
+
+    /** An empty id clears the choice. Only a live page can be chosen, so "/" never goes blank by mistake. */
+    private function homeSet(string $id): Response
+    {
+        if ($id !== '') {
+            $p = DB::table('landing_pages')->where('id', $id)->first();
+            if (! $p) {
+                return $this->json(['error' => 'Not found'], 404);
+            }
+            if (! self::isLive($p)) {
+                return $this->json(['error' => 'Publish the page first'], 422);
+            }
+        }
+        DB::table('landing_settings')->updateOrInsert(['key' => 'home'], ['value' => json_encode(['page_id' => $id]), 'updated_at' => now('UTC')->format('Y-m-d H:i:s')]);
+
+        return $this->json(['home_id' => $id !== '' ? $id : null]);
     }
 
     /** Published, or scheduled and due, and not in the trash. */

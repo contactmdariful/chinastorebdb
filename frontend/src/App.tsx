@@ -1,6 +1,4 @@
 import { lazy, Suspense, useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { prefetchPopularStorefrontData } from "@/lib/prefetch";
 import IdleMount from "@/components/common/IdleMount";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
@@ -28,10 +26,6 @@ const ClarityRoot = () => {
   return null;
 };
 
-// Index is eager-imported for the most common landing route. Browser-captured
-// SEO snapshots are replaced on the first React commit, never hydrated.
-// Other pages stay lazy so admin chunks do not delay the storefront.
-import Index from "./pages/Index";
 import { lazyRoute } from "@/lib/lazyRoute";
 
 // Toast surfaces are never visible on first paint. Keeping them out of the
@@ -64,10 +58,7 @@ const lazyRetry = (fn: () => Promise<any>) =>
  * route fallback (src/lib/snapshotHandoff.ts).
  */
 export function preloadRouteForPath(path: string): Promise<unknown> | undefined {
-  if (path.startsWith("/product/")) return ProductDetail.preload();
-  if (path === "/shop" || path.startsWith("/category/") || path.startsWith("/brand/")) return Shop.preload();
   if (path.startsWith("/page/")) return Page.preload();
-  if (path === "/cart") return Cart.preload();
   if (path === "/track-order") return TrackOrder.preload();
   if (path === "/privacy/advertising") return AdvertisingPrivacy.preload();
   return undefined;
@@ -76,29 +67,11 @@ export function preloadRouteForPath(path: string): Promise<unknown> | undefined 
 const Toaster = lazyRetry(() => import("@/components/ui/toaster").then(m => ({ default: m.Toaster })));
 const Sonner = lazyRetry(() => import("@/components/ui/sonner").then(m => ({ default: m.Toaster })));
 
-// Lazy load remaining prerendered public routes + all non-prerendered pages.
+// Lazy load the public pages.
 const AdvertisingPrivacy = lazyRoute(() => import("./pages/AdvertisingPrivacy"));
-const Shop = lazyRoute(() => import("./pages/Shop"));
 const Page = lazyRoute(() => import("./pages/Page"));
 const TrackOrder = lazyRoute(() => import("./pages/TrackOrder"));
 
-const ProductDetail = lazyRoute(() => import("./pages/ProductDetail"));
-const Cart = lazyRoute(() => import("./pages/Cart"));
-const Checkout = lazyRetry(() => import("./pages/Checkout"));
-const CustomerDashboard = lazyRetry(() => import("./pages/CustomerDashboard"));
-const AccountLayout = lazyRetry(() => import("./pages/account/AccountLayout"));
-const AccountOverview = lazyRetry(() => import("./pages/account/Overview"));
-const AccountOrders = lazyRetry(() => import("./pages/account/Orders"));
-const AccountOrderDetail = lazyRetry(() => import("./pages/account/OrderDetail"));
-const AccountTrack = lazyRetry(() => import("./pages/account/Track"));
-const AccountWishlist = lazyRetry(() => import("./pages/account/Wishlist"));
-const AccountAddresses = lazyRetry(() => import("./pages/account/Addresses"));
-const AccountPayments = lazyRetry(() => import("./pages/account/Payments"));
-const AccountReturns = lazyRetry(() => import("./pages/account/Returns"));
-const AccountReviews = lazyRetry(() => import("./pages/account/Reviews"));
-const AccountProfile = lazyRetry(() => import("./pages/account/Profile"));
-const AccountSupport = lazyRetry(() => import("./pages/account/Support"));
-const CustomerLogin = lazyRetry(() => import("./pages/CustomerLogin"));
 const PaymentSuccess = lazyRetry(() => import("./pages/PaymentSuccess"));
 const PaymentCancel = lazyRetry(() => import("./pages/PaymentCancel"));
 const OrderSuccess = lazyRetry(() => import("./pages/OrderSuccess"));
@@ -199,59 +172,9 @@ if (typeof window !== "undefined") {
  */
 const RouteFallback = () => null;
 
-// Prefetch chunks for likely next routes once the app is idle. This makes
-// header-nav clicks feel instant on the first hop.
-const IdlePrefetch = () => {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const path = window.location.pathname;
-    // Admin, search and collections already own their query budgets. Never
-    // warm unused public grids while staff are working or visitors filtering.
-    if (path !== '/' && !path.startsWith('/product/') && path !== '/cart') return;
-    // Conversion-critical pages own their network budget. Measured on the live
-    // product page: this speculative work (featured products + categories +
-    // brands + three route chunks) queued ahead of the product's own request,
-    // which only started at ~3.9s. On product and cart pages we prefetch
-    // nothing until the page has fully loaded, and never the featured grid.
-    const isConversionPage = path.startsWith("/product/") || path === "/cart";
-
-    const run = () => {
-      if (cancelled) return;
-      import("./pages/Cart");
-      if (isConversionPage) return;
-      import("./pages/Shop");
-      import("./pages/ProductDetail");
-      // Predictive data prefetch: featured products, categories, brands.
-      prefetchPopularStorefrontData(queryClient);
-    };
-
-    let cancelled = false;
-    const schedule = () => {
-      if (cancelled) return;
-      const w = window as any;
-      if (typeof w.requestIdleCallback === "function") {
-        w.requestIdleCallback(run, { timeout: 2000 });
-      } else {
-        window.setTimeout(run, 1500);
-      }
-    };
-
-    if (document.readyState !== "complete") {
-      window.addEventListener("load", schedule, { once: true });
-      return () => {
-        cancelled = true;
-        window.removeEventListener("load", schedule);
-      };
-    }
-    schedule();
-    return () => {
-      cancelled = true;
-    };
-  }, [queryClient]);
-  return null;
-};
-
+// This site has no storefront: its old addresses lead to the home landing page (the query, e.g. fbclid, is kept).
+const ToHome = () => <Navigate to={{ pathname: "/", search: useLocation().search }} replace />;
+const STOREFRONT_PATHS = ["/shop", "/category/*", "/brand/*", "/product/*", "/cart", "/checkout", "/account/*", "/customer/*"];
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -270,36 +193,16 @@ const App = () => (
                 <ScrollToTop />
                 <MetaTrackingRoot />
                 <ClarityRoot />
-                <IdlePrefetch />
                 <AppErrorBoundary>
                 <Suspense fallback={<RouteFallback />}>
                   <Routes>
                     {/* Storefront Routes */}
                     <Route path="/privacy/advertising" element={<AdvertisingPrivacy />} />
-                    <Route path="/" element={<Index />} />
-                   <Route path="/shop" element={<Shop />} />
-                   <Route path="/category/:slug" element={<Shop />} />
-                   <Route path="/brand/:slug" element={<Shop />} />
-                   <Route path="/product/:slug" element={<ProductDetail />} />
-                   <Route path="/lp/:slug" element={<LandingPage />} />
-                    <Route path="/cart" element={<Cart />} />
-                    <Route path="/checkout" element={<Navigate to="/cart" replace />} />
+                    <Route path="/" element={<LandingPage home />} />
+                    <Route path="/lp/:slug" element={<LandingPage />} />
+                    {STOREFRONT_PATHS.map((path) => <Route key={path} path={path} element={<ToHome />} />)}
                     <Route path="/track-order" element={<TrackOrder />} />
-                    <Route path="/my-orders" element={<CustomerDashboard />} />
-                    <Route path="/account" element={<AccountLayout />}>
-                      <Route index element={<AccountOverview />} />
-                      <Route path="orders" element={<AccountOrders />} />
-                      <Route path="orders/:id" element={<AccountOrderDetail />} />
-                      <Route path="track" element={<AccountTrack />} />
-                      <Route path="wishlist" element={<AccountWishlist />} />
-                      <Route path="addresses" element={<AccountAddresses />} />
-                      <Route path="payments" element={<AccountPayments />} />
-                      <Route path="returns" element={<AccountReturns />} />
-                      <Route path="reviews" element={<AccountReviews />} />
-                      <Route path="profile" element={<AccountProfile />} />
-                      <Route path="support" element={<AccountSupport />} />
-                    </Route>
-                    <Route path="/customer/login" element={<CustomerLogin />} />
+                    <Route path="/my-orders" element={<Navigate to="/track-order" replace />} />
                     <Route path="/payment-success" element={<PaymentSuccess />} />
                     <Route path="/payment-cancel" element={<PaymentCancel />} />
                     <Route path="/order-success" element={<OrderSuccess />} />

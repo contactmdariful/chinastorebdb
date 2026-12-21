@@ -294,11 +294,11 @@ const OrderSuccessView = ({
               </Button>
               <Button
                 variant="outline"
-                onClick={() => navigate('/shop')}
+                onClick={() => navigate('/')}
                 className="gap-2"
               >
                 <ShoppingBag className="h-4 w-4" />
-                শপিং চালিয়ে যান
+                হোমে ফিরে যান
               </Button>
             </div>
           </div>

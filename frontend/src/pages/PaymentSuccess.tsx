@@ -120,7 +120,7 @@ const PaymentSuccess = () => {
               <span className="text-4xl">❌</span>
             </div>
             <h1 className="text-2xl font-bold">{error}</h1>
-            <Button onClick={() => navigate('/shop')}>
+            <Button onClick={() => navigate('/')}>
               Return to Shop
             </Button>
           </div>
@@ -297,7 +297,7 @@ const PaymentSuccess = () => {
               </Button>
               <Button 
                 variant="outline" 
-                onClick={() => navigate('/shop')}
+                onClick={() => navigate('/')}
                 className="gap-2"
               >
                 <ShoppingBag className="h-4 w-4" />

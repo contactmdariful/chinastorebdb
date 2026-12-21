@@ -87,12 +87,12 @@ class SmsTest extends TestCase
 
         $this->assertEqualsCanonicalizing(['8801712345678', '8801811111111', '8801922222222'], $this->sentTo());
         $customer = DB::table('sms_logs')->where('order_id', $id)->where('type', 'order_pending')->first();
-        $this->assertSame("Rahim, অর্ডার #$n পেয়েছি। শীঘ্রই কনফার্ম করা হবে। zabely.com", $customer->message);
+        $this->assertSame("Rahim, অর্ডার #$n পেয়েছি। শীঘ্রই কনফার্ম করা হবে। chinastorebdb.com", $customer->message);
         $this->assertSame('sent', $customer->status);
         $this->assertNotNull($customer->sent_at);
         $admin = DB::table('sms_logs')->where('order_id', $id)->where('type', 'admin_alert')->get();
         $this->assertCount(2, $admin);
-        $this->assertSame("New order! #$n - Rahim - BDT 580 - Mirpur 10, Dhaka zabely.com", $admin[0]->message);
+        $this->assertSame("New order! #$n - Rahim - BDT 580 - Mirpur 10, Dhaka chinastorebdb.com", $admin[0]->message);
         Http::assertSent(fn (HttpRequest $req) => $req['api_key'] === 'KEY' && $req['senderid'] === 'SID');
     }
 
@@ -145,7 +145,7 @@ class SmsTest extends TestCase
             ->assertOk()->assertJson(['success' => true, 'message' => 'Notification sent']);
         $n = DB::table('orders')->where('id', $id)->value('order_number');
         // The link variant needs a 2nd segment, so (exactly like smsText.ts) the tracking-code variant is sent.
-        $this->assertSame("অর্ডার #$n পাঠানো হয়েছে। ট্র্যাকিং: SF123 zabely.com",
+        $this->assertSame("অর্ডার #$n পাঠানো হয়েছে। ট্র্যাকিং: SF123 chinastorebdb.com",
             DB::table('sms_logs')->where('type', 'order_shipped')->value('message'));
         $this->postJson('/functions/v1/order-status-notification', ['order_id' => $id, 'new_status' => 'shipped'], $h)
             ->assertOk()->assertJson(['success' => true, 'skipped' => true]);
@@ -184,7 +184,7 @@ class SmsTest extends TestCase
         $this->artisan('zabely:process-order-sms')->assertSuccessful();
         $n = DB::table('orders')->where('id', $id)->value('order_number');
         $this->assertSame(2, DB::table('sms_logs')->where('type', 'admin_incomplete_alert')->count());
-        $this->assertSame("Incomplete 5 min! #$n - Rahim - BDT 560 - Mirpur 10, Dhaka zabely.com",
+        $this->assertSame("Incomplete 5 min! #$n - Rahim - BDT 560 - Mirpur 10, Dhaka chinastorebdb.com",
             DB::table('sms_logs')->where('type', 'admin_incomplete_alert')->value('message'));
         $this->assertSame('done', DB::table('order_sms_jobs')->where('id', $job->id)->value('state'));
         $this->assertSame(0, DB::table('sms_logs')->where('type', 'order_abandoned')->count()); // customers get nothing

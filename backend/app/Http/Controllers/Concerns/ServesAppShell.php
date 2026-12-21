@@ -7,7 +7,7 @@ use App\Support\Rest\QueryRunner;
 use App\Support\Rest\RestRequest;
 use Illuminate\Support\Facades\Cache;
 
-/** Shared by the pages Laravel serves itself (home, product): the app shell, public reads, a page's code files. */
+/** Shared by the pages Laravel serves itself (landing pages): the app shell, public reads, a page's code files. */
 trait ServesAppShell
 {
     /**
@@ -174,82 +174,6 @@ trait ServesAppShell
 
             return array_values(array_diff(array_unique($files), $entryImports));
         });
-    }
-
-    /** A deploy-made first-screen snapshot, only while its basis still equals today's data. */
-    protected function snapshotFile(string $file, array $basis): ?string
-    {
-        $path = public_path('__snapshots/'.$file);
-        if (! is_file($path)) {
-            return null;
-        }
-        $snap = json_decode((string) file_get_contents($path), true);
-        if (! is_array($snap) || ! is_string($snap['html'] ?? null) || ! is_array($snap['basis'] ?? null)) {
-            return null;
-        }
-        $now = json_decode(json_encode($basis, JSON_PRESERVE_ZERO_FRACTION), true);
-
-        return $snap['basis'] == $now ? $snap['html'] : null;
-    }
-
-    /**
-     * The app's stylesheet written into the page instead of linked: the browser can paint the first screen
-     * (snapshot) without waiting for one more request (PageSpeed "render-blocking resource"). ~26 KB gzip.
-     */
-    protected function inlineStylesheet(string $html): string
-    {
-        return preg_replace_callback('#<link rel="stylesheet" crossorigin href="/(assets/[A-Za-z0-9_.-]+\.css)">#', function ($m) {
-            $path = public_path($m[1]);
-            $css = is_file($path) ? Cache::remember('inline-css:'.$m[1], 86400, fn () => (string) file_get_contents($path)) : '';
-
-            return ($css === '' || str_contains($css, '</style')) ? $m[0] : '<style data-inline-css="/'.$m[1].'">'.$css.'</style>';
-        }, $html, 1) ?? $html;
-    }
-
-    /**
-     * The app's code at low network priority: on a slow phone the photo (the largest paint) and the
-     * prerendered first screen come before the code that replaces them (PageSpeed counts high-priority
-     * downloads that start before the first paint).
-     */
-    protected function codeAtLowPriority(string $html): string
-    {
-        $html = preg_replace('#<script type="module" crossorigin src="#', '<script type="module" crossorigin fetchpriority="low" src="', $html) ?? $html;
-
-        return preg_replace('#<link rel="modulepreload" crossorigin href="#', '<link rel="modulepreload" crossorigin fetchpriority="low" href="', $html) ?? $html;
-    }
-
-    /**
-     * With a prerendered first screen: the app's code starts downloading once the screen's main photo has
-     * loaded and painted (or 2.5 s), so on a slow phone the photo gets the whole connection and paints first (PageSpeed
-     * LCP). The snapshot is on screen meanwhile; the app then replaces it as before (snapshotHandoff.ts).
-     */
-    protected function startAppAfterMainPhoto(string $html): string
-    {
-        $files = [];
-        $html = preg_replace_callback('#<script type="module" crossorigin(?: fetchpriority="low")? src="(/assets/[^"]+\.js)"></script>#', function ($m) use (&$files) {
-            $files['entry'] = $m[1];
-
-            return '';
-        }, $html, 1) ?? $html;
-        if (! isset($files['entry'])) {
-            return $html;
-        }
-        $preloads = [];
-        $html = preg_replace_callback('#<link rel="modulepreload" crossorigin(?: fetchpriority="low")? href="(/assets/[^"]+\.js)">#', function ($m) use (&$preloads) {
-            $preloads[] = $m[1];
-
-            return '';
-        }, $html) ?? $html;
-        $js = json_encode(['entry' => $files['entry'], 'preloads' => array_values(array_unique($preloads))], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
-        $loader = '<script data-app-loader>(function(c){var d=document,s=false;function go(){if(s)return;s=true;'
-            .'c.preloads.forEach(function(h){var l=d.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=h;d.head.appendChild(l)});'
-            .'var t=d.createElement("script");t.type="module";t.crossOrigin="";t.src=c.entry;d.body.appendChild(t)}'
-            .'var i=d.querySelector(\'#root img[fetchpriority="high"]\');if(!i||i.complete){go();return}'
-            .'function painted(){requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(go,100)})})}'
-            .'i.addEventListener("load",painted,{once:true});i.addEventListener("error",go,{once:true});setTimeout(go,2500)})('.$js.');</script>';
-        $pos = strripos($html, '</body>');
-
-        return $pos === false ? $html.$loader : substr($html, 0, $pos).$loader.substr($html, $pos);
     }
 
     /**

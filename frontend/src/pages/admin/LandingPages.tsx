@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, ExternalLink, Loader2, Pencil, Plus, RotateCcw, Search, Sparkles, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, Home, Loader2, Pencil, Plus, RotateCcw, Search, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
@@ -154,6 +154,8 @@ export default function LandingPages() {
   const { data: products = [] } = useAdminProducts();
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-landing-pages'] });
   const onErr = (e: Error) => toast.error(e.message);
+  const homeId = data?.home_id ?? null;
+  const setHome = useMutation({ mutationFn: landingApi.setHome, onSuccess: (r) => { toast.success(r.home_id ? 'This page now shows on the main domain' : 'Removed from the main domain'); refresh(); qc.invalidateQueries({ queryKey: ['landing-home'] }); }, onError: onErr });
   const dup = useMutation({ mutationFn: landingApi.duplicate, onSuccess: () => { toast.success('Duplicated'); refresh(); }, onError: onErr });
   const del = useMutation({ mutationFn: landingApi.remove, onSuccess: () => { toast.success('Moved to trash'); refresh(); }, onError: onErr });
   const restore = useMutation({ mutationFn: landingApi.restore, onSuccess: () => { toast.success('Restored'); refresh(); }, onError: onErr });
@@ -163,7 +165,7 @@ export default function LandingPages() {
 
   return (
     <AdminLayout>
-      <AdminPageHeader title="Landing pages" description="A separate order page for a product. Use the page link in your ad.">
+      <AdminPageHeader title="Landing pages" description="A separate order page for a product. One of them can show on the main domain; use each page’s link in your ads.">
         {canManage && <Button onClick={() => setCreating(true)}><Plus className="mr-2 h-4 w-4" />New page</Button>}
       </AdminPageHeader>
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -181,6 +183,10 @@ export default function LandingPages() {
                 <p className="truncate text-xs text-muted-foreground">/lp/{p.slug} · {products.find((x) => x.id === p.product_id)?.name_en || 'No product'} · {p.views} visits{p.status === 'scheduled' && p.publish_at ? ` · goes live ${dhaka(p.publish_at)}` : ''}</p>
               </div>
               {tab !== 'trash' && <Badge variant={st === 'live' ? 'default' : 'secondary'}>{st === 'live' ? 'Live' : st === 'scheduled' ? 'Scheduled' : 'Draft'}</Badge>}
+              {tab !== 'trash' && homeId === p.id && <Badge variant="outline" className="border-primary text-primary"><Home className="mr-1 h-3 w-3" />{p.live ? 'Main domain' : 'Main domain (not live)'}</Badge>}
+              {tab !== 'trash' && canManage && (homeId === p.id
+                ? <Button size="sm" variant="ghost" disabled={setHome.isPending} onClick={() => { if (confirm('Remove this page from the main domain? Visitors will see a “coming soon” page there.')) setHome.mutate(''); }}>Remove from main domain</Button>
+                : p.live && <Button size="sm" variant="outline" disabled={setHome.isPending} onClick={() => setHome.mutate(p.id)}><Home className="mr-1 h-4 w-4" />Show on main domain</Button>)}
               {tab === 'trash' ? (
                 canManage && <div className="flex gap-1">
                   <Button size="sm" variant="outline" onClick={() => restore.mutate(p.id)}><RotateCcw className="mr-1 h-4 w-4" />Restore</Button>

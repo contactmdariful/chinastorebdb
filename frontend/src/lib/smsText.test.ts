@@ -5,7 +5,7 @@ const longBn = 'মোহাম্মদ আব্দুল্লাহ আল �
 const longEn = 'Mohammad Abdullah Al Mamun Chowdhury Rahman';
 const code = 'SFR251118STD1A2B3C4D';
 const oneSegmentSiteLast = (r: { text: string; segments: number; fits: boolean }) => {
-  expect(r.text.endsWith(' zabely.com')).toBe(true);
+  expect(r.text.endsWith(' chinastorebdb.com')).toBe(true);
   expect(r.segments).toBe(1);
   expect(r.fits).toBe(true);
 };
@@ -25,7 +25,7 @@ describe('SMS segment counting', () => {
   });
 });
 
-describe('every SMS fits one segment and ends with zabely.com at maximum realistic values', () => {
+describe('every SMS fits one segment and ends with chinastorebdb.com at maximum realistic values', () => {
   for (const lang of ['bn', 'en'] as const) {
     for (const status of ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned']) {
       it(`${status} (${lang})`, () => {
@@ -59,6 +59,6 @@ describe('essential values are kept, never cut', () => {
     expect(statusSms('confirmed', 'bn', { name: 'রাকিব', orderNumber: '130' }).text.startsWith('রাকিব, ')).toBe(true);
   });
   it('admin alert always keeps order number and total', () => {
-    expect(adminOrderSms({ orderNumber: '999999', name: longBn, total: 999999, address: 'x'.repeat(136) }).text).toBe('New order! #999999 - BDT 999999 zabely.com');
+    expect(adminOrderSms({ orderNumber: '999999', name: longBn, total: 999999, address: 'x'.repeat(136) }).text).toBe('New order! #999999 - BDT 999999 chinastorebdb.com');
   });
 });

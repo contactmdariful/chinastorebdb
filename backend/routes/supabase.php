@@ -39,11 +39,8 @@ Route::prefix('storage/v1')->group(function () {
 Route::match(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], 'functions/v1/{name}/{subpath?}', [FunctionsController::class, 'handle'])
     ->where('name', '[a-z0-9-]+')->where('subpath', '.*');
 
-// Home page: the app shell with banners, the banner photo preload and the first-screen snapshot (see the controller).
-Route::get('/', [\App\Http\Controllers\HomePageController::class, 'show']);
-
-// Product pages: the app shell with the product, its first photo preload and link-preview tags (see the controller).
-Route::get('product/{slug}', [\App\Http\Controllers\ProductPageController::class, 'show'])->where('slug', '[^/]+');
+// The main domain shows the landing page chosen in Admin → Landing pages.
+Route::get('/', [\App\Http\Controllers\LandingPageController::class, 'home']);
 
 // Landing pages: the app shell plus the early tracking hints (see the controller).
 Route::get('lp/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])->where('slug', '[^/]+');

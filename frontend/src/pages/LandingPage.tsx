@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, Phone, Truck } from 'lucide-react';
 import { landingApi, type LandingSettings } from '@/lib/landingPages';
 import { useProduct } from '@/hooks/useProducts';
@@ -11,6 +11,8 @@ import { isV2 } from '@/lib/lp/model';
 import Render, { goOrder } from '@/components/landing/v2/Render';
 import InlineOrder from '@/components/landing/v2/InlineOrder';
 import CustomHtmlFrame from '@/components/landing/CustomHtmlFrame';
+import { setHomeLandingSlug } from '@/lib/landingSlug';
+import Layout from '@/components/layout/Layout';
 import NotFound from './NotFound';
 
 // The same chat button as the rest of the site (WhatsApp + Call), numbers from Admin → Footer settings.
@@ -35,9 +37,46 @@ function inlineData(slug: string): LandingData | undefined {
   } catch { return undefined; }
 }
 
-/** Public landing page: /lp/:slug. No site header or footer; the order form sits inside the page. */
-export default function LandingPage() {
+/** Public landing page: /lp/:slug, or "/" (`home`). No site header or footer; the order form sits inside the page. */
+export default function LandingPage({ home = false }: { home?: boolean }) {
   const { slug = '' } = useParams<{ slug: string }>();
+  return home ? <HomeLanding /> : <LandingView key={slug} slug={slug} />;
+}
+
+/** The server wrote the home page's data into the HTML; without it (in-app navigation, dev) ask which page it is. */
+function homeInline(): LandingData | undefined {
+  try {
+    const d = JSON.parse(document.getElementById('__LP_BOOTSTRAP__')?.textContent || 'null');
+    return d?.home && d.page?.slug ? d : undefined;
+  } catch { return undefined; }
+}
+
+function HomeLanding() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({
+    queryKey: ['landing-home'], initialData: homeInline, staleTime: 60_000, retry: 1,
+    queryFn: async () => {
+      const res = await landingApi.home();
+      if (res.page) qc.setQueryData(['landing-page', res.page.slug], res);
+      return res;
+    },
+  });
+  const slug = data?.page?.slug ?? null;
+  // Set during render: the order form inside must see it from its first effect.
+  setHomeLandingSlug(slug);
+  if (slug) return <LandingView key={slug} slug={slug} />;
+  if (isLoading) return <div className="min-h-screen bg-white" />;
+  return (
+    <Layout>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-center">
+        <h1 className="text-2xl font-bold">শীঘ্রই আসছে</h1>
+        <p className="text-muted-foreground">আমাদের অফার পেজ প্রস্তুত হচ্ছে।</p>
+      </div>
+    </Layout>
+  );
+}
+
+function LandingView({ slug }: { slug: string }) {
   const { data, isLoading, isError } = useQuery({ queryKey: ['landing-page', slug], queryFn: () => landingApi.get(slug), initialData: () => inlineData(slug), staleTime: 60_000, retry: false });
   const page = data?.page;
   const settings = data?.settings;

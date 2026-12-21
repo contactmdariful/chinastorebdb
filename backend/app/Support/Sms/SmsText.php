@@ -7,13 +7,13 @@ use Illuminate\Support\Facades\Log;
 /**
  * Port of supabase/functions/_shared/smsText.ts — the single source for every SMS text (the
  * frontend keeps using its TypeScript copy for its own previews). Each builder lists richer variants
- * first and the first that fits ONE segment is sent. Every message ends with "zabely.com".
+ * first and the first that fits ONE segment is sent. Every message ends with "chinastorebdb.com".
  *
  * Returned shape: ['text', 'encoding', 'units', 'segments', 'limit', 'fits'].
  */
 final class SmsText
 {
-    public const SITE = 'zabely.com';
+    public const SITE = 'chinastorebdb.com';
 
     private const GSM_BASIC = "@£\$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 
@@ -92,14 +92,14 @@ final class SmsText
 
         $bodies = match ($status) {
             'pending' => $bn
-                ? [$name !== '' ? "$name, অর্ডার #$n পেয়েছি। শীঘ্রই কনফার্ম করা হবে।" : false, "অর্ডার #$n পেয়েছি। শীঘ্রই কনফার্ম করা হবে।", "অর্ডার #$n পেয়েছি।"]
+                ? [$name !== '' ? "$name, অর্ডার #$n পেয়েছি। শীঘ্রই কনফার্ম করা হবে।" : false, $name !== '' ? "$name, অর্ডার #$n পেয়েছি।" : false, "অর্ডার #$n পেয়েছি। শীঘ্রই কনফার্ম করা হবে।", "অর্ডার #$n পেয়েছি।"]
                 : [$name !== '' ? "Hi $name, we received your order #$n. We'll confirm it shortly. Thank you!" : false, "We received your order #$n. We'll confirm it shortly. Thank you!"],
             'confirmed' => $bn
-                ? [$name !== '' ? "$name, অর্ডার #$n কনফার্ম হয়েছে। পাঠানো হলে জানাবো।" : false, "অর্ডার #$n কনফার্ম হয়েছে। পাঠানো হলে জানাবো।", "অর্ডার #$n কনফার্ম হয়েছে।"]
+                ? [$name !== '' ? "$name, অর্ডার #$n কনফার্ম হয়েছে। পাঠানো হলে জানাবো।" : false, $name !== '' ? "$name, অর্ডার #$n কনফার্ম হয়েছে।" : false, "অর্ডার #$n কনফার্ম হয়েছে। পাঠানো হলে জানাবো।", "অর্ডার #$n কনফার্ম হয়েছে।"]
                 : [$name !== '' ? "Hi $name, your order #$n is confirmed. We'll notify you when it ships." : false, "Your order #$n is confirmed. We'll notify you when it ships."],
             'shipped' => $bn
                 ? [$and($name, $link) ? "$name, অর্ডার #$n পাঠানো হয়েছে। ট্র্যাক: $link" : false, $link !== '' ? "অর্ডার #$n পাঠানো হয়েছে। ট্র্যাক: $link" : false,
-                    $code !== '' ? "অর্ডার #$n পাঠানো হয়েছে। ট্র্যাকিং: $code" : false, $code !== '' ? "অর্ডার #$n পাঠানো হয়েছে। কোড: $code" : false, "অর্ডার #$n পাঠানো হয়েছে। ট্র্যাক করুন:"]
+                    $code !== '' ? "অর্ডার #$n পাঠানো হয়েছে। ট্র্যাকিং: $code" : false, $code !== '' ? "অর্ডার #$n পাঠানো হয়েছে। কোড: $code" : false, $code !== '' ? "#$n পাঠানো হয়েছে। কোড: $code" : false, "অর্ডার #$n পাঠানো হয়েছে। ট্র্যাক করুন:"]
                 : [$and($name, $link) ? "Hi $name, your order #$n has shipped. Track: $link" : false, $link !== '' ? "Your order #$n has shipped. Track: $link" : false,
                     $code !== '' ? "Your order #$n has shipped. Tracking: $code" : false, "Your order #$n has shipped. Track at"],
             'delivered' => $bn

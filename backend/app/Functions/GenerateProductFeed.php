@@ -82,7 +82,7 @@ final class GenerateProductFeed extends EdgeFunction
                 'availability' => ((int) ($stock[$p->id] ?? 0)) > 0 ? 'in_stock' : 'out_of_stock',
                 'price' => number_format($discounted ? $compare : $price, 2, '.', '').' BDT',
                 'sale_price' => $discounted ? number_format($price, 2, '.', '').' BDT' : null,
-                'brand' => $p->brand ?: 'Zabely', 'mpn' => $p->sku ?: null,
+                'brand' => $p->brand ?: 'ChinaStoreBD', 'mpn' => $p->sku ?: null,
             ];
         }
 

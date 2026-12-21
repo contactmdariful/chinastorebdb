@@ -1,3 +1,4 @@
+import { currentLandingSlug } from '@/lib/landingSlug';
 import { supabase } from '@/integrations/supabase/client';
 import type { CartItem } from '@/contexts/CartContext';
 import type { ShippingZone } from '@/types/database';
@@ -111,7 +112,7 @@ const performSubmission = async (input: OrderSubmissionInput): Promise<OrderSubm
   let meta:ReturnType<typeof checkoutMetaContextSnapshot>=null;
   try{meta=checkoutMetaContextSnapshot(input);}catch{console.warn('Meta checkout context unavailable');}
   const sourceUrl=window.location.href;
-  const landingSlug = window.location.pathname.match(/^\/lp\/([a-z0-9][a-z0-9-]*)\/?$/)?.[1] || null;
+  const landingSlug = currentLandingSlug();
   const body = {
     request_id: requestId,
     name: input.name,

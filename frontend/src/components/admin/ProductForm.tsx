@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { format } from '@/lib/bdDate';
-import { Loader2, Plus, X, Upload, Image as ImageIcon, Trash2, FolderOpen, ArrowLeft, ExternalLink, Star, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
+import { Loader2, Plus, X, Upload, Image as ImageIcon, Trash2, FolderOpen, ArrowLeft, Star, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { ProductWithDetails, Category } from '@/types/database';
@@ -419,13 +419,6 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
                 {formData.is_active ? 'Active' : 'Draft'}
               </Badge>
             </label>
-            {product?.slug && product.is_active && (
-              <Button type="button" variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-                <a href={`/product/${product.slug}`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-1 h-4 w-4" /> View
-                </a>
-              </Button>
-            )}
             <Button type="submit" size="sm" disabled={mutation.isPending}>
               {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {product ? (formData.is_active ? 'Update' : 'Save draft') : (formData.is_active ? 'Publish' : 'Save draft')}
@@ -456,7 +449,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           />
           {(formData.name_en || formData.slug) && (
             <p className="text-xs text-muted-foreground">
-              URL: /product/<span className="font-medium text-foreground">{formData.slug || generateSlug(formData.name_en)}</span>
+              Slug: <span className="font-medium text-foreground">{formData.slug || generateSlug(formData.name_en)}</span>
             </p>
           )}
         </div>
