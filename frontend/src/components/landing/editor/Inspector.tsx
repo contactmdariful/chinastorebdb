@@ -215,7 +215,7 @@ function TextStyle({ s, theme, setStyle, widget }: { s: Style; theme: LandingThe
       {widget && <Row label="Weight"><Seg value={s.weight} onChange={(v) => setStyle({ weight: v as number })} options={[{ v: 400, label: 'Regular' }, { v: 600, label: 'Semi' }, { v: 800, label: 'Bold' }]} /></Row>}
       <Row label="Align"><Seg value={s.align} onChange={(v) => setStyle({ align: v as any })} options={[{ v: 'left', label: <AlignLeft className="mx-auto h-3.5 w-3.5" />, title: 'Left' }, { v: 'center', label: <AlignCenter className="mx-auto h-3.5 w-3.5" />, title: 'Centre' }, { v: 'right', label: <AlignRight className="mx-auto h-3.5 w-3.5" />, title: 'Right' }]} /></Row>
       <div className="grid grid-cols-2 gap-2"><Row label="Line height"><NumField value={s.lineHeight} onChange={(v) => setStyle({ lineHeight: v })} min={1} max={3} step={0.1} /></Row><Row label="Letter spacing"><NumField value={s.letterSpacing} onChange={(v) => setStyle({ letterSpacing: v })} min={-2} max={12} step={0.5} /></Row></div>
-      <Row label="Font"><Seg value={s.font} onChange={(v) => setStyle({ font: v as any })} options={[{ v: 'hind', label: 'Hind' }, { v: 'serif', label: 'Serif' }, { v: 'sans', label: 'Sans' }, { v: 'display', label: 'Display' }]} /></Row>
+      <Row label="Font"><Seg value={s.font} onChange={(v) => setStyle({ font: v as any })} options={[{ v: 'hind', label: 'Hind' }, { v: 'serif', label: 'Serif' }, { v: 'sans', label: 'Sans' }, { v: 'display', label: 'Display' }, { v: 'lalsalu', label: 'লাল শালু' }]} /></Row>
       <div className="flex items-center justify-between"><span className="text-xs">Italic</span><Switch checked={!!s.italic} onCheckedChange={(v) => setStyle({ italic: v || undefined })} /></div>
     </div>
   );

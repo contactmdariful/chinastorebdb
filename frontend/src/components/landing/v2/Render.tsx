@@ -30,6 +30,7 @@ const FONTS: Record<string, string> = {
   serif: "'Noto Serif Bengali','Playfair Display',Georgia,serif",
   sans: "Inter,system-ui,-apple-system,'Noto Sans Bengali',sans-serif",
   display: "'Baloo Da 2','Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif",
+  lalsalu: "'Lal Salu','Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif",
 };
 
 export function tokenColor(v: string | undefined, t: LandingTheme): string | undefined {
@@ -146,6 +147,7 @@ const CSS = `
 .lp-root img{max-width:100%;display:block}
 .lp-row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin:0 auto;width:100%}
 .lp-col{min-width:0;display:flex;flex-direction:column}
+.lp-f-lalsalu #order{zoom:1.18}
 .lp-fs{font-size:var(--fs)}
 .lp-fl{font-size:var(--fs,var(--fl-d))}
 @container (max-width:719px){
@@ -1091,7 +1093,7 @@ export default function Render({ content, product, edit, checkout, width }: Rend
   }, [content, edit]);
   const page = content.pageStyle ? styleCss(content.pageStyle, vt) : {};
   return (
-    <div ref={rootRef} className={`lp-root ${edit ? 'lp-edit' : ''}`} style={{ ...vars, background: t.bg, ...page, color: t.text, fontFamily: FONTS[t.font], width: width || '100%', maxWidth: '100%' } as CSSProperties}>
+    <div ref={rootRef} className={`lp-root ${edit ? 'lp-edit' : ''} ${t.font === 'lalsalu' ? 'lp-f-lalsalu' : ''}`} style={{ ...vars, background: t.bg, ...page, color: t.text, fontFamily: FONTS[t.font], width: width || '100%', maxWidth: '100%' } as CSSProperties}>
       <style>{CSS}{rules}</style>
       {content.sections.map((s) => <SectionView key={s.id} s={s} ctx={ctx} />)}
     </div>
