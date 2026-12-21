@@ -9,7 +9,7 @@ describe('warm offer template', () => {
     expect(widgets.filter((w) => w.type === 'checkout')).toHaveLength(1);
     expect(widgets.find((w) => w.type === 'video')?.props.autoplay).toBe(true);
   });
-  it('tells the buyer it is not a condom', () => {
-    expect(JSON.stringify(content)).toContain('এটি কনডম নয়');
+  it("keeps the owner's wording, asterisks included", () => {
+    expect(JSON.stringify(content)).toContain('এই কন*ডমটি ব্যবহার করলে আপনার ছোট পুরু*ষা*ঙ্গ');
   });
 });
