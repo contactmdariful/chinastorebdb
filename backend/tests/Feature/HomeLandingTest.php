@@ -119,4 +119,23 @@ class HomeLandingTest extends TestCase
         $this->assertNotNull($cookie);
         $this->assertStringEndsWith('.IwAR_Ab-1', (string) $cookie->getValue());
     }
+
+    public function test_a_page_offers_its_chosen_products_as_packages(): void
+    {
+        $product = function (string $slug, bool $active = true): string {
+            $id = (string) Str::uuid();
+            DB::table('products')->insert(['id' => $id, 'name_en' => $slug, 'slug' => $slug, 'price' => 100, 'cost_price' => 40, 'is_active' => $active]);
+
+            return $id;
+        };
+        [$five, $six, $seven, $off] = [$product('five'), $product('six'), $product('seven'), $product('off', false)];
+        $page = $this->page('packs', 'published', $five);
+
+        $this->lp(['action' => 'get', 'slug' => 'packs'])->assertOk()->assertJsonPath('products', []);
+
+        DB::table('landing_pages')->where('id', $page)->update(['content' => json_encode(['v' => 2, 'productIds' => [$seven, $off, $six, $five, 'missing']])]);
+        $list = $this->lp(['action' => 'get', 'slug' => 'packs'])->assertOk()->json('products');
+        $this->assertSame(['five', 'seven', 'six'], array_column($list, 'slug'));
+        $this->assertArrayNotHasKey('cost_price', $list[0]);
+    }
 }

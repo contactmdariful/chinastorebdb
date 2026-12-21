@@ -116,6 +116,7 @@ jobs:
             [ -n "$ADMIN_EMAIL" ] && [ -n "$ADMIN_PASSWORD" ] && { echo "BOOTSTRAP_ADMIN_EMAIL=$(q "$ADMIN_EMAIL")"; echo "BOOTSTRAP_ADMIN_PASSWORD=$(q "$ADMIN_PASSWORD")"; }; true; } > $RUNNER_TEMP/out/env.partial
           cp deploy/remote-deploy.sh deploy/web/index.php $RUNNER_TEMP/out/
           cp deploy/web/.htaccess $RUNNER_TEMP/out/htaccess
+          cp deploy/web/.user.ini $RUNNER_TEMP/out/user.ini
           echo "SSH=ssh -i $HOME/.ssh/deploy -p ${PORT:-22} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o BatchMode=yes $USER_@$HOST" >> $GITHUB_ENV
           S="ssh -i $HOME/.ssh/deploy -p ${PORT:-22} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes $USER_@$HOST"
           $S "rm -rf ~/$INCOMING && mkdir -m 700 ~/$INCOMING"

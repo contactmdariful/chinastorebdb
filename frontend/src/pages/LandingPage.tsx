@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, Phone, Truck } from 'lucide-react';
 import { landingApi, type LandingSettings } from '@/lib/landingPages';
 import { useProduct } from '@/hooks/useProducts';
+import { usePackageProducts } from '@/hooks/usePackageProducts';
 import { useFreeDelivery } from '@/hooks/useSettings';
 import { trackMetaEventOnce, claimEarlyProductView } from '@/lib/metaPixel';
 import { bnTaka, enTaka } from '@/lib/bnNumber';
@@ -81,7 +82,10 @@ function LandingView({ slug }: { slug: string }) {
   const page = data?.page;
   const settings = data?.settings;
   const { data: product } = useProduct(data?.product?.slug || '');
-  const freeDelivery = useFreeDelivery(product?.free_shipping);
+  const packages = usePackageProducts(data?.products ?? [], data?.page?.product_id);
+  // What the buyer is ordering: the chosen package, else the page's product. Page text and tracking stay on the latter.
+  const chosen: typeof product = packages.selected ?? product;
+  const freeDelivery = useFreeDelivery(chosen?.free_shipping);
   const [barVisible, setBarVisible] = useState(true);
   const viewed = useRef('');
 
@@ -144,7 +148,7 @@ function LandingView({ slug }: { slug: string }) {
   const draft = !page.live;
   const en = JSON.stringify(content || {}).includes('"variant":"panel"') || JSON.stringify(content || {}).includes('"en":true');
   const money = (n: number) => (en ? enTaka(n) : bnTaka(n));
-  const order = (t: any, o?: any) => <InlineOrder product={product} theme={t} opts={o} />;
+  const order = (t: any, o?: any) => <InlineOrder product={chosen} theme={t} opts={o} packages={packages.options} onPick={packages.pick} />;
 
   return (
     <div>
@@ -160,13 +164,13 @@ function LandingView({ slug }: { slug: string }) {
       ) : (
         <p className="p-8 text-center">This page uses an old format. Open it in the editor and re-create it from a template.</p>
       )}
-      {product && barVisible && theme && (settings?.stickyBar?.enabled ?? true) && (
+      {chosen && barVisible && theme && (settings?.stickyBar?.enabled ?? true) && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 p-3 shadow-[0_-4px_20px_rgba(0,0,0,.12)] backdrop-blur md:hidden">
           <div className="mx-auto flex max-w-md items-center gap-3">
             <div className="min-w-0 leading-tight">
               {freeDelivery && <div className="lp-sheen mb-1 inline-flex items-center gap-1 rounded bg-sky-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" data-testid="lp-bar-free-delivery"><Truck className="h-3 w-3" aria-hidden="true" />ফ্রি ডেলিভারি</div>}
-              {product.compare_price > product.price && <div className="text-xs text-gray-500">নিয়মিত <s className="decoration-red-400">{money(product.compare_price)}</s></div>}
-              <div className="text-xl font-extrabold" style={{ color: theme.accent }}>{money(product.price)}</div>
+              {chosen.compare_price > chosen.price && <div className="text-xs text-gray-500">নিয়মিত <s className="decoration-red-400">{money(chosen.compare_price)}</s></div>}
+              <div className="text-xl font-extrabold" style={{ color: theme.accent }}>{money(chosen.price)}</div>
             </div>
             <button type="button" onClick={goOrder} className="lp-cta ml-auto flex flex-1 items-center justify-center rounded-full px-5 py-3.5 text-base font-extrabold" style={{ background: theme.accent, color: theme.accentText }}>
               {settings?.stickyBar?.label || 'অর্ডার করুন'}
@@ -175,7 +179,7 @@ function LandingView({ slug }: { slug: string }) {
         </div>
       )}
       {!(settings?.floating && (settings.floating.whatsapp || settings.floating.call)) && <Suspense fallback={null}><SiteChatButton /></Suspense>}
-      <FloatingContact settings={settings} lift={!!(product && barVisible && theme && (settings?.stickyBar?.enabled ?? true))} />
+      <FloatingContact settings={settings} lift={!!(chosen && barVisible && theme && (settings?.stickyBar?.enabled ?? true))} />
     </div>
   );
 }

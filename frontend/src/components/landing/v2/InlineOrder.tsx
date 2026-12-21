@@ -30,9 +30,12 @@ const FORM_CSS = `[data-inline-checkout] button[type=submit]{background:var(--lp
 [data-inline-checkout] .text-primary-foreground{color:var(--lp-accentText)!important}
 [data-inline-checkout] input:focus-visible,[data-inline-checkout] button:focus-visible{outline-color:var(--lp-accent)!important}`;
 
-export interface OrderOpts { submitLabel?: string; showProduct?: boolean; showColors?: boolean; showQty?: boolean; fieldBg?: string; fieldBorder?: string; fieldRadius?: number; title?: string }
+export interface OrderOpts { submitLabel?: string; showProduct?: boolean; showColors?: boolean; showQty?: boolean; fieldBg?: string; fieldBorder?: string; fieldRadius?: number; title?: string; packagesTitle?: string }
 
-export default function InlineOrder({ product, theme: realTheme, opts = {} }: { product: any; theme?: LandingTheme; opts?: OrderOpts }) {
+/** One choice in the package list. */
+export interface PackageOption { id: string; name_en: string; price: number; compare_price: number | null; image?: string }
+
+export default function InlineOrder({ product, theme: realTheme, opts = {}, packages = [], onPick }: { product: any; theme?: LandingTheme; opts?: OrderOpts; packages?: PackageOption[]; onPick?: (id: string) => void }) {
   const theme = { ...VAR_THEME, radius: realTheme?.radius ?? 14 };
   const { setItem, singleQuantityMode } = useCart();
   const { data: globalColors = [] } = useActiveColors();
@@ -50,7 +53,9 @@ export default function InlineOrder({ product, theme: realTheme, opts = {} }: { 
 
   // Pre-select the first colour that is in stock, so the form is never blocked on a choice.
   useEffect(() => {
-    if (!color && colors.length) { const first = colors.find((c: any) => stockOf(c.name) > 0) || colors[0]; setColor(first.name); }
+    if (!colors.length) { if (color) setColor(null); return; }
+    // Also after switching to a package that has other colours.
+    if (!colors.some((c: any) => c.name === color)) { const first = colors.find((c: any) => stockOf(c.name) > 0) || colors[0]; setColor(first.name); }
   }, [colors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tiers = product?.quantity_tiers || [];
@@ -106,7 +111,33 @@ export default function InlineOrder({ product, theme: realTheme, opts = {} }: { 
     <div id="order" onFocusCapture={touch} onPointerDownCapture={touch}
       style={{ background: theme.surface, color: theme.text, borderRadius: Math.min(theme.radius + 4, 26), padding: 'clamp(16px,4cqw,28px)', boxShadow: '0 12px 40px rgba(0,0,0,.14)', scrollMarginTop: 16, ...line }}>
       {opts.title && <div style={{ fontWeight: 800, fontSize: 20, marginBottom: 12 }}>{opts.title}</div>}
-      {opts.showProduct !== false && <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 14 }}>
+      {packages.length > 1 && (
+        <div role="radiogroup" aria-label="প্রোডাক্ট নির্বাচন" style={{ marginBottom: 14 }}>
+          <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 10 }}>{opts.packagesTitle || 'আপনার প্রোডাক্ট নির্বাচন করুন'}</div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {packages.map((o) => {
+              const on = o.id === product.id;
+              return (
+                <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => { touch(); onPick?.(o.id); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', width: '100%', padding: 12, borderRadius: 14, cursor: 'pointer', color: theme.text,
+                    border: `2px solid ${on ? theme.accent : MUTED(27)}`, background: on ? `color-mix(in srgb,${theme.accent} 8%,transparent)` : 'transparent' }}>
+                  {o.image && <img src={o.image} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 10, objectFit: 'cover', flex: 'none' }} />}
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontWeight: 700, lineHeight: 1.35 }}>{o.name_en}</span>
+                    <span style={{ display: 'block', marginTop: 2 }}>
+                      {o.compare_price != null && o.compare_price > o.price && <s style={{ fontSize: 14, opacity: .55, marginRight: 8 }}>{bnTaka(o.compare_price)}</s>}
+                      <b style={{ color: theme.accent, fontSize: 19 }}>{bnTaka(o.price)}</b>
+                    </span>
+                  </span>
+                  <span aria-hidden style={{ width: 24, height: 24, borderRadius: 99, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 800,
+                    border: `2px solid ${on ? theme.accent : MUTED(45)}`, background: on ? theme.accent : 'transparent', color: theme.accentText }}>{on ? '✓' : ''}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {packages.length < 2 && opts.showProduct !== false && <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 14 }}>
         {product.images?.[0]?.image_url && <img src={product.images[0].image_url} alt="" width={72} height={72} style={{ width: 72, height: 72, borderRadius: 12, objectFit: 'cover', flex: 'none' }} />}
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 800, lineHeight: 1.3 }}>{product.name_en}</div>

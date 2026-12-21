@@ -97,6 +97,7 @@ final class LandingPages extends EdgeFunction
         return $this->json([
             'page' => $this->shape($p, true),
             'product' => $this->product($p->product_id),
+            'products' => $this->packages($p),
             'settings' => $this->publicSettings(),
         ]);
     }
@@ -112,6 +113,7 @@ final class LandingPages extends EdgeFunction
         return [
             'page' => $this->shape($p, true),
             'product' => $this->product($p->product_id),
+            'products' => $this->packages($p),
             'settings' => $this->publicSettings(),
         ];
     }
@@ -206,6 +208,20 @@ final class LandingPages extends EdgeFunction
             'images' => $img,
             'in_stock' => true,
         ];
+    }
+
+    /**
+     * Products the buyer chooses between on one page: the page's product first, then content.productIds in order.
+     * Inactive or deleted ones are left out; fewer than two means there is nothing to choose.
+     */
+    private function packages(object $p): array
+    {
+        $content = is_string($p->content ?? null) ? json_decode($p->content, true) : null;
+        $extra = is_array($content['productIds'] ?? null) ? $content['productIds'] : [];
+        $ids = array_slice(array_values(array_unique(array_filter([$p->product_id, ...$extra], fn ($v) => is_string($v) && $v !== ''))), 0, 10);
+        $list = array_values(array_filter(array_map(fn ($id) => $this->product($id), $ids)));
+
+        return count($list) > 1 ? $list : [];
     }
 
     private function shape(object $p, bool $full): array

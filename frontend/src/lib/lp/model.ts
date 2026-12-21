@@ -43,7 +43,7 @@ export interface LandingTheme {
   font: 'hind' | 'serif' | 'sans'; radius: number; dark?: boolean;
 }
 
-export interface PageContent { v: 2; theme: LandingTheme; sections: Section[]; /** Whole-page background (colour, gradient or image). */ pageStyle?: Style }
+export interface PageContent { v: 2; theme: LandingTheme; sections: Section[]; /** Whole-page background (colour, gradient or image). */ pageStyle?: Style; /** Extra products the buyer can choose instead of the page's own (package list). */ productIds?: string[] }
 
 export const TOKENS = ['bg', 'surface', 'text', 'muted', 'accent', 'accentText', 'deep', 'white', 'black'] as const;
 export type Token = (typeof TOKENS)[number];

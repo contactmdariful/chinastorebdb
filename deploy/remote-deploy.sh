@@ -121,6 +121,7 @@ log "release $RELEASE is live"
 WEB=$(mktemp -d)
 tar -xzf "$IN/web.tar.gz" -C "$WEB"
 sed "s#__APP_DIR__#$APP#" "$IN/index.php" > "$WEB/index.php"
+[ -f "$IN/user.ini" ] && cp "$IN/user.ini" "$WEB/.user.ini"
 if [ -f "$IN/htpasswd" ]; then
   # password lock for a test site; the password file stays outside the web root
   install -m 644 "$IN/htpasswd" "$APP/shared/.htpasswd"   # a password hash; the web server reads it as another user
