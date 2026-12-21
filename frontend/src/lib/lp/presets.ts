@@ -220,6 +220,23 @@ function luxesteelSections(): Section[] {
   ];
 }
 
+/** Phones are narrow: smaller text and less space than on a computer. */
+function phoneSizes(sections: Section[]): Section[] {
+  const TEXT: Record<number, number> = { 21: 16, 23: 17, 18: 14, 24: 18 };
+  const HEADING: Record<number, number> = { 50: 32, 38: 26, 40: 25, 36: 23 };
+  const OTHER: Partial<Record<WidgetType, number>> = { badge: 17, button: 19, 'icon-list': 17, 'icon-box': 16 };
+  for (const s of sections) {
+    const pad = (s.style.padT ?? 0) <= 10 ? 7 : 18;
+    s.style.m = { ...s.style.m, padT: pad, padB: pad };
+    for (const w of s.columns.flatMap((c) => c.widgets)) {
+      const size = w.type === 'heading' ? HEADING[w.style.size ?? 0] : w.type === 'text' ? TEXT[w.style.size ?? 0] : OTHER[w.type];
+      if (size) w.style.m = { ...w.style.m, size };
+      if (w.type === 'icon-list') w.style.m = { ...w.style.m, padT: 10, padB: 10, padL: 12, padR: 12 };
+    }
+  }
+  return sections;
+}
+
 /** A warm cream-and-orange order page: announcement bars, video, photos, checklist, package choice and the order form. */
 function beltSections(): Section[] {
   const NAME = 'বেল্ট সিস্টেম প্রিমিয়াম কন*ডম';
@@ -236,7 +253,7 @@ function beltSections(): Section[] {
     'আপনার পুরু*ষাঙ্গ ছোট হলেও এটি ব্যবহার করতে পারবেন, কারণ এটি আপনার পুরু*ষা*ঙ্গের সঙ্গে চেপে ধরে থাকবে।',
     'ওরিজিনাল থাইল্যান্ডের TPE সিলিকনের তৈরি পণ্য এটি।',
   ];
-  return [
+  return phoneSizes([
     sc([cl(12, [T('সম্পূর্ণ সিক্রেটভাবে ডেলিভারি করা হয়!', { color: 'white', weight: 700, size: 21 })])], { bg: 'deep', padT: 10, padB: 10 }, { name: 'ঘোষণা ১' }),
     sc([cl(12, [T(`জাদুর মতো কাজ করে! এখনই ট্রাই করুন — ${NAME}`, { weight: 700, size: 21 })])], { bg: 'surface', padT: 10, padB: 10 }, { name: 'ঘোষণা ২' }),
     sc([cl(12, [
@@ -269,7 +286,7 @@ function beltSections(): Section[] {
       wd('checkout', {}),
     ])], { padT: 40, padB: 56, padL: 16, padR: 16 }, { maxW: 680, name: 'অর্ডার ফর্ম' }),
     sc([cl(12, [wd('spacer', { h: 40 })])], { padT: 20, padB: 40 }),
-  ];
+  ]);
 }
 
 export const TEMPLATES: Template[] = [

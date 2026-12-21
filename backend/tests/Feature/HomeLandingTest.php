@@ -180,4 +180,22 @@ class HomeLandingTest extends TestCase
         $this->assertSame(27, $w[2]['style']['size']);
         $this->assertSame(24, $w[3]['style']['size']);
     }
+
+    public function test_warm_offer_pages_get_phone_sizes_without_touching_the_computer_layout(): void
+    {
+        $id = $this->page('offer-phone');
+        $content = ['v' => 2, 'sections' => [['style' => ['padT' => 30], 'columns' => [['widgets' => [
+            ['type' => 'heading', 'props' => ['text' => 'A'], 'style' => ['size' => 50, 'm' => ['size' => 40]]],
+            ['type' => 'text', 'props' => ['text' => 'B'], 'style' => ['size' => 23, 'm' => ['size' => 21]]],
+        ]]]]]];
+        DB::table('landing_pages')->where('id', $id)->update(['template_key' => 'warm-offer', 'content' => json_encode($content)]);
+
+        (require database_path('migrations/2026_12_22_000400_warm_offer_phone_sizes.php'))->up();
+
+        $section = json_decode((string) DB::table('landing_pages')->where('id', $id)->value('content'), true)['sections'][0];
+        $w = $section['columns'][0]['widgets'];
+        $this->assertSame(['padT' => 18, 'padB' => 18], $section['style']['m']);
+        $this->assertSame([50, 32], [$w[0]['style']['size'], $w[0]['style']['m']['size']]);
+        $this->assertSame(21, $w[1]['style']['m']['size']);
+    }
 }

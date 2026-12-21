@@ -148,6 +148,12 @@ const CSS = `
 .lp-row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin:0 auto;width:100%}
 .lp-col{min-width:0;display:flex;flex-direction:column}
 .lp-f-lalsalu #order{zoom:1.18}
+@container (max-width:719px){
+ .lp-f-lalsalu #order{zoom:1.04}
+ .lp-f-lalsalu p,.lp-f-lalsalu blockquote,.lp-f-lalsalu li span,.lp-f-lalsalu [data-id] span{line-height:1.4!important}
+ .lp-f-lalsalu h1,.lp-f-lalsalu h2,.lp-f-lalsalu h3{line-height:1.22!important}
+ .lp-f-lalsalu h1,.lp-f-lalsalu h2,.lp-f-lalsalu p{text-wrap:balance}
+}
 .lp-fs{font-size:var(--fs)}
 .lp-fl{font-size:var(--fs,var(--fl-d))}
 @container (max-width:719px){
