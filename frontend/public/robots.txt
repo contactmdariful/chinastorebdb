@@ -1,0 +1,120 @@
+User-agent: *
+Allow: /
+
+# Admin
+Disallow: /admin/
+Disallow: /admin
+
+# Cart & Checkout
+Disallow: /cart
+Disallow: /checkout
+
+# Private / account
+Disallow: /my-orders
+Disallow: /profile
+Disallow: /dashboard
+Disallow: /account
+Disallow: /auth
+Disallow: /customer/
+Disallow: /customer-login
+
+# Transactional / utility
+Disallow: /order-success
+Disallow: /payment-success
+Disallow: /payment-cancel
+Disallow: /track-order
+Disallow: /install
+Disallow: /invoice/
+
+# Legacy query-parameter category URLs (superseded by /category/<slug>)
+Disallow: /shop?category=
+
+# Internal search & filter combinations — noindex is also emitted by
+# the page, but blocking crawl saves budget.
+Disallow: /shop?search=
+Disallow: /shop?sort=
+Disallow: /*?search=
+
+# Explicit allow blocks for major search engines
+User-agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+Disallow: /order-success
+Disallow: /payment-success
+Disallow: /payment-cancel
+Disallow: /track-order
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+# AI crawlers — explicitly allowed on public content
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /my-orders
+Disallow: /customer/
+Disallow: /invoice/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+
+Sitemap: https://chinastorebdb.com/sitemap.xml

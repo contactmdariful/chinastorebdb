@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+
+# A newer push to the same PR stops the older run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    # cPanel hosts run MySQL 8 or MariaDB; test all of them.
+    name: Laravel on ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: ['mysql:8.0', 'mariadb:10.6', 'mariadb:10.11', 'mariadb:11.4']
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        image: ${{ matrix.db }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: zabely_test
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: zabely_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot || healthcheck.sh --connect" --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      DB_CONNECTION: ${{ startsWith(matrix.db, 'mariadb') && 'mariadb' || 'mysql' }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: zabely_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, pdo_pgsql, bcmath, mbstring, intl, zip, gd
+          coverage: none
+      - name: Syntax check of every PHP file
+        run: find app routes config database tools tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare app
+        run: cp .env.example .env && php artisan key:generate
+      - name: Migrate (fresh MySQL)
+        run: php artisan migrate --force
+      - name: Tests
+        run: php artisan test
+
+  frontend:
+    name: Frontend (types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc -p tsconfig.app.json --noEmit
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npx vite build
+
+  e2e:
+    # The app's real client (supabase-js) against a running Laravel server.
+    name: Frontend client ↔ Laravel (end to end)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: zabely_e2e
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: zabely_e2e
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      E2E_ADMIN_EMAIL: e2e-admin@zabely.test
+      E2E_ADMIN_PASSWORD: E2e-Password-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, bcmath, mbstring, intl, zip, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start Laravel
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate
+          sed -i "s|^APP_URL=.*|APP_URL=http://127.0.0.1:8000|" .env
+          php artisan migrate --force
+          php artisan db:seed --class=E2eSeeder --force
+          php artisan storage:link
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > /tmp/laravel.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8000/up && break; sleep 1; done
+      - name: Run the frontend client against it
+        working-directory: frontend
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:8000
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite-node e2e/supabase-client.e2e.ts
+      - name: Laravel log on failure
+        if: failure()
+        run: tail -100 /tmp/laravel.log; tail -100 backend/storage/logs/laravel.log || true

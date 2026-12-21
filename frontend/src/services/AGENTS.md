@@ -1,0 +1,2 @@
+- Checkout submissions share one in-flight promise and retain the request identity through uncertain outcomes; never show success without a complete saved-order response, and retry/readback must resolve the same server order.
+- Request/leave diagnostics contain only phase and elapsed time; advertising context is optional and failures cannot block essential order or draft processing.

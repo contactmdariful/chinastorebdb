@@ -1,0 +1,786 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes scroll-left {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+/* Zabely.com — Modern SaaS Design System v3 */
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 230 40% 14%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 230 40% 14%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 230 40% 14%;
+
+    --primary: 24 85% 50%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 230 40% 16%;
+    --secondary-foreground: 210 15% 95%;
+
+    --muted: 214 20% 95%;
+    --muted-foreground: 215 16% 36%;
+
+    --accent: 38 92% 50%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 18% 90%;
+    --input: 214 18% 90%;
+    --ring: 24 85% 50%;
+
+    --offer: 0 0% 7%;
+    --offer-foreground: 0 0% 100%;
+    --delivery: 153 65% 27%;
+    --delivery-surface: 151 50% 95%;
+    --gallery-discount: 0 90% 45%;
+    --gallery-shipping: 126 65% 29%;
+    --gallery-badge-foreground: 0 0% 100%;
+    --gallery-limited: 43 100% 93%;
+    --shadow-gallery-badge: 0 3px 8px hsl(0 0% 0% / 0.16);
+    --shadow-gallery-attention: 0 0 0 3px hsl(24 85% 50% / 0.14);
+
+    --radius: 0.75rem;
+
+    --chart-1: 24 85% 50%;
+    --chart-2: 160 65% 42%;
+    --chart-3: 230 40% 30%;
+    --chart-4: 38 92% 50%;
+    --chart-5: 0 72% 51%;
+
+    --sidebar-background: 230 30% 97%;
+    --sidebar-foreground: 230 25% 20%;
+    --sidebar-primary: 24 85% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 214 20% 95%;
+    --sidebar-accent-foreground: 230 25% 20%;
+    --sidebar-border: 214 18% 90%;
+    --sidebar-ring: 24 85% 50%;
+
+    --shadow-card-rest: 0 1px 3px 0 hsl(230 40% 14% / 0.04), 0 1px 2px -1px hsl(230 40% 14% / 0.04);
+    --shadow-card-hover: 0 20px 40px -12px hsl(24 85% 50% / 0.15), 0 8px 20px -8px hsl(230 40% 14% / 0.08);
+    --shadow-glow: 0 0 20px -4px hsl(24 85% 50% / 0.25);
+  }
+
+  .dark {
+    --background: 230 35% 7%;
+    --foreground: 210 20% 95%;
+
+    --card: 230 30% 10%;
+    --card-foreground: 210 20% 95%;
+
+    --popover: 230 30% 10%;
+    --popover-foreground: 210 20% 95%;
+
+    --primary: 24 90% 55%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 230 25% 18%;
+    --secondary-foreground: 210 15% 88%;
+
+    --muted: 230 22% 14%;
+    --muted-foreground: 215 12% 55%;
+
+    --accent: 38 85% 55%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 230 22% 18%;
+    --input: 230 22% 18%;
+    --ring: 24 90% 55%;
+
+    --offer: 0 0% 7%;
+    --offer-foreground: 0 0% 100%;
+    --delivery: 151 60% 72%;
+    --delivery-surface: 153 35% 13%;
+    --gallery-discount: 0 90% 45%;
+    --gallery-shipping: 126 65% 29%;
+    --gallery-badge-foreground: 0 0% 100%;
+    --gallery-limited: 43 100% 93%;
+    --shadow-gallery-badge: 0 3px 8px hsl(0 0% 0% / 0.3);
+    --shadow-gallery-attention: 0 0 0 3px hsl(24 90% 55% / 0.2);
+
+    --chart-1: 24 90% 55%;
+    --chart-2: 160 65% 46%;
+    --chart-3: 230 35% 50%;
+    --chart-4: 38 85% 55%;
+    --chart-5: 0 62% 55%;
+
+    --sidebar-background: 230 35% 6%;
+    --sidebar-foreground: 210 15% 82%;
+    --sidebar-primary: 24 90% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 230 22% 12%;
+    --sidebar-accent-foreground: 210 15% 82%;
+    --sidebar-border: 230 22% 18%;
+    --sidebar-ring: 24 90% 55%;
+
+    --shadow-card-rest: 0 1px 3px 0 hsl(0 0% 0% / 0.2);
+    --shadow-card-hover: 0 20px 40px -12px hsl(24 90% 55% / 0.2), 0 8px 20px -8px hsl(0 0% 0% / 0.3);
+    --shadow-glow: 0 0 20px -4px hsl(24 90% 55% / 0.3);
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.15);
+    color: inherit;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  /* Fluid typography */
+  h1 {
+    font-size: clamp(1.75rem, 4vw, 3rem);
+    line-height: 1.1;
+  }
+  h2 {
+    font-size: clamp(1.375rem, 3vw, 2rem);
+    line-height: 1.15;
+  }
+  h3 {
+    font-size: clamp(1.125rem, 2vw, 1.5rem);
+    line-height: 1.2;
+  }
+}
+
+/* Bangla: Hind Siliguri (self-hosted, Bengali glyphs only). Its Bangla digits (১ in particular) read
+   poorly at normal weight, so Bangla digits alone come from a tiny Noto Sans Bengali subset ("ZB Digits").
+   Prices are written in English digits anyway. Latin stays on Inter/Outfit. */
+/* Latin: Inter (body) and Outfit (display), self-hosted variable fonts, Latin glyphs only (same files Google serves). */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin-var-v1.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Outfit';
+  src: url('/fonts/outfit-latin-var-v1.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'ZB Digits';
+  src: url('/fonts/zb-bangla-digits-v2.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+09E6-09EF, U+09F3;
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  src: url('/fonts/hind-siliguri-bengali-400-v1.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  src: url('/fonts/hind-siliguri-bengali-500-v1.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  src: url('/fonts/hind-siliguri-bengali-600-v1.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  src: url('/fonts/hind-siliguri-bengali-700-v1.woff2') format('woff2');
+  font-weight: 700 900;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+/* Landing pages: rounded display face for headlines and price numbers (only downloaded when a page uses it). */
+@font-face {
+  font-family: 'Baloo Da 2';
+  src: url('/fonts/baloo-da-2-bengali-700-v1.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: 'Baloo Da 2';
+  src: url('/fonts/baloo-da-2-latin-700-v1.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Baloo Da 2';
+  src: url('/fonts/baloo-da-2-bengali-800-v1.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: 'Baloo Da 2';
+  src: url('/fonts/baloo-da-2-latin-800-v1.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  --font-bangla: 'ZB Digits', 'Hind Siliguri';
+  --font-body: 'Inter', 'ZB Digits', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Inter', 'ZB Digits', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+  --font-display: 'Outfit', 'Inter', 'ZB Digits', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* ─── Component utilities ─── */
+@layer components {
+  .offer-ticket {
+    clip-path: polygon(0 0, 100% 0, 100% 32%, 94% 50%, 100% 68%, 100% 100%, 0 100%, 0 68%, 6% 50%, 0 32%);
+  }
+
+  .gallery-discount-badge,
+  .gallery-shipping-badge,
+  .gallery-limited-badge {
+    box-shadow: var(--shadow-gallery-badge);
+  }
+
+  .gallery-limited-badge { position: relative; }
+  .gallery-limited-badge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: var(--shadow-gallery-attention);
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .gallery-discount-badge { animation: gallery-offer-lift 5s ease-in-out infinite; }
+    .gallery-shipping-icon { animation: gallery-truck-nudge 5s ease-in-out 1s infinite; }
+    .gallery-limited-badge::after { animation: gallery-offer-attention 3.8s ease-in-out infinite; }
+    .gallery-clock-icon { animation: gallery-clock-tilt 3.8s ease-in-out infinite; }
+  }
+
+  @keyframes chat-wiggle {
+    0%, 80%, 100% { transform: rotate(0); }
+    84% { transform: rotate(-14deg); }
+    88% { transform: rotate(12deg); }
+    92% { transform: rotate(-8deg); }
+    96% { transform: rotate(5deg); }
+  }
+  @keyframes gallery-offer-lift {
+    0%, 15%, 35%, 100% { transform: translateY(0); }
+    25% { transform: translateY(-2px); }
+  }
+  @keyframes gallery-truck-nudge {
+    0%, 20%, 45%, 100% { transform: translateX(0); }
+    30% { transform: translateX(2px); }
+  }
+  @keyframes gallery-offer-attention {
+    0%, 65%, 100% { opacity: 0; }
+    35% { opacity: 1; }
+  }
+  @keyframes gallery-clock-tilt {
+    0%, 20%, 45%, 100% { transform: rotate(0); }
+    28% { transform: rotate(-12deg); }
+    36% { transform: rotate(10deg); }
+  }
+
+  /* Neo Card — modern card with subtle shadow and hover border */
+  .neo-card {
+    @apply bg-card rounded-2xl transition-all duration-300;
+    box-shadow: var(--shadow-card-rest);
+    border: 1px solid transparent;
+  }
+  .neo-card:hover {
+    box-shadow: var(--shadow-card-hover);
+    border-color: hsl(var(--primary) / 0.15);
+    transform: translateY(-4px);
+  }
+
+  /* Glass surface — frosted glass effect */
+  .glass-surface {
+    @apply backdrop-blur-xl border-b;
+    background: hsl(var(--background) / 0.85);
+    border-color: hsl(var(--border) / 0.5);
+  }
+
+  /* Gradient mesh — multi-stop hero background */
+  .gradient-mesh {
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 80%, hsl(var(--primary) / 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 80% 20%, hsl(var(--accent) / 0.06) 0%, transparent 60%),
+      hsl(var(--background));
+  }
+
+  /* Section container */
+  .section-container {
+    /* Same box as the header, hero and every page (`container`): edges line up on every screen. */
+    @apply container mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-10;
+  }
+
+  /* Tag pill — small label */
+  .tag-pill {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold;
+  }
+
+  /* Hover glow */
+  .hover-glow:hover {
+    box-shadow: var(--shadow-glow);
+  }
+
+  /* Brand gradient */
+  .brand-gradient {
+    background: linear-gradient(135deg, hsl(24 85% 50%), hsl(38 92% 50%));
+  }
+
+  .accent-gradient {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+  }
+
+  .navy-gradient {
+    background: linear-gradient(135deg, hsl(230 40% 14%), hsl(230 40% 20%));
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Checkout modal title — display font, centered */
+  .checkout-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+
+  /* Bangla text in checkout */
+  .font-bangla {
+    font-family: var(--font-display);
+  }
+
+  /* Gentle zoom in/out pulse to draw attention to the confirm button */
+  @keyframes cta-zoom {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.035); }
+  }
+  .animate-cta-zoom {
+    animation: cta-zoom 1.6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-cta-zoom { animation: none; }
+  }
+
+  /* Product page order button: every 3 s a small left-right nudge with a slight lift — a hint, not a
+     shake (owner, Dec 2026). Movement stays within 2 px so the wide button never "rocks". */
+  @keyframes order-nudge {
+    0%, 78%, 100% { transform: translate3d(0, 0, 0); }
+    82% { transform: translate3d(-2px, -1px, 0); }
+    86% { transform: translate3d(2px, -2px, 0); }
+    90% { transform: translate3d(-2px, -2px, 0); }
+    94% { transform: translate3d(1px, -1px, 0); }
+  }
+  .order-nudge {
+    animation: order-nudge 3s ease-in-out 1.5s infinite;
+    /* The Button's own `duration-200` class (tailwindcss-animate) sets animation-duration: 0.2s, which made
+       the 3 s hint replay every 0.2 s — a constant vibration. Keep the hint at 3 s. */
+    animation-duration: 3s !important;
+  }
+  .order-nudge:hover, .order-nudge:focus-visible, .order-nudge:disabled { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) {
+    .order-nudge { animation: none; }
+  }
+
+  /* Page hero — clean modern version */
+  .page-hero {
+    @apply py-10 md:py-14 relative overflow-hidden;
+    background: linear-gradient(135deg, hsl(230 40% 14%), hsl(230 35% 22%));
+  }
+  .page-hero h1 {
+    @apply text-white;
+  }
+  .page-hero p {
+    @apply text-white/70;
+  }
+
+  /* Minimal page header — no background, just text */
+  .page-header-minimal {
+    @apply py-8 md:py-12;
+  }
+  .page-header-minimal h1 {
+    @apply text-foreground;
+  }
+
+  .glass-nav {
+    @apply bg-background/95 backdrop-blur-md border-t border-border/50;
+  }
+
+  .animate-press {
+    @apply active:scale-[0.97] transition-transform duration-100;
+  }
+
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .shimmer-bar {
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.15), transparent);
+    background-size: 200% 100%;
+    animation: shimmer-slide 3s ease-in-out infinite;
+  }
+
+  /* Card hover lift — simplified */
+  .card-hover-lift {
+    @apply transition-all duration-300;
+    box-shadow: var(--shadow-card-rest);
+  }
+  .card-hover-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  /* Section header bar accent */
+  .section-header-bar {
+    @apply h-1 w-10 rounded-full;
+    background: hsl(var(--primary));
+  }
+
+  /* Section alt background */
+  .section-alt {
+    @apply bg-muted/30;
+  }
+
+  /* Info strip */
+  .info-strip {
+    @apply py-3 px-4 bg-muted/50 border-b border-border/50;
+  }
+
+  /* Pill button */
+  .pill-btn {
+    @apply inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-semibold text-sm transition-all duration-200;
+  }
+  .pill-btn-primary {
+    @apply pill-btn text-primary-foreground;
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+  }
+  .pill-btn-primary:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+  .pill-btn-outline {
+    @apply pill-btn border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground;
+  }
+
+  .card-elevated {
+    @apply bg-card border border-border;
+    box-shadow: var(--shadow-card-rest);
+  }
+
+  .section-navy-strip {
+    background: linear-gradient(135deg, hsl(230 40% 14%), hsl(230 35% 22%));
+    @apply text-white py-4 px-4;
+  }
+
+  .section-divider {
+    @apply relative h-px w-full bg-border my-0;
+  }
+  .section-divider::after {
+    content: '';
+    @apply absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full;
+    background: hsl(var(--primary));
+  }
+}
+
+/* ─── Animations ─── */
+@keyframes fade-up {
+  0% { transform: translateY(16px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slide-reveal {
+  0% { transform: translateX(-8px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slide-up {
+  0% { transform: translateY(24px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes shimmer-slide {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes scale-in {
+  0% { transform: scale(0); }
+  100% { transform: scale(1); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 8px hsl(24 85% 50% / 0.3); }
+  50% { box-shadow: 0 0 20px hsl(24 85% 50% / 0.5); }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.5s ease-out both;
+}
+
+.animate-slide-reveal {
+  animation: slide-reveal 0.3s ease-out;
+}
+
+.animate-scale-in {
+  animation: scale-in 0.2s ease-out;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.5s ease-out both;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print styles for PDF export */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .report-print-area,
+  .report-print-area * {
+    visibility: visible;
+  }
+
+  .report-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 20px;
+  }
+
+  .report-print-area button,
+  .report-print-area input {
+    display: none !important;
+  }
+
+  .report-print-area table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  .report-print-area th,
+  .report-print-area td {
+    border: 1px solid #ddd;
+    padding: 6px 8px;
+  }
+
+  .report-print-area th {
+    background-color: #f3f4f6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .report-print-area .recharts-wrapper {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* Product overlays must never compete with checkout or the open cart. */
+.product-sticky-bar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* Chat and back-to-top sit above the product page's order bar (phones/tablets). */
+@media (max-width: 1023px) {
+  body:has(.product-sticky-bar) [data-floating] { bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+}
+body:has([role="dialog"][data-state="open"]) .product-sticky-bar,
+body:has([data-cart-panel][data-state="open"]) .product-sticky-bar {
+  display: none;
+}
+
+.product-description {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.product-description :is(p, li, div, span, td, th) {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: 1.6 !important;
+}
+.product-description table { width: 100%; font-size: 14px; }
+.product-description :is(td, th) { padding: 8px 12px; border-bottom: 1px solid hsl(var(--border)); }
+.product-description img { max-width: 100%; height: auto; }
+.product-description :is(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit !important;
+  font-size: 18px !important;
+  line-height: 1.6 !important;
+  letter-spacing: 0;
+}
+
+/* Product Description Code Styles */
+.product-description code:not(pre code) {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  word-break: break-word;
+}
+
+.product-description pre {
+  background-color: transparent;
+  color: inherit;
+  border-radius: 0;
+  padding: 0;
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  border: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.product-description pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+/* Instant-navigation transition: fade content in on mount so route swaps
+   feel smooth instead of hard-cutting. The previous page stays visible
+   until the new one paints (RouteFallback returns null), then this fades
+   the new page in over 120 ms without blocking interaction. */
+@media (prefers-reduced-motion: no-preference) {
+  main {
+    animation: page-enter 120ms ease-out both;
+  }
+  @keyframes page-enter {
+    from { opacity: 0.6; }
+    to { opacity: 1; }
+  }
+}
+
+
+/* Rich product description (admin TipTap editor → products.description_html).
+   Tailwind Typography via the scoped `rd-prose` class, tuned for Bangla. */
+.rich-description {
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.85;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) { .rich-description { font-size: 18px; } }
+.rich-description :is(h2, h3, h4) {
+  font-family: inherit;
+  font-weight: 700;
+  color: hsl(var(--foreground));
+  line-height: 1.5;
+  letter-spacing: 0;
+  margin-top: 1.4em;
+  margin-bottom: 0.5em;
+}
+.rich-description h2 { font-size: 1.35em; }
+.rich-description h3 { font-size: 1.2em; }
+.rich-description h4 { font-size: 1.05em; }
+.rich-description :is(p, ul, ol, blockquote) { margin-top: 0.6em; margin-bottom: 0.6em; }
+.rich-description li { margin-top: 0.2em; margin-bottom: 0.2em; }
+.rich-description a { color: hsl(var(--primary)); }
+.rich-description mark { border-radius: 0.2em; padding: 0 0.15em; color: inherit; }
+.rich-description blockquote { border-left-color: hsl(var(--primary)); font-style: normal; }
+.rich-description hr { margin: 1.5em 0; border-color: hsl(var(--border)); }
+.rich-description .rd-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1em 0; }
+.rich-description table { margin: 0; width: 100%; min-width: 100%; font-size: 0.9em; border-collapse: collapse; }
+.rich-description :is(td, th) { border: 1px solid hsl(var(--border)); padding: 0.5em 0.75em; vertical-align: top; }
+.rich-description th { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.rich-description :is(td, th) p { margin: 0; }
+.rich-description img { max-width: 100%; height: auto; border-radius: 0.75rem; margin: 1em 0; display: block; }
+.rich-description img[data-width="50"] { width: 50%; }
+.rich-description img[data-width="75"] { width: 75%; }
+.rich-description img[data-width="100"], .rich-description img[data-align="full"] { width: 100%; }
+.rich-description img[data-align="center"] { margin-left: auto; margin-right: auto; }
+.rich-description img[data-align="left"] { margin-left: 0; margin-right: auto; }
+@media (max-width: 639px) { .rich-description img[data-width] { width: 100%; } }
+.rich-description div[data-type="video"] {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 1em 0;
+  border-radius: 0.75rem; overflow: hidden; background: hsl(var(--muted));
+}
+.rich-description div[data-type="video"] iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rich-description div[data-type="spacer"] { width: 100%; }
+.rich-description div[data-spacer="sm"] { height: 1rem; }
+.rich-description div[data-spacer="md"] { height: 2rem; }
+.rich-description div[data-spacer="lg"] { height: 3.5rem; }

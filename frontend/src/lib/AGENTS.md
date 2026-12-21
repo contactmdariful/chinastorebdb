@@ -1,0 +1,4 @@
+- All app dates go through src/lib/bdDate.ts (Asia/Dhaka, fixed UTC+6) and naive day strings become +06:00 instants; never import date-fns directly or send offset-less timestamps, because the database runs in UTC. Meta event_time stays Unix time.
+- Rider history projection reads immutable parcel-scoped event snapshots, never current parcel fields or message text, so reassignment cannot relabel an earlier note.
+- Public catalog hooks and prefetch share publicCatalogCache; dashboard summary uses dashboardSummaryQuery with explicit refresh, to prevent divergent freshness and repeated expensive RPCs.
+- All future image upload paths use prepareImageUpload and publicImageCache with matching WebP MIME/extensions and unique paths; fail conversion rather than upload originals, so existing objects remain untouched and caches cannot serve replaced bytes.

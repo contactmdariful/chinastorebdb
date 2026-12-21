@@ -1,0 +1,20 @@
+<?php
+
+use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('inspire', function () {
+    $this->comment(Inspiring::quote());
+})->purpose('Display an inspiring quote');
+
+// cPanel cron (installed by deploy/remote-deploy.sh): `* * * * * cd ~/zabely-app/current && php artisan schedule:run`
+Schedule::command('zabely:process-order-sms')->everyMinute()->withoutOverlapping(5);
+Schedule::command('zabely:sync-courier-status')->everyThirtyMinutes()->withoutOverlapping(10);
+Schedule::command('zabely:sync-courier-payments')->hourlyAt(17)->withoutOverlapping(15);
+Schedule::command('zabely:low-stock-alert')->everyMinute()->withoutOverlapping(5);
+Schedule::command('zabely:send-meta-events')->everyMinute()->withoutOverlapping(3);
+Schedule::command('zabely:send-purchases')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::call(fn () => \App\Support\Meta\MetaEventLog::prune(30))->dailyAt('03:17')->name('prune-meta-event-log')->withoutOverlapping(10);
+Schedule::command('zabely:catch-up-orders')->everyFiveMinutes()->withoutOverlapping(10)
+    ->when(fn () => ($s = config('services.catchup_since')) && now()->lt(\Illuminate\Support\Carbon::parse($s)->addDays(3)));

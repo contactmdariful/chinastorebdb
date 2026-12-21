@@ -1,0 +1,1 @@
+- Product-detail offer badges sit over the first photo (top-left) and are buttons that open the order form (owner request 9 Dec 2026: 12% of taps landed on them); keep compact catalog badges independent so detail layout changes do not affect listings.

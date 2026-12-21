@@ -1,0 +1,42 @@
+# Cache-Control policy for LiteSpeed / Apache-compatible hosts (chinastorebdb.com).
+#
+# The Lovable / Netlify `public/_headers` file is only honored by Lovable's
+# managed hosting. Production is served through LiteSpeed which reads
+# .htaccess, so both files exist and must stay in sync.
+# Rationale is documented in docs/ROOT_CAUSE_PERFORMANCE_REPORT.md §9 (R4).
+
+# --- SPA fallback so refreshing /shop, /product/:slug etc. serves the
+#     prerendered index.html when a physical file for that path is missing.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Hashed / fingerprinted assets never change — cache aggressively.
+  <FilesMatch "\.(?:js|css|woff2|woff|ttf|eot|ico|svg|png|jpe?g|webp|avif|gif)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  # HTML must revalidate so new deploys are picked up. `no-cache` (NOT
+  # `no-store`) still runs a conditional revalidation but permits
+  # in-memory / bfcache reuse during the session.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, no-cache"
+  </FilesMatch>
+
+  # Default hardening
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/javascript application/json image/svg+xml
+</IfModule>
+
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml application/javascript application/json image/svg+xml
+</IfModule>

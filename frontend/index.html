@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+window.dataLayer = window.dataLayer || [];
+function gtag() {
+  dataLayer.push(arguments);
+}
+gtag("consent", "default", {
+  analytics_storage: "granted",
+  ad_storage: "granted",
+  ad_user_data: "granted",
+  ad_personalization: "granted",
+});
+gtag("consent", "default", {
+  analytics_storage: "denied",
+  ad_storage: "denied",
+  ad_user_data: "denied",
+  ad_personalization: "denied",
+  wait_for_update: 500,
+  region:
+    "AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,IS,LI,NO,GB,CH,RE,GP,MQ,GF,YT,MF,AX,CA-QC".split(
+      ",",
+    ),
+});
+(function () {
+  var signals = {
+    analytics: ["analytics_storage"],
+    advertising: ["ad_storage", "ad_user_data", "ad_personalization"],
+  };
+  for (var purpose in signals) {
+    var choice = null;
+    try {
+      var saved = JSON.parse(localStorage.getItem("cookie_consent_" + purpose) || "null");
+      if (
+        saved &&
+        (saved.choice === "denied" || (saved.choice === "granted" && Date.now() - saved.at < 365 * 86400000))
+      ) {
+        choice = saved.choice;
+      }
+    } catch (e) {}
+    if (navigator.globalPrivacyControl === true) choice = "denied";
+    if (!choice) continue;
+    var update = {};
+    signals[purpose].forEach(function (signal) {
+      update[signal] = choice;
+    });
+    gtag("consent", "update", update);
+  }
+})();
+
+    </script>
+    <meta charset="UTF-8" />
+    <!-- The saved theme colours, from the server: render-blocking on purpose (tiny, same site) so the first paint is
+         already in the real colours. Home and product pages carry it inline instead (the server swaps this tag). -->
+    <link rel="stylesheet" href="/theme-vars" />
+    <script>try{if(localStorage.getItem("zb-dark")==="1")document.documentElement.classList.add("dark")}catch(e){}</script>
+    <script>
+/* Some in-app browsers (Facebook/Instagram on some phones, private modes) block storage, and reading
+   localStorage then throws. Give the page in-memory storage instead so it, and ordering, still work. */
+(function(){function ok(n){try{var s=window[n],k="__zb__";s.setItem(k,"1");s.removeItem(k);return true}catch(e){return false}}
+function mem(){var m={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}}
+["localStorage","sessionStorage"].forEach(function(n){if(!ok(n)){try{var s=mem();Object.defineProperty(window,n,{configurable:true,get:function(){return s}})}catch(e){}}});})();
+    </script>
+    <!-- Always serve the latest publish: the host pins a browser to the deployment it
+         first saw via the __dpl cookie (for ~7 days), so new publishes and their data
+         only appeared after clearing cookies. Dropping it lets the next page load get
+         the current deployment; a chunk removed by a newer publish is recovered by
+         lazyRetry's reload. -->
+    <script data-deploy-unpin>try{if(document.cookie.indexOf("__dpl=")>-1){document.cookie="__dpl=; Max-Age=0; path=/";}}catch(e){}</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#E86717" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zabely.com" />
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Zabely.com – Online Shopping</title>
+    <meta name="description" content="Zabely.com – আপনার পছন্দের পণ্য কিনুন সেরা দামে। অনলাইনে নিরাপদ শপিং করুন।">
+    <meta name="author" content="Zabely.com" />
+
+    <!-- Preconnect to critical origins -->
+    <link rel="preconnect" href="https://connect.facebook.net" />
+    <link rel="preconnect" href="https://i.ytimg.com" />
+    <link rel="preconnect" href="https://www.youtube.com" />
+    <link rel="preconnect" href="https://www.youtube-nocookie.com" />
+
+    <!-- Inter and Outfit are self-hosted (src/index.css): no Google Fonts round trip. -->
+
+    <!-- (removed unused /default-hero.jpg preload — the hero uses DB-driven images; the JPEG was fetched but never rendered) -->
+
+
+    <!-- Sitewide Open Graph / Twitter defaults (per-route SEOHead overrides these on prerendered pages) -->
+    <meta property="og:site_name" content="Zabely.com" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://chinastorebdb.com/" />
+    <meta property="og:title" content="Zabely.com – Online Shopping" />
+    <meta property="og:description" content="Zabely.com – আপনার পছন্দের পণ্য কিনুন সেরা দামে। অনলাইনে নিরাপদ শপিং করুন।" />
+    <meta property="og:image" content="https://chinastorebdb.com/storage/v1/object/public/branding/og-image.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Zabely.com – Online Shopping" />
+    <meta name="twitter:description" content="Zabely.com – আপনার পছন্দের পণ্য কিনুন সেরা দামে। অনলাইনে নিরাপদ শপিং করুন।" />
+    <meta name="twitter:image" content="https://chinastorebdb.com/storage/v1/object/public/branding/og-image.png" />
+
+    <link rel="canonical" href="https://chinastorebdb.com/" />
+
+  <!-- Organization schema (sitewide entity — sameAs supports brand entity graph) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "OnlineStore",
+    "@id": "https://chinastorebdb.com/#organization",
+    "name": "Zabely.com",
+    "url": "https://chinastorebdb.com/",
+    "logo": "https://chinastorebdb.com/storage/v1/object/public/branding/og-image.png",
+    "image": "https://chinastorebdb.com/storage/v1/object/public/branding/og-image.png",
+    "description": "Zabely.com — quality products at the best prices with fast delivery across Bangladesh.",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "East Medda",
+      "addressLocality": "Brahmanbaria Sadar",
+      "addressRegion": "Brahmanbaria",
+      "postalCode": "3400",
+      "addressCountry": "BD"
+    },
+    "areaServed": { "@type": "Country", "name": "Bangladesh" },
+    "sameAs": [
+      "https://www.facebook.com/chinastorebd"
+    ]
+  }
+  </script>
+
+  <!-- WebSite schema with SearchAction (site-search box in Google) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": "https://chinastorebdb.com/#website",
+    "url": "https://chinastorebdb.com/",
+    "name": "Zabely.com",
+    "publisher": { "@id": "https://chinastorebdb.com/#organization" },
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": {
+        "@type": "EntryPoint",
+        "urlTemplate": "https://chinastorebdb.com/shop?search={search_term_string}"
+      },
+      "query-input": "required name=search_term_string"
+    }
+  }
+  </script>
+    <script>
+/* Early Meta Pixel: PageView (and ViewContent on a product page) while the HTML is still parsing, on chinastorebdb.com only
+   (never /admin, preview or localhost). fbevents.js starts downloading at once (async, it never blocks the page).
+   The server copy of each event goes out from here too, with the same event ID, so it no longer waits for the app;
+   the app then skips these two. The visitor's country comes with the page (window.__zbGeo, set by the server) so
+   there is no region request first; pages without it ask /cdn-cgi/trace as before. */
+(function(){try{
+ /* The Pixel comes from Admin → Settings → Meta, written into the page by the server (home and product pages). Other
+    pages have none here: the app sends their PageView with the configured Pixel itself. */
+ var P=window.__zbPixel,h=location.hostname;
+ if(typeof P!=="string"||!/^\d{5,30}$/.test(P))return;
+ if(location.protocol!=="https:"||(h!=="chinastorebdb.com"&&h!=="www.chinastorebdb.com")||/^\/admin(\/|$)/.test(location.pathname))return;
+ var q=new URLSearchParams(location.search).get("fbclid");
+ if(navigator.globalPrivacyControl===true||navigator.doNotTrack==="1"||navigator.doNotTrack==="yes")return;
+ var c=null;try{var s=JSON.parse(localStorage.getItem("cookie_consent_advertising")||"null");if(s&&(s.choice==="denied"||(s.choice==="granted"&&Date.now()-s.at<365*864e5)))c=s.choice;if(localStorage.getItem("zb_meta_pixel_off")==="1")return;}catch(e){}
+ if(c==="denied")return;
+ var uid=function(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)};
+ var id=uid(),V=window.__zbView;if(!V||V.path!==location.pathname||!V.id)V=null;
+ var E=window.__zbMetaEarly={pixel:P,pageViewId:id,path:location.pathname,fired:false,claimed:false,serverSent:false,view:V?{id:uid(),productId:V.id,path:V.path,sent:false,claimed:false}:null};
+ function src(){var u=new URL(location.href),o=[];u.searchParams.forEach(function(v,k){if(/^utm_[a-z_]{1,20}$/.test(k)||k==="fbclid")o.push(encodeURIComponent(k)+"="+encodeURIComponent(v.slice(0,500)))});return u.origin+u.pathname+(o.length?"?"+o.join("&"):"")}
+ /* The phone's IPv6 (this host only sees the operator's shared IPv4): sent with the server copy so Meta can match it to the Pixel. Waits at most 1.5 s (the first lookup on a slow mobile connection often needs more than 0.8 s; the Pixel copy never waits). */
+ var ipw=null;function ip6(){if(ipw)return ipw;try{var v=sessionStorage.getItem("zb_ip_hint");if(v!==null)return ipw=Promise.resolve(v||null)}catch(e){}ipw=fetch("https://api64.ipify.org?format=json",{credentials:"omit"}).then(function(r){return r.ok?r.json():null}).then(function(j){var a=j&&typeof j.ip==="string"&&j.ip.indexOf(":")>0&&j.ip.length<=45?j.ip:null;try{sessionStorage.setItem("zb_ip_hint",a||"")}catch(e){}return a}).catch(function(){return null});return ipw}
+ function relay(name,eid,custom,ids,hm){try{var b={event_name:name,event_id:eid,event_time:Math.floor(Date.now()/1000),event_source_url:src(),client_user_agent:navigator.userAgent,user_data:ids,custom_data:custom};if(hm)b.hashed_matching=hm;Promise.race([ip6(),new Promise(function(r){setTimeout(function(){r(null)},1500)})]).then(function(a){if(a)b.client_ip_hint=a;fetch("/functions/v1/meta-capi",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify(b)}).catch(function(){})})}catch(e){}}
+ function fire(country){
+  if(E.claimed||E.fired||location.pathname!==E.path||navigator.globalPrivacyControl===true||navigator.doNotTrack==="1"||navigator.doNotTrack==="yes")return;
+  try{var latest=JSON.parse(localStorage.getItem("cookie_consent_advertising")||"null");if(latest&&latest.choice==="denied")return;}catch(e){}
+  var ids={},o=null;
+  if(q&&/^[A-Za-z0-9_-]{1,500}$/.test(q)){try{o=JSON.parse(localStorage.getItem("zb_fbclid")||"null");if(!o||o.id!==q||Date.now()-o.at>=90*864e5)o={id:q,at:Date.now()};localStorage.setItem("zb_fbclid",JSON.stringify(o));}catch(e){o={id:q,at:Date.now()}}try{document.cookie="_fbc=fb.1."+o.at+"."+o.id+"; Max-Age=7776000; Path=/; Domain=chinastorebdb.com; SameSite=Lax; Secure";}catch(e){}}
+  else{try{var so=JSON.parse(localStorage.getItem("zb_fbclid")||"null");if(so&&/^[A-Za-z0-9_-]{1,500}$/.test(so.id)&&so.at>0&&Date.now()-so.at<90*864e5)o=so;}catch(e){}}
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];n.disablePushState=!0;n.allowDuplicatePageViews=!1;t=b.createElement(e);t.async=!0;t.src=v;t.dataset.fbPixel="true";s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+  var m={},hm=null,pref=null;try{pref=JSON.parse(localStorage.getItem("zb_meta_matching_choice_v1")||"null");var st=JSON.parse(localStorage.getItem("zb_meta_match_v1")||"null");if(pref!==false&&(country==="BD"||(c==="granted"&&pref===true))&&st&&st.at<=Date.now()&&Date.now()-st.at<180*864e5)for(var k in st.v)if(/^(ph|em|fn|ln|ct|st|zp|country|external_id)$/.test(k)&&/^[a-f0-9]{64}$/.test(st.v[k])){m[k]=st.v[k];if(k!=="external_id"){hm=hm||{};hm[k]=st.v[k]}}}catch(e){}
+  var device=null;try{device=localStorage.getItem("mf_device_id");if(!device){device=uid();localStorage.setItem("mf_device_id",device);}}catch(e){device=device||uid()}
+  if(device){m.external_id=device;ids.external_id=device}
+  var fbp=null;try{var ck=document.cookie.match(/(?:^|;\s*)_fbp=(fb\.[12]\.\d{13}\.[A-Za-z0-9_-]+)/);fbp=ck?ck[1]:"fb.1."+Date.now()+"."+Math.floor(Math.random()*1e10);if(!ck)document.cookie="_fbp="+fbp+"; Max-Age=7776000; Path=/; Domain=chinastorebdb.com; SameSite=Lax; Secure";}catch(e){}
+  if(fbp)ids.fbp=fbp;if(o){ids.fbc="fb.1."+o.at+"."+o.id;ids.fbclid=o.id;ids.click_observed_at=o.at}
+  fbq("consent","grant");fbq("set","autoConfig",false,P);fbq("init",P,m);fbq("track","PageView",{},{eventID:id});E.fired=true;
+  relay("PageView",id,{},ids,hm);E.serverSent=true;
+  if(E.view){var cd={content_ids:[V.id],content_name:V.name,content_type:"product",value:V.price,currency:"BDT"};fbq("track","ViewContent",cd,{eventID:E.view.id});relay("ViewContent",E.view.id,cd,ids,hm);E.view.sent=true}
+ }
+ if(c==="granted"){fire();return;}
+ var C="AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,IS,LI,NO,GB,CH,RE,GP,MQ,GF,YT,MF,AX,CA".split(",");
+ var G=window.__zbGeo;if(typeof G==="string"&&/^[A-Z]{2}$/.test(G)&&G!=="XX"&&G!=="T1"){if(C.indexOf(G)<0)fire(G);return;}
+ fetch("/cdn-cgi/trace").then(function(r){return r.ok?r.text():""}).then(function(t){var hh=(t.match(/^h=(.+)$/m)||[])[1],l=(t.match(/^loc=([A-Z0-9]{2})$/m)||[])[1];if(hh===location.hostname&&l&&l!=="XX"&&l!=="T1"&&C.indexOf(l)<0)fire(l);}).catch(function(){});
+}catch(e){}})();
+    </script>
+</head>
+
+  <body>
+    <noscript>
+      <div style="max-width:720px;margin:2rem auto;padding:1rem;font-family:system-ui,sans-serif;line-height:1.6;color:#111">
+        <h1>Zabely.com – Online Shopping in Bangladesh</h1>
+        <p>Zabely.com is an online store offering quality electronics, fashion, home, kitchen and lifestyle products at the best prices with fast, cash-on-delivery shipping across Bangladesh.</p>
+        <p>Please enable JavaScript to browse products, categories and brands. You can also reach us on <a href="https://www.facebook.com/chinastorebd">Facebook</a>.</p>
+        <ul>
+          <li><a href="/shop">Shop all products</a></li>
+          <li><a href="/page/about-us">About us</a></li>
+          <li><a href="/page/contact-us">Contact us</a></li>
+          <li><a href="/page/shipping-policy">Shipping policy</a></li>
+          <li><a href="/page/return-policy">Return policy</a></li>
+          <li><a href="/page/privacy-policy">Privacy policy</a></li>
+          <li><a href="/page/terms-conditions">Terms & conditions</a></li>
+        </ul>
+      </div>
+    </noscript>
+    <div id="root"></div>
+    <script>
+      /* Hosting serves the homepage snapshot for routes without their own file
+         (e.g. /admin/*). Drop a snapshot that belongs to another path before the
+         first paint so admin reloads never flash the storefront. */
+      (function () {
+        var n = function (v) { v = (v || "").replace(/\/+$/, ""); return v || "/"; };
+        var snap = document.documentElement.getAttribute("data-prerender-path");
+        var here = n(decodeURIComponent(location.pathname));
+        var root = document.getElementById("root");
+        if (root && (here.indexOf("/admin") === 0 || (snap && n(snap) !== here))) root.innerHTML = "";
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

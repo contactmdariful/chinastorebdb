@@ -1,0 +1,140 @@
+name: Deploy to cPanel
+
+# Builds the Laravel backend and the React site, uploads them over SSH and switches the release.
+# Optional secrets ADMIN_EMAIL + ADMIN_PASSWORD (min 10 chars) create the first super admin on a fresh install.
+# Secrets: CPANEL_HOST, CPANEL_USER, CPANEL_SSH_PORT, CPANEL_SSH_KEY, [CPANEL_SSH_PASSPHRASE],
+#          DB_DATABASE, DB_USERNAME, DB_PASSWORD.
+# This site has its own app folder (chinastore-app), incoming folder and scheduler line on the shared cPanel,
+# so a deploy here can never touch the other sites hosted on the same account.
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: 'Domain to deploy to (must already exist in cPanel)'
+        default: 'chinastorebdb.com'
+      cloudflare:
+        description: 'The domain is proxied by Cloudflare (orange cloud): take the visitor IP from Cloudflare'
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy-${{ inputs.domain }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash ${{ github.workspace }}/.github/redact-run.sh {0}
+    timeout-minutes: 45
+    env:
+      DOMAIN: ${{ inputs.domain }}
+      LIVE: '1'
+      APP_DIR_NAME: chinastore-app
+      INCOMING: chinastore-incoming
+      SITE_URL: https://${{ inputs.domain }}
+      NOINDEX: '0'
+      CLOUDFLARE: ${{ inputs.cloudflare && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check inputs
+        env:
+          S_DB: ${{ secrets.DB_DATABASE }}
+          S_USER: ${{ secrets.DB_USERNAME }}
+          S_PASS: ${{ secrets.DB_PASSWORD }}
+        run: |
+          echo "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]{2,}$' || { echo "Bad domain"; exit 1; }
+          [ "$DOMAIN" != "zabely.com" ] || { echo "This repository never deploys to zabely.com"; exit 1; }
+          [ -n "$S_DB" ] && [ -n "$S_USER" ] && [ -n "$S_PASS" ] || { echo "Add the secrets DB_DATABASE, DB_USERNAME and DB_PASSWORD"; exit 1; }
+          echo "RELEASE=$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}" >> $GITHUB_ENV
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, bcmath, mbstring, intl, zip, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Country-by-IP tables (regional internet registries' public statistics)
+        working-directory: backend
+        run: |
+          mkdir -p $RUNNER_TEMP/rir && cd $RUNNER_TEMP/rir
+          # each registry's own server first, then APNIC's mirror of it; Bangladesh is in APNIC's file
+          get() { curl -fsSL --retry 4 --retry-all-errors --max-time 120 -o "$1" "$2"; }
+          get apnic  https://ftp.apnic.net/stats/apnic/delegated-apnic-latest
+          get ripe   https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-latest      || get ripe   https://ftp.apnic.net/stats/ripe-ncc/delegated-ripencc-latest || echo "::warning::RIPE list unavailable"
+          get arin   https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest  || get arin   https://ftp.apnic.net/stats/arin/delegated-arin-extended-latest || echo "::warning::ARIN list unavailable"
+          get lacnic https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest     || get lacnic https://ftp.apnic.net/stats/lacnic/delegated-lacnic-latest || echo "::warning::LACNIC list unavailable"
+          get afrinic https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-latest || get afrinic https://ftp.apnic.net/stats/afrinic/delegated-afrinic-latest || echo "::warning::AFRINIC list unavailable"
+          ls -la
+          cd - >/dev/null && php tools/build-geoip.php $RUNNER_TEMP/rir/*
+          ls -la resources/geo
+      - name: Build the backend
+        working-directory: backend
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+          mkdir -p $RUNNER_TEMP/out
+          tar -czf $RUNNER_TEMP/out/app.tar.gz --exclude=./.env --exclude=./storage --exclude=./tests \
+            --exclude=./node_modules --exclude=./bootstrap/cache/*.php .
+          du -h $RUNNER_TEMP/out/app.tar.gz
+
+      - name: Build the site
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build
+          tar -czf $RUNNER_TEMP/out/web.tar.gz -C dist .
+          du -h $RUNNER_TEMP/out/web.tar.gz
+
+      - name: Upload
+        env:
+          KEY: ${{ secrets.CPANEL_SSH_KEY }}
+          PASS: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          HOST: ${{ secrets.CPANEL_HOST }}
+          USER_: ${{ secrets.CPANEL_USER }}
+          PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          K=$(printf '%s\n' "$KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d')
+          printf '%s\n' "$K" | grep -q -- '-----BEGIN' || K=$(printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\n%s\n-----END OPENSSH PRIVATE KEY-----' "$K")
+          printf '%s\n' "$K" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keygen -y -P "" -f ~/.ssh/deploy >/dev/null 2>&1 || ssh-keygen -p -q -P "$PASS" -N "" -f ~/.ssh/deploy
+          # single quotes = literal in Laravel's .env (no ${} expansion); the rare value with a ' gets double quotes
+          q() { case "$1" in *"'"*) printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\$/\\$/g')";; *) printf "'%s'" "$1";; esac; }
+          { echo "DB_DATABASE=$(q "$DB_DATABASE")"; echo "DB_USERNAME=$(q "$DB_USERNAME")"; echo "DB_PASSWORD=$(q "$DB_PASSWORD")"
+            # first admin of a fresh install (optional; ignored once a super admin exists, removed from .env after use)
+            [ -n "$ADMIN_EMAIL" ] && [ -n "$ADMIN_PASSWORD" ] && { echo "BOOTSTRAP_ADMIN_EMAIL=$(q "$ADMIN_EMAIL")"; echo "BOOTSTRAP_ADMIN_PASSWORD=$(q "$ADMIN_PASSWORD")"; }; true; } > $RUNNER_TEMP/out/env.partial
+          cp deploy/remote-deploy.sh deploy/web/index.php $RUNNER_TEMP/out/
+          cp deploy/web/.htaccess $RUNNER_TEMP/out/htaccess
+          echo "SSH=ssh -i $HOME/.ssh/deploy -p ${PORT:-22} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15 -o BatchMode=yes $USER_@$HOST" >> $GITHUB_ENV
+          S="ssh -i $HOME/.ssh/deploy -p ${PORT:-22} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o BatchMode=yes $USER_@$HOST"
+          $S "rm -rf ~/$INCOMING && mkdir -m 700 ~/$INCOMING"
+          tar -cf - -C $RUNNER_TEMP/out . | $S "tar -xf - -C ~/$INCOMING && ls -la ~/$INCOMING | tail -n +2"
+          rm -f $RUNNER_TEMP/out/env.partial
+
+      - name: Install on the server
+        run: $SSH "RELEASE=$RELEASE SITE_URL=$SITE_URL DOMAIN=$DOMAIN NOINDEX=$NOINDEX IMPORT=0 CLOUDFLARE=$CLOUDFLARE LIVE=$LIVE APP_DIR_NAME=$APP_DIR_NAME INCOMING=$INCOMING bash ~/$INCOMING/remote-deploy.sh"
+
+      - name: Smoke test
+        env:
+          HOST: ${{ secrets.CPANEL_HOST }}
+        run: |
+          # Ask this server directly, even while the domain's DNS still points elsewhere
+          X=(); [ "$CLOUDFLARE" = true ] && X+=(-k)
+          curl() { command curl --connect-to "$DOMAIN:443:$HOST:443" "${X[@]}" "$@"; }
+          sleep 3
+          for p in / /up /sitemap.xml /favicon.ico /admin; do
+            echo "$p -> $(curl -s -o /dev/null -w '%{http_code} %{content_type}' --max-time 20 "$SITE_URL$p")"
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE_URL/up")
+          [ "$code" = 200 ] || { echo "Laravel /up answered $code"; $SSH "grep -hE '\\.(ERROR|CRITICAL):' ~/$APP_DIR_NAME/shared/storage/logs/laravel-\$(date -u +%F).log 2>/dev/null | tail -n 20 | cut -c1-200"; exit 1; }

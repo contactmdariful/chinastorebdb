@@ -1,0 +1,392 @@
+{
+ "now": 1764496800000,
+ "customers": [
+  {
+   "input": {
+    "name": "Md. Rahim Uddin",
+    "phone": "01712-345678",
+    "address": "House 12, Road 5, Mirpur 10, Dhaka 1216",
+    "shippingZone": "inside_dhaka"
+   },
+   "normalized": {
+    "ph": "8801712345678",
+    "fn": "rahim",
+    "ln": "uddin",
+    "ct": "dhaka",
+    "st": "dhaka",
+    "zp": "1216",
+    "country": "bd"
+   },
+   "district": "dhaka",
+   "split": {
+    "fn": "rahim",
+    "ln": "uddin"
+   }
+  },
+  {
+   "input": {
+    "name": "মোঃ করিম মিয়া",
+    "phone": "০১৮১২৩৪৫৬৭৮",
+    "address": "বাড়ি ১২, আগ্রাবাদ, চট্টগ্রাম ৪১০০",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "ph": "8801812345678",
+    "fn": "করিম",
+    "ln": "মিয়া",
+    "ct": "chattogram",
+    "st": "chattogram",
+    "zp": "4100",
+    "country": "bd"
+   },
+   "district": "chattogram",
+   "split": {
+    "fn": "করিম",
+    "ln": "মিয়া"
+   }
+  },
+  {
+   "input": {
+    "name": "Mst. Ayesha",
+    "phone": "+880 1912 345678",
+    "email": " Ayesha@Example.COM ",
+    "address": "Cox's Bazar sadar",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "ph": "8801912345678",
+    "em": "ayesha@example.com",
+    "fn": "ayesha",
+    "ct": "coxsbazar",
+    "st": "chattogram",
+    "country": "bd"
+   },
+   "district": "coxsbazar",
+   "split": {
+    "fn": "ayesha"
+   }
+  },
+  {
+   "input": {
+    "name": "Dr",
+    "phone": "12345",
+    "address": "Gazipur and Sylhet both",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "fn": "dr",
+    "country": "bd"
+   },
+   "district": null,
+   "split": {
+    "fn": "dr"
+   }
+  },
+  {
+   "input": {
+    "name": "  ",
+    "address": "Comilla, Kandirpar",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "ct": "cumilla",
+    "st": "chattogram",
+    "country": "bd"
+   },
+   "district": "cumilla",
+   "split": {}
+  },
+  {
+   "input": {
+    "name": "MOHAMMAD ABDULLAH AL MAMUN",
+    "address": "Bogra 5800",
+    "shippingZone": "inside_dhaka",
+    "email": "bad@email"
+   },
+   "normalized": {
+    "fn": "abdullah",
+    "ln": "mamun",
+    "ct": "bogura",
+    "st": "rajshahi",
+    "zp": "5800",
+    "country": "bd"
+   },
+   "district": "bogura",
+   "split": {
+    "fn": "abdullah",
+    "ln": "mamun"
+   }
+  },
+  {
+   "input": {
+    "name": "Sumi",
+    "address": "নারায়ণগঞ্জ, ফতুল্লা",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "fn": "sumi",
+    "ct": "narayanganj",
+    "st": "dhaka",
+    "country": "bd"
+   },
+   "district": "narayanganj",
+   "split": {
+    "fn": "sumi"
+   }
+  },
+  {
+   "input": {
+    "name": "Lee",
+    "address": "Uttara sector 7 dhaka 1230 jessore road",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "fn": "lee",
+    "zp": "1230",
+    "country": "bd"
+   },
+   "district": null,
+   "split": {
+    "fn": "lee"
+   }
+  },
+  {
+   "input": {
+    "name": "José Ñandú",
+    "address": "chapai nawabganj",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "fn": "josé",
+    "ln": "ñandú",
+    "ct": "chapainawabganj",
+    "st": "rajshahi",
+    "country": "bd"
+   },
+   "district": "chapainawabganj",
+   "split": {
+    "fn": "josé",
+    "ln": "ñandú"
+   }
+  },
+  {
+   "input": {
+    "address": "Zip 0999 and 9500",
+    "shippingZone": "outside_dhaka"
+   },
+   "normalized": {
+    "country": "bd"
+   },
+   "district": null,
+   "split": {}
+  }
+ ],
+ "phones": [
+  [
+   "01712345678",
+   "8801712345678"
+  ],
+  [
+   "8801712345678",
+   "8801712345678"
+  ],
+  [
+   "1712345678",
+   "8801712345678"
+  ],
+  [
+   "০১৭১২৩৪৫৬৭৮",
+   "8801712345678"
+  ],
+  [
+   "01212345678",
+   null
+  ],
+  [
+   " 017 1234 5678 ",
+   "8801712345678"
+  ],
+  [
+   12345,
+   null
+  ]
+ ],
+ "matching": [
+  {
+   "body": {
+    "user_data": {
+     "fbp": "fb.1.1764496799000.123",
+     "fbc": "fb.1.9999999999999.x",
+     "ph": "01712345678",
+     "external_id": "dev_abcdefgh"
+    },
+    "matching_fields": {
+     "em": "A@B.com ",
+     "ct": " Dhaka-City ",
+     "st": "ঢাকা",
+     "zp": "1216",
+     "country": "Bangladesh",
+     "fn": "Rahim"
+    },
+    "hashed_matching": {
+     "ln": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "fn": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   },
+   "allowed": true,
+   "result": {
+    "ph": [
+     "c327520f85b0c6058fed05dfc0a63d8755f325b6ea1b550824f4a8e380d75de1"
+    ],
+    "em": [
+     "fb98d44ad7501a959f3f4f4a3f004fe2d9e581ea6207e218c4b02c08a4d75adf"
+    ],
+    "fn": [
+     "f691ebb4628c366e48cfad9d7d3a4ed275f1dc5b47949732f993f4e52454cc3b"
+    ],
+    "ln": [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "ct": [
+     "49ea88c3ca46fc0820a8fe3b06c483c72340e08d2954b66493e42ba5c8c5e3c9"
+    ],
+    "st": [
+     "79ad45e1ad722840cce55ebdda219fab0512bc61371bc94932cd7dd49b981a97"
+    ],
+    "zp": [
+     "2b36364b92fdfed9c63879bf2b415b1beb8ed2b9d08e8efb265d1aba48deca96"
+    ],
+    "country": [
+     "5e657ff6158d3e2a6d23e2a523917a2305acee9423365e268695c4b7b8919f4c"
+    ],
+    "external_id": [
+     "e9164cbf7552c723ed8b2f0f3888e3d0a6dc0fceb73d83aca731088d366290d4"
+    ]
+   }
+  },
+  {
+   "body": {
+    "user_data": {
+     "fbp": "fb.1.1764496799000.123",
+     "fbc": "fb.1.9999999999999.x",
+     "ph": "01712345678",
+     "external_id": "dev_abcdefgh"
+    },
+    "matching_fields": {
+     "em": "A@B.com ",
+     "ct": " Dhaka-City ",
+     "st": "ঢাকা",
+     "zp": "1216",
+     "country": "Bangladesh",
+     "fn": "Rahim"
+    },
+    "hashed_matching": {
+     "ln": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "fn": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   },
+   "allowed": false,
+   "result": {
+    "external_id": [
+     "e9164cbf7552c723ed8b2f0f3888e3d0a6dc0fceb73d83aca731088d366290d4"
+    ]
+   }
+  },
+  {
+   "body": {
+    "matching_fields": {
+     "ph": "+8801812345678",
+     "external_id": "  dev-1  "
+    },
+    "hashed_matching": {
+     "em": "not-hex",
+     "zp": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   },
+   "allowed": true,
+   "result": {
+    "ph": [
+     "eafa232af873bd064ee9b5308969605715923ff90be820a094b7a21993af8d79"
+    ],
+    "zp": [
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    ],
+    "external_id": [
+     "0388fb626ca89a127847443989334b8c29e17567bc03a7a2ed13effca701a4a1"
+    ]
+   }
+  },
+  {
+   "body": {
+    "matching_fields": {
+     "ph": "+8801812345678",
+     "external_id": "  dev-1  "
+    },
+    "hashed_matching": {
+     "em": "not-hex",
+     "zp": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   },
+   "allowed": false,
+   "result": {
+    "external_id": [
+     "0388fb626ca89a127847443989334b8c29e17567bc03a7a2ed13effca701a4a1"
+    ]
+   }
+  },
+  {
+   "body": {
+    "user_data": "nope",
+    "matching_fields": [],
+    "hashed_matching": null
+   },
+   "allowed": true,
+   "result": {}
+  },
+  {
+   "body": {
+    "user_data": "nope",
+    "matching_fields": [],
+    "hashed_matching": null
+   },
+   "allowed": false,
+   "result": {}
+  }
+ ],
+ "visitors": [
+  {
+   "order": {
+    "fbp": "fb.1.1764496795000.555",
+    "fbc": null,
+    "meta_click_time": "2026-11-29T09:00:00.123456+00:00",
+    "fb_click_id": "IwAR_x-1",
+    "ip_address": "203.0.113.5",
+    "meta_client_user_agent": "Mozilla/5.0"
+   },
+   "result": {
+    "fbp": "fb.1.1764496795000.555",
+    "client_ip_address": "203.0.113.5",
+    "client_user_agent": "Mozilla/5.0"
+   }
+  },
+  {
+   "order": {
+    "fbc": "fb.1.1764496791000.cl",
+    "meta_click_time": "2026-11-29T09:00:00+00:00",
+    "fb_click_id": "bad id",
+    "ip_address": "",
+    "meta_client_user_agent": null
+   },
+   "result": {
+    "fbc": "fb.1.1764496791000.cl"
+   }
+  },
+  {
+   "order": {
+    "meta_click_time": "2026-08-01T00:00:00+00:00",
+    "fb_click_id": "old"
+   },
+   "result": {}
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+backend/vendor/
+backend/.env
+backend/storage/app/public/*
+!backend/storage/app/public/.gitignore
+.DS_Store
