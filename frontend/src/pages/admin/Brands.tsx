@@ -1,3 +1,4 @@
+import { slugify, slugOr } from '@/lib/slugify';
 import { useState, useRef } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
@@ -59,8 +60,6 @@ const Brands = () => {
     sort_order: 0,
   });
 
-  const generateSlug = (name: string) =>
-    name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
   const openCreate = () => {
     setEditingBrand(null);
@@ -81,7 +80,7 @@ const Brands = () => {
   };
 
   const handleSave = async () => {
-    const slug = formData.slug || generateSlug(formData.name);
+    const slug = formData.slug.trim() || slugOr(formData.name, 'brand');
     const payload = { ...formData, slug, logo_url: formData.logo_url || null };
 
     try {
