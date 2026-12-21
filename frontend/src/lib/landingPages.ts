@@ -36,9 +36,9 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export const landingApi = {
-  get: (slug: string) => call<{ page: LandingPage; product: LandingProduct | null; settings?: LandingSettings }>({ action: 'get', slug }),
+  get: (slug: string) => call<{ page: LandingPage; product: LandingProduct | null; products?: LandingProduct[]; settings?: LandingSettings }>({ action: 'get', slug }),
   /** The page chosen for the main domain "/"; `page` is null when none is chosen or it is not live. */
-  home: () => call<{ page: LandingPage | null; product?: LandingProduct | null; settings?: LandingSettings }>({ action: 'home' }),
+  home: () => call<{ page: LandingPage | null; product?: LandingProduct | null; products?: LandingProduct[]; settings?: LandingSettings }>({ action: 'home' }),
   setHome: (id: string) => call<{ home_id: string | null }>({ action: 'home_set', id }),
   view: (slug: string) => call<{ ok: boolean }>({ action: 'view', slug }).catch(() => undefined),
   list: (trash = false) => call<{ pages: LandingPage[]; home_id?: string | null }>({ action: 'list', trash }),

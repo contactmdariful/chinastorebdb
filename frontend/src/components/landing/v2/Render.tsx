@@ -456,7 +456,7 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
   return (
     <div ref={box} style={{ position: 'relative', ...frame, overflow: 'hidden', ...(yt ? { backgroundImage: `url(https://i.ytimg.com/vi/${yt}/hqdefault.jpg)`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}) }}>
       {file
-        ? <video ref={vid} src={file} controls playsInline loop={loop} preload="metadata" poster={poster} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ? <video ref={vid} src={file} controls playsInline loop={loop} preload="metadata" poster={poster} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
         : <div data-yt style={{ width: '100%', height: '100%' }} />}
       {muted && <button type="button" onClick={unmute} className="lp-sheen" style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', zIndex: 3, border: 0, borderRadius: 99, padding: '10px 18px', background: 'rgba(16,38,74,.92)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.3)' }}>🔊 সাউন্ড চালু করুন</button>}
     </div>
@@ -539,6 +539,8 @@ function Btn({ w, ctx }: { w: Widget; ctx: Ctx }) {
   const wrap = (btn: ReactNode) => note ? <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', justifyContent: 'var(--jc, flex-start)', width: '100%' }}>{btn}<span style={{ flexBasis: 'auto', textAlign: 'inherit' }} className="lp-note">{note}</span></div> : btn;
   if (ctx.edit) return wrap(<div style={st} role="button" className={cls}>{inner}</div>);
   const action = p.action || 'order';
+  // No number or link yet: nothing to tap, so no button on the live page.
+  if (action !== 'order' && !p.href) return null;
   if (action === 'order') return wrap(<button type="button" style={st} className={cls} onClick={goOrder}>{inner}</button>);
   const href = action === 'call' ? `tel:${p.href}` : action === 'whatsapp' ? `https://wa.me/${String(p.href || '').replace(/\D/g, '')}` : p.href;
   return wrap(<a style={st} href={href} target={action === 'link' ? undefined : '_blank'} rel="noopener noreferrer">{inner}</a>);
@@ -799,6 +801,8 @@ function WidgetView({ w, ctx }: { w: Widget; ctx: Ctx }) {
       return <Txt as="p" w={w} path="text" v={p.text || ''} ctx={ctx} className={fl ? 'lp-fl' : undefined} style={{ margin: 0, ...(fl || {}), fontSize: fl ? undefined : 'var(--fs, clamp(16px,2.6cqw,19px))', lineHeight: w.style.lineHeight || 1.7 }} />; }
     case 'image':
       const src = resolveImg(p.src, product);
+      // An empty photo slot shows only in the editor, never to a visitor.
+      if (!src && !e) return null;
       if (p.frame) return (
         <div className={`lp-fr${p.frameTone === 'white' ? ' w' : ''}`} style={{ width: '100%', ...(p.frameRadius ? { ['--fr' as any]: `${p.frameRadius}px` } : {}), ...(p.frameH ? { ['--fh' as any]: `${p.frameH}px` } : {}) }}>
           {p.orbit !== false && <div className="lp-fr-orb" />}

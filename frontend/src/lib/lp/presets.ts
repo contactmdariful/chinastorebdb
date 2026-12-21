@@ -220,7 +220,62 @@ function luxesteelSections(): Section[] {
   ];
 }
 
+/** A warm cream-and-orange order page: announcement bars, video, photos, checklist, package choice and the order form. */
+function beltSections(): Section[] {
+  const NAME = 'বেল্ট সিস্টেম প্রিমিয়াম';
+  const card: Style = { bg: 'surface', radius: 24, borderW: 1.5, borderColor: '#FFD3BE', shadow: 2 };
+  const pad: Style = { padT: 30, padB: 30, padL: 16, padR: 16 };
+  const photo = (src: string, hint: string, style: Style = {}) => wd('image', { src, alt: NAME, hint, fit: 'contain' }, { radius: 16, ...style });
+  const order = (text: string) => CTA(text);
+  const points = [
+    '৫, ৬ ও ৭ ইঞ্চি সাইজে পাওয়া যায়, পুরুত্ব ৬ মিলিমিটার।',
+    'এটি ৭০০–৮০০ বার বা ৩–৪ বছর ব্যবহার করা যায়।',
+    'এটি ব্যবহার করলে আপনার মিলনের স্থায়িত্ব ৩০–৪০ মিনিট পর্যন্ত বাড়িয়ে দিতে পারে।',
+    'এর সামনের দিকে ১ ইঞ্চি ভরাট করা আছে, যা পরলে দেখতে বড় লাগে।',
+    'সব সাইজের পুরুষাঙ্গে ব্যবহার করা যাবে। এটি সিলিকন রাবারের তৈরি — যত টানবেন তত লম্বা হবে।',
+    'আপনার পুরুষাঙ্গ ছোট হলেও ব্যবহার করতে পারবেন, কারণ এটি চেপে ধরে থাকবে।',
+    'অরিজিনাল থাইল্যান্ডের TPE সিলিকনের তৈরি পণ্য।',
+  ];
+  return [
+    sc([cl(12, [T('সম্পূর্ণ সিক্রেটভাবে ডেলিভারি করা হয়!', { color: 'white', weight: 700, size: 16 })])], { bg: 'deep', padT: 10, padB: 10 }, { name: 'ঘোষণা ১' }),
+    sc([cl(12, [T(`জাদুর মতো কাজ করে! এখনই ট্রাই করুন — ${NAME}`, { weight: 700, size: 16 })])], { bg: 'surface', padT: 10, padB: 10 }, { name: 'ঘোষণা ২' }),
+    sc([cl(12, [
+      wd('video', { url: '', autoplay: true, framed: true, caption: '' }),
+      wd('badge', { text: 'সহবাস চলবে একটানা ৩০ থেকে ৪০ মিনিট!' }, { align: 'center' }),
+      H(NAME, { size: 40, weight: 800, m: { size: 30 } }, 'h1'),
+      T('এটি পরলে দৈর্ঘ্যে ৫ থেকে ৭ ইঞ্চি এবং মোটা পাবেন। এটা আপনার মিলনের সময় ৩০–৪০ মিনিট পর্যন্ত বাড়িয়ে দিতে পারে।', { color: 'muted', size: 18, maxW: 640 }),
+      T('এটি কনডম নয়: গর্ভধারণ বা যৌনরোগ থেকে সুরক্ষা দেয় না। স্থায়ীভাবে আকার বাড়ায় না।', { color: 'muted', size: 14 }),
+      order('অর্ডার করুন'),
+      wd('button', { text: 'কল করুন', action: 'call', href: '', icon: 'Phone', variant: 'outline' }, { align: 'center' }),
+      photo('{img0}', 'মূল ১ম ছবি', { maxW: 560, shadow: 2 }),
+    ])], { padT: 30, padB: 40, padL: 16, padR: 16 }, { maxW: 720, name: 'হিরো ও ভিডিও (ভিডিও লিংক বা MP4 দিন)' }),
+    sc([
+      cl(6, [
+        H(NAME, { align: 'left', size: 30 }),
+        T('যাদের গোপনাঙ্গ ছোট ও চিকন, ইনস্ট্যান্ট মোটা ও লম্বা করতে চান, বাজারে অনেক মেডিসিন সেবন করে কোনো ফলাফল পাচ্ছেন না — তাদের জন্য ভালো কার্যকরী তাৎক্ষণিক সমাধান আমাদের এই বেল্ট সিস্টেম প্রিমিয়াম।', { align: 'left', color: 'muted', size: 18 }),
+        wd('button', { text: 'এখনই কিনুন', action: 'order' }, { align: 'left' }),
+      ], {}, 'center'),
+      cl(6, [photo('', 'মূল ২য় ছবি এখানে দিন')], {}, 'center'),
+    ], { ...pad }, { maxW: 900, reverseM: true, name: 'ছবি ও বর্ণনা' }),
+    sc([cl(12, [
+      H(`কেন নিবেন এই ${NAME}?`, { size: 32 }),
+      ...points.map((text) => wd('icon-list', { items: [{ text }], icon: 'CheckCircle2' }, { ...card, radius: 16, padT: 16, padB: 16, padL: 18, padR: 18 })),
+    ])], { ...pad }, { maxW: 720, name: 'কেন নিবেন' }),
+    sc([cl(12, [photo('', 'কম্বো / লুব্রিকেন্টসহ ছবি এখানে দিন', { maxW: 620 }), order('এখনই অর্ডার করুন')])], { ...pad }, { maxW: 720, name: 'কম্বো ছবি' }),
+    sc([cl(12, [box('ShieldCheck', 'প্রোডাক্ট যেমন দেখিয়েছি তেমনই পাবেন', 'দরকার হইলে প্রোডাক্ট চেক করে ঠিকঠাক থাকলে, অরিজিনাল চায়না প্রোডাক্ট হলে রিসিভ করুন।', { layout: 'row' }, { ...card, bg: '#FFF6F1', padT: 18, padB: 18, padL: 18, padR: 18 })])], { ...pad }, { maxW: 720, name: 'ভরসা' }),
+    sc([cl(12, [
+      H('অর্ডার করতে নিচের ফর্মটি সঠিক তথ্য দিয়ে পূরণ করুন', { size: 28 }),
+      T('ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন', { color: 'deep', weight: 700, size: 18 }),
+      wd('checkout', {}),
+    ])], { padT: 40, padB: 56, padL: 16, padR: 16 }, { maxW: 680, name: 'অর্ডার ফর্ম' }),
+    sc([cl(12, [T('© চায়না স্টোর বিডি · সর্বস্বত্ব সংরক্ষিত', { size: 13, color: 'muted' })])], { padT: 20, padB: 90 }),
+  ];
+}
+
 export const TEMPLATES: Template[] = [
+  { key: 'warm-offer', name: 'Warm Offer (প্যাকেজ)', description: 'Cream and orange: announcement bars, video, photos, checklist, package choice and order form.',
+    theme: t({ bg: '#FFF9F5', surface: '#ffffff', text: '#1C120E', muted: '#4D3B33', accent: '#E84E1B', accentText: '#ffffff', deep: '#C94212', radius: 16 }, LIGHT),
+    build: beltSections },
   { key: 'classic', name: 'Clean Classic', description: 'Bright, trustworthy layout for any product. Split hero, benefits, gallery, reviews.',
     theme: LIGHT,
     build: () => [

@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Column, Device, LandingTheme, Section, Style, Widget } from '@/lib/lp/model';
 import { WIDGET_LABELS } from '@/lib/lp/model';
-import { ColorField, IconField, ImageField, NumField, Row, Seg } from './fields';
+import { ColorField, IconField, ImageField, NumField, Row, Seg, VideoUpload } from './fields';
 import { replayAnim, tokenColor } from '../v2/Render';
 
 export interface InspectorProps {
@@ -61,6 +61,7 @@ function WidgetContent({ w, theme, setProp }: { w: Widget; theme: LandingTheme; 
         <div className="flex items-center justify-between"><span className="text-xs">Decorative ring</span><Switch checked={p.orbit !== false} onCheckedChange={(v) => setProp('orbit', v)} /></div>
         <Row label="Largest photo height (px)"><NumField value={p.frameH} onChange={(v) => setProp('frameH', v)} min={200} max={900} placeholder="485" /></Row></>}</>;
     case 'video': return <><Row label="Video link (YouTube, Facebook, Vimeo or .mp4)"><Text v={p.url} on={(v) => setProp('url', v)} ph="https://youtube.com/watch?v=…" /></Row>
+      <VideoUpload onChange={(v) => setProp('url', v)} />
       <Row label="Video shape"><SEL value={p.shape || 'auto'} onChange={(v) => setProp('shape', v)} options={[['auto', 'Automatic (follows the video)'], ['16/9', 'Wide 16:9'], ['1/1', 'Square 1:1'], ['4/5', 'Portrait 4:5'], ['9/16', 'Tall 9:16 (Shorts)']]} /></Row>
       <div className="flex items-center justify-between"><span className="text-xs">Autoplay when it comes into view (YouTube or .mp4)</span><Switch checked={!!p.autoplay} onCheckedChange={(v) => setProp('autoplay', v)} /></div>
       <p className="text-[11px] text-muted-foreground">Plays with sound. If the phone or browser blocks sound, it plays muted and shows a "turn sound on" button. Autoplay shows on the live page, not in this editor.</p>

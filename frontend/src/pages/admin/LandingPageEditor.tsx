@@ -11,6 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { landingApi, type LandingPage } from '@/lib/landingPages';
 import { useProduct } from '@/hooks/useProducts';
+import { usePackageProducts } from '@/hooks/usePackageProducts';
+import { useQuery as usePriceQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { LP_ICONS } from '@/lib/lp/icons';
 import { isV2, WIDGET_LABELS, type LandingTheme, type PageContent, type Section, type Style, type Widget, type WidgetType } from '@/lib/lp/model';
 import { contentFromTemplate, newSection, newWidget, TEMPLATES } from '@/lib/lp/presets';
@@ -82,6 +85,19 @@ export default function LandingPageEditor() {
   const content = h?.present;
   const prodSlug = products.find((p) => p.id === meta?.product_id)?.slug || '';
   const { data: realProduct } = useProduct(prodSlug);
+  const packageIds = content?.productIds?.length && meta?.product_id ? [meta.product_id, ...content.productIds.filter((x) => x !== meta.product_id)] : [];
+  const { data: packageRows = [] } = usePriceQuery({
+    queryKey: ['admin-lp-packages', packageIds.join()], enabled: packageIds.length > 1,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('products').select('id,name_en,slug,price,compare_price,product_images(image_url,sort_order)').in('id', packageIds);
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+  });
+  const packages = usePackageProducts(
+    packageIds.flatMap((pid) => packageRows.filter((r) => r.id === pid)).map((r) => ({ ...r, price: Number(r.price), compare_price: r.compare_price == null ? null : Number(r.compare_price), images: [...(r.product_images || [])].sort((a, b) => a.sort_order - b.sort_order) })),
+    meta?.product_id,
+  );
   const product = realProduct || MOCK_PRODUCT;
 
   const commit = useCallback((fn: (c: PageContent) => PageContent) => { setH((cur) => (cur ? hist.push(cur, fn(cur.present)) : cur)); setDirty(true); }, []);
@@ -221,6 +237,18 @@ export default function LandingPageEditor() {
         <Row label="Page name"><Input value={meta.title} onChange={(e) => { setMeta({ ...meta, title: e.target.value }); setDirty(true); }} className="h-8 text-sm" /></Row>
         <Row label="URL"><div className="flex items-center gap-1 text-xs text-muted-foreground">/lp/<Input value={meta.slug} onChange={(e) => { setMeta({ ...meta, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }); setDirty(true); }} className="h-8 text-sm" /></div></Row>
         <Row label="Product"><Select value={meta.product_id || ''} onValueChange={(v) => { setMeta({ ...meta, product_id: v }); setDirty(true); }}><SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Choose a product" /></SelectTrigger><SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name_en}</SelectItem>)}</SelectContent></Select></Row>
+        {meta.product_id && products.length > 1 && (
+          <div className="space-y-1.5 rounded-lg border p-2"><p className="text-xs font-semibold">আরও প্রোডাক্ট (ক্রেতা যেকোনো একটা বাছবেন)</p>
+            {products.filter((p) => p.id !== meta.product_id).map((p) => {
+              const on = !!content.productIds?.includes(p.id);
+              return (
+                <label key={p.id} className="flex cursor-pointer items-start gap-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" checked={on} onChange={() => commit((c) => ({ ...c, productIds: on ? (c.productIds || []).filter((x) => x !== p.id) : [...(c.productIds || []), p.id] }))} />
+                  <span>{p.name_en}</span>
+                </label>);
+            })}
+            <p className="text-[11px] text-muted-foreground">উপরের Product আগে থেকে বাছাই থাকবে। টিক দেওয়া ক্রমে বাকিগুলো দেখাবে।</p>
+          </div>)}
         <div className="space-y-2 rounded-lg border p-2"><p className="text-xs font-semibold">Colours and style</p>
           {(['accent', 'accentText', 'bg', 'surface', 'text', 'muted', 'deep'] as const).map((k) => (<Row key={k} label={{ accent: 'Accent (buttons, price)', accentText: 'Text on accent', bg: 'Page background', surface: 'Card background', text: 'Main text', muted: 'Secondary text', deep: 'Deep colour' }[k]}><ColorField theme={theme} value={theme[k]} onChange={(v) => v && setTheme({ [k]: v })} /></Row>))}
           <Row label="Font"><Select value={theme.font} onValueChange={(v) => setTheme({ font: v as any })}><SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="hind">Hind Siliguri (clean)</SelectItem><SelectItem value="serif">Serif (elegant)</SelectItem><SelectItem value="sans">Sans (modern)</SelectItem></SelectContent></Select></Row>
@@ -233,7 +261,7 @@ export default function LandingPageEditor() {
           <Row label="SEO description"><Textarea value={meta.seo_description || ''} onChange={(e) => { setMeta({ ...meta, seo_description: e.target.value }); setDirty(true); }} rows={2} className="text-sm" /></Row>
           <div className="flex items-center justify-between"><span className="text-xs">Hide from search engines</span><Switch checked={meta.noindex} onCheckedChange={(v) => { setMeta({ ...meta, noindex: v }); setDirty(true); }} /></div></div>
         <div className="space-y-2 rounded-lg border p-2"><p className="text-xs font-semibold">Start over with a template</p>
-          <Select value="" onValueChange={(k) => { if (confirm('Replace all sections with this template? You can undo with Ctrl+Z.')) { commit(() => contentFromTemplate(k)); setSelected(null); setMeta((m) => (m ? { ...m, template_key: k } : m)); } }}>
+          <Select value="" onValueChange={(k) => { if (confirm('Replace all sections with this template? You can undo with Ctrl+Z.')) { commit((c) => ({ ...contentFromTemplate(k), productIds: c.productIds })); setSelected(null); setMeta((m) => (m ? { ...m, template_key: k } : m)); } }}>
             <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Pick a template…" /></SelectTrigger><SelectContent>{TEMPLATES.map((t) => <SelectItem key={t.key} value={t.key}>{t.name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-2 rounded-lg border p-2"><p className="text-xs font-semibold">Custom CSS (advanced)</p>
           <Textarea value={css} onChange={(e) => { setCss(e.target.value); setDirty(true); }} rows={4} spellCheck={false} className="font-mono text-xs" placeholder=".lp h1 { letter-spacing: -1px }" />
@@ -285,7 +313,7 @@ export default function LandingPageEditor() {
           ) : (
             <div className="mx-auto overflow-hidden rounded-lg bg-white shadow-lg" style={{ width: dev.w, zoom: zoom, transition: 'width .2s' } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
               <div onClick={() => setSelected(null)}>
-                <Render content={content} product={product} edit={hooks} checkout={(w) => <InlineOrder product={realProduct || null} theme={theme} opts={w.props} />} />
+                <Render content={content} product={product} edit={hooks} checkout={(w) => <InlineOrder product={packages.selected ?? realProduct ?? null} theme={theme} opts={w.props} packages={packages.options} />} />
               </div>
               {content.sections.length === 0 && <div className="p-16 text-center text-sm text-muted-foreground">Empty page. Add a section from the left, or pick a template in the Page tab.</div>}
               <div className="flex justify-center p-4"><Button size="sm" variant="outline" onClick={() => addSectionLayout([12])}><Plus className="mr-1 h-4 w-4" />Add section</Button></div>

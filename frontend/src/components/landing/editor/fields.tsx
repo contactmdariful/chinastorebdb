@@ -50,6 +50,34 @@ export function ImageField({ value, onChange, compact }: { value: string; onChan
   );
 }
 
+const MAX_VIDEO_MB = 30;
+
+/** Uploads an MP4 to the site's own storage and hands back its link. */
+export function VideoUpload({ onChange }: { onChange: (url: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const upload = async (file?: File | null) => {
+    if (!file) return;
+    if (file.type !== 'video/mp4') { toast.error('শুধু MP4 ভিডিও দিন'); return; }
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) { toast.error(`ভিডিও ${MAX_VIDEO_MB} MB-এর কম হতে হবে`); return; }
+    setBusy(true);
+    try {
+      const name = `landing/video-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`;
+      const { error } = await supabase.storage.from('product-images').upload(name, file, { cacheControl: PUBLIC_IMAGE_CACHE_CONTROL, contentType: 'video/mp4' });
+      if (error) throw error;
+      onChange(supabase.storage.from('product-images').getPublicUrl(name).data.publicUrl);
+      toast.success('ভিডিও আপলোড হয়েছে। Save চাপুন।');
+    } catch (e: any) { toast.error(e.message || 'Upload failed'); } finally { setBusy(false); if (input.current) input.current.value = ''; }
+  };
+  return (
+    <div className="space-y-1">
+      <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => input.current?.click()}>{busy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Upload className="mr-1 h-3 w-3" />}{busy ? 'আপলোড হচ্ছে…' : 'MP4 আপলোড করুন'}</Button>
+      <p className="text-[11px] text-muted-foreground">সর্বোচ্চ {MAX_VIDEO_MB} MB। মোবাইলে দ্রুত চালাতে ১০–১৫ MB রাখুন।</p>
+      <input ref={input} type="file" accept="video/mp4" hidden onChange={(e) => upload(e.target.files?.[0])} />
+    </div>
+  );
+}
+
 export function IconField({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
