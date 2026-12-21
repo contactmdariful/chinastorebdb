@@ -1,3 +1,21 @@
+# This repository: chinastorebdb.com (landing-page-only sales site)
+
+Cloned from the Zabely self-hosted project (contactmdariful/zabely-selfhosted, read-only reference; never write there
+and never touch zabely.com or the other sites on the same cPanel: naturalcareltd.com, staging.naturalcareltd.com,
+qafely.com, zabely.qafely.com).
+- Goal: the admin panel stays complete; the public e-commerce storefront (shop, cart, product browsing) is replaced by
+  landing pages. Many products and many landing pages; ONE landing page (chosen in admin) answers on the main domain `/`,
+  the others live on their own links (/lp/<slug>).
+- Fresh install: no products, orders or customers. First super admin comes from the GitHub secrets ADMIN_EMAIL and
+  ADMIN_PASSWORD (`php artisan site:create-admin`, no-op once one exists).
+- Deploy: GitHub Actions "Deploy to cPanel" (domain chinastorebdb.com). Own folders on the server: chinastore-app,
+  chinastore-incoming, cron marker chinastore-scheduler. Secrets: CPANEL_*, DB_*, ADMIN_*. Never put secrets in chat or files.
+- Known leftovers: SMS text still ends with "zabely.com" (SMS_SITE in smsText.ts / SmsText.php; a longer domain breaks the
+  one-segment length tests); Meta/tracking and SEO defaults now point at chinastorebdb.com; storefront removal and the
+  home-landing selector are not done yet.
+
+---- Rules inherited from the original project (still apply where relevant) ----
+
 # Rules for this repository
 
 - Goal: the live ChinaStoreBD, unchanged in design and behaviour, on React + Laravel + MySQL hosted on cPanel.
