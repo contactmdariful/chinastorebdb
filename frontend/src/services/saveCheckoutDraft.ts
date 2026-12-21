@@ -1,12 +1,11 @@
+import { currentLandingSlug } from '@/lib/landingSlug';
 import { BACKEND_PUBLIC_KEY, BACKEND_URL } from '@/integrations/supabase/backend';
 import { supabase } from '@/integrations/supabase/client';
 import { checkoutMetaContext } from '@/lib/metaConsent';
 // Only consented context is supplied; the live handler ignores it until the coordinated Meta release.
-/** The landing page (/lp/<slug>) the visitor is on, so the incomplete order shows where it came from. */
-const landingSlug = () => { try { return window.location.pathname.match(/^\/lp\/([a-z0-9][a-z0-9-]*)\/?$/)?.[1] || null; } catch { return null; } };
 
 export async function saveAbandonedCheckout(body: Record<string, unknown>, options?: { keepalive?: boolean }) {
-  const slug = body.action === 'capture' ? landingSlug() : null;
+  const slug = body.action === 'capture' ? currentLandingSlug() : null;
   if (slug) body = { ...body, landing_slug: slug };
   const transport = async (payload: Record<string, unknown>) => {
     // Start synchronously on page hide; no auth/session refresh or metadata await.

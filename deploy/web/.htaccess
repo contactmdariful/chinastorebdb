@@ -1,4 +1,4 @@
-# Zabely on cPanel: the React build is served as static files; the Supabase-compatible API
+# ChinaStoreBD on cPanel: the React build is served as static files; the Supabase-compatible API
 # paths go to Laravel (index.php); every other path is a React page (index.html).
 DirectoryIndex index.php index.html
 
@@ -31,9 +31,12 @@ Options -MultiViews -Indexes +SymLinksIfOwnerMatch
     RewriteCond %{REQUEST_FILENAME} -f
     RewriteRule ^storage/v1/object/public/ - [L]
 
-    # Home and product pages → Laravel (adds banners/product, photo preload, snapshot and link-preview tags)
+    # No storefront on this site: its old addresses go to the home landing page (the query, e.g. fbclid, is kept)
+    RewriteRule ^(shop|cart|checkout|product|category|brand|account|customer)(/|$) / [R=302,L]
+    RewriteRule ^my-orders/?$ /track-order [R=302,L]
+
+    # Home: the landing page chosen in the admin → Laravel
     RewriteRule ^$ index.php [L]
-    RewriteRule ^product/[^/]+/?$ index.php [L]
     # Landing pages → Laravel (puts the page's own data and code preloads in the HTML, so it opens without a spinner)
     RewriteRule ^lp/[^/]+/?$ index.php [L]
 

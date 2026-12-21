@@ -215,7 +215,7 @@ const PaymentCancel = () => {
               </Button>
               <Button 
                 variant="outline" 
-                onClick={() => navigate('/shop')}
+                onClick={() => navigate('/')}
                 disabled={isProcessing}
                 className="gap-2"
               >

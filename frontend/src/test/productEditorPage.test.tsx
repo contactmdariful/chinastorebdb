@@ -58,7 +58,7 @@ describe('product edit page', () => {
     renderAt(`/admin/products/${product.id}/edit`);
     expect(await screen.findByText('All changes saved')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /View/ }).getAttribute('href')).toBe('/product/shoe-rack');
+    expect(screen.queryByRole('link', { name: /View/ })).toBeNull(); // no public product page on this site
   });
 
   it('marks edits as unsaved and switches Active to draft', async () => {

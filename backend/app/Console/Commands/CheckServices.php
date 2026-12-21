@@ -94,7 +94,7 @@ class CheckServices extends Command
         $this->ok('sms balance', $r->successful() && str_contains(strtolower($r->body()), 'balance'), 'HTTP '.$r->status().' '.$r->body());
         if ($to = $this->option('sms-to')) {
             $phone = '88'.substr(preg_replace('/\D/', '', $to), -11);
-            $res = BulkSmsBd::send($phone, 'Zabely নতুন সার্ভার থেকে টেস্ট SMS। এটি শুধু পরীক্ষার জন্য।', (string) $cfg['api_key'], (string) $cfg['sender_id']);
+            $res = BulkSmsBd::send($phone, 'ChinaStoreBD নতুন সার্ভার থেকে টেস্ট SMS। এটি শুধু পরীক্ষার জন্য।', (string) $cfg['api_key'], (string) $cfg['sender_id']);
             $this->ok('sms test send', $res['success'], json_encode($res['response'] ?? $res['error'] ?? null, JSON_UNESCAPED_UNICODE));
         }
     }
@@ -135,8 +135,8 @@ class CheckServices extends Command
             return;
         }
         $body = ['event_name' => 'PageView', 'event_id' => 'server-check-'.Str::random(10), 'event_time' => time(),
-            'event_source_url' => 'https://chinastorebdb.com/', 'client_user_agent' => 'Zabely server check'];
-        [$status, $res] = MetaCapi::send($body, '203.0.113.10', 'Zabely server check', null, $code);
+            'event_source_url' => 'https://chinastorebdb.com/', 'client_user_agent' => 'ChinaStoreBD server check'];
+        [$status, $res] = MetaCapi::send($body, '203.0.113.10', 'ChinaStoreBD server check', null, $code);
         $this->ok('meta capi (test)', $status === 200 && ! empty($res['success']), json_encode($res, JSON_UNESCAPED_UNICODE));
     }
 }

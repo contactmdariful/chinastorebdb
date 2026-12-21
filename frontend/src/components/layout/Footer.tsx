@@ -9,7 +9,6 @@ import { getOptimizedImageUrl } from '@/lib/imageUtils';
 
 const FALLBACK_LINKS: Record<string, { title: string; url: string }[]> = {
   'Quick Links': [
-    { title: 'Shop', url: '/shop' },
     { title: 'About Us', url: '/about' },
     { title: 'Contact Us', url: '/contact' },
     { title: 'Track Order', url: '/track-order' },
@@ -21,6 +20,9 @@ const FALLBACK_LINKS: Record<string, { title: string; url: string }[]> = {
     { title: 'Return Policy', url: '/return-policy' },
   ],
 };
+
+/** Links to the storefront this site does not have are not shown, even if saved in Admin → Footer links. */
+const STOREFRONT_LINK = /^\/(shop|cart|checkout|category|brand|product|account|customer|my-orders)([/?#]|$)/;
 
 const CSS = `
 .zf{position:relative;overflow:hidden}
@@ -71,7 +73,7 @@ const Footer = () => {
 
   const groupedLinks = useMemo(() => {
     if (!footerLinks || footerLinks.length === 0) return {};
-    return footerLinks.reduce((acc, link) => {
+    return footerLinks.filter((link) => !STOREFRONT_LINK.test(link.url)).reduce((acc, link) => {
       if (!acc[link.group_name_en]) acc[link.group_name_en] = [];
       acc[link.group_name_en].push(link);
       return acc;
@@ -105,7 +107,7 @@ const Footer = () => {
   );
 
   return (
-    <footer ref={rootRef} className="zf pb-20 lg:pb-0" style={{ ...css, background: `linear-gradient(180deg, ${d.bg}, ${d.bgTo})`, color: d.text }}>
+    <footer ref={rootRef} className="zf" style={{ ...css, background: `linear-gradient(180deg, ${d.bg}, ${d.bgTo})`, color: d.text }}>
       <style>{CSS}</style>
 
       {d.showWave && (

@@ -36,7 +36,6 @@ import StarRating from '@/components/product/StarRating';
 import { format } from '@/lib/bdDate';
 import { Check, X, Trash2, Search, Star, Clock, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { Link } from 'react-router-dom';
 
 type FilterType = 'all' | 'pending' | 'approved';
 
@@ -192,13 +191,7 @@ const Reviews = () => {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Link
-                            to={`/product/${review.products?.slug}`}
-                            className="text-primary hover:underline text-sm"
-                            target="_blank"
-                          >
-                            {review.products?.name_en}
-                          </Link>
+                          <span className="text-sm">{review.products?.name_en}</span>
                         </TableCell>
                         <TableCell>
                           <StarRating rating={review.rating} size="sm" />

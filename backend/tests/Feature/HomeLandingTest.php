@@ -1,0 +1,122 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Support\Rest\TableMeta;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** "/": the landing page chosen in Admin → Landing pages. */
+class HomeLandingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        TableMeta::flush();
+        Cache::flush();
+        $this->dir = sys_get_temp_dir().'/zb-home-'.Str::random(6);
+        mkdir($this->dir);
+        file_put_contents($this->dir.'/index.html', '<!doctype html><html lang="bn"><head><meta charset="UTF-8" /><title>Shop</title></head><body><div id="root"></div></body></html>');
+        $this->app->usePublicPath($this->dir);
+        DB::table('storefront_revision')->insert(['id' => 1, 'rev' => 1]);
+    }
+
+    private function page(string $slug, string $status = 'published', ?string $productId = null): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('landing_pages')->insert(['id' => $id, 'slug' => $slug, 'title' => 'T', 'product_id' => $productId, 'status' => $status,
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    private function staff(): array
+    {
+        $id = (string) Str::uuid();
+        $email = 'admin-'.Str::random(6).'@chinastorebdb.com';
+        DB::table('users')->insert(['id' => $id, 'email' => $email, 'password' => bcrypt('Secret123')]);
+        DB::table('user_roles')->insert(['id' => (string) Str::uuid(), 'user_id' => $id, 'role' => 'admin']);
+        $t = $this->postJson('/auth/v1/token?grant_type=password', ['email' => $email, 'password' => 'Secret123'])->json('access_token');
+
+        return ['Authorization' => 'Bearer '.$t];
+    }
+
+    private function lp(array $b, array $h = [])
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->postJson('/functions/v1/landing-pages', $b, $h);
+    }
+
+    private function bootstrap(string $html): ?array
+    {
+        return preg_match('#<script id="__LP_BOOTSTRAP__" type="application/json">(.+?)</script>#s', $html, $m) ? json_decode($m[1], true) : null;
+    }
+
+    public function test_home_is_a_plain_shell_until_a_page_is_chosen(): void
+    {
+        $this->page('one');
+        $this->assertNull($this->bootstrap($this->get('/')->assertOk()->getContent()));
+        $this->lp(['action' => 'home'])->assertOk()->assertExactJson(['page' => null]);
+    }
+
+    public function test_admin_chooses_and_changes_the_home_page(): void
+    {
+        $h = $this->staff();
+        $one = $this->page('one');
+        $two = $this->page('two');
+
+        $this->lp(['action' => 'home_set', 'id' => $one])->assertStatus(401);
+        $this->lp(['action' => 'home_set', 'id' => $one], $h)->assertOk()->assertExactJson(['home_id' => $one]);
+        $d = $this->bootstrap($this->get('/')->assertOk()->getContent());
+        $this->assertSame('one', $d['page']['slug']);
+        $this->assertTrue($d['home']);
+        $this->lp(['action' => 'home'])->assertOk()->assertJsonPath('page.slug', 'one');
+        $this->assertSame($one, $this->lp(['action' => 'list'], $h)->json('home_id'));
+
+        $this->lp(['action' => 'home_set', 'id' => $two], $h)->assertOk();
+        $this->assertSame('two', $this->bootstrap($this->get('/')->getContent())['page']['slug']);
+        $this->assertStringContainsString('/lp/one</loc>', $this->get('/sitemap.xml')->getContent());
+        $this->assertStringNotContainsString('/lp/two</loc>', $this->get('/sitemap.xml')->getContent());
+
+        $this->lp(['action' => 'home_set', 'id' => ''], $h)->assertOk()->assertExactJson(['home_id' => null]);
+        $this->assertNull($this->bootstrap($this->get('/')->getContent()));
+    }
+
+    public function test_only_a_live_page_can_be_chosen_and_home_empties_when_it_stops_being_live(): void
+    {
+        $h = $this->staff();
+        $draft = $this->page('draft', 'draft');
+        $this->lp(['action' => 'home_set', 'id' => $draft], $h)->assertStatus(422);
+        $this->lp(['action' => 'home_set', 'id' => (string) Str::uuid()], $h)->assertStatus(404);
+
+        $one = $this->page('one');
+        $this->lp(['action' => 'home_set', 'id' => $one], $h)->assertOk();
+        $this->lp(['action' => 'delete', 'id' => $one], $h)->assertOk();
+        $this->assertNull($this->bootstrap($this->get('/')->assertOk()->getContent()));
+        $this->lp(['action' => 'home'])->assertExactJson(['page' => null]);
+    }
+
+    public function test_home_carries_the_pixel_product_view_and_click_cookie(): void
+    {
+        $p = (string) Str::uuid();
+        DB::table('products')->insert(['id' => $p, 'name_en' => 'Rack', 'slug' => 'rack', 'price' => 2999, 'is_active' => 1]);
+        DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_config', 'value' => json_encode(['pixel_id' => '1709214137264760', 'browser_pixel_enabled' => true])]);
+        $id = $this->page('rack', 'published', $p);
+        DB::table('landing_settings')->insert(['key' => 'home', 'value' => json_encode(['page_id' => $id]), 'updated_at' => now()]);
+
+        $r = $this->get('https://chinastorebdb.com/?utm_source=facebook&fbclid=IwAR_Ab-1')->assertOk();
+        $this->assertStringContainsString('window.__zbPixel="1709214137264760";', $r->getContent());
+        $this->assertMatchesRegularExpression('#window.__zbView=\{"id":"'.$p.'","name":"Rack","price":2999(\.0)?,"path":"/"\};#', $r->getContent());
+        $cookie = collect($r->headers->getCookies())->first(fn ($c) => $c->getName() === '_fbc');
+        $this->assertNotNull($cookie);
+        $this->assertStringEndsWith('.IwAR_Ab-1', (string) $cookie->getValue());
+    }
+}

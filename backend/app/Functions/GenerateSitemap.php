@@ -27,15 +27,13 @@ final class GenerateSitemap extends EdgeFunction
     {
         $day = fn ($v) => $v ? substr((string) $v, 0, 10) : null; // stored in UTC: same day as toISOString().split('T')[0]
         $now = gmdate('Y-m-d');
-        $e = [[self::SITE.'/', $now, 'daily', '1.0'], [self::SITE.'/shop', $now, 'daily', '0.9']];
-        foreach (DB::table('categories')->where('is_active', 1)->whereNotNull('slug')->where('slug', '!=', '')->orderBy('created_at')->get(['slug', 'updated_at']) as $c) {
-            $e[] = [self::SITE.'/category/'.$c->slug, $day($c->updated_at), 'weekly', '0.8'];
-        }
-        foreach (DB::table('brands')->where('is_active', 1)->whereNotNull('slug')->where('slug', '!=', '')->orderBy('created_at')->get(['slug', 'created_at']) as $b) {
-            $e[] = [self::SITE.'/brand/'.$b->slug, $day($b->created_at), 'weekly', '0.7'];
-        }
-        foreach (DB::table('products')->where('is_active', 1)->whereNotNull('slug')->where('slug', '!=', '')->orderBy('created_at')->get(['slug', 'updated_at']) as $p) {
-            $e[] = [self::SITE.'/product/'.$p->slug, $day($p->updated_at), 'weekly', '0.6'];
+        $e = [[self::SITE.'/', $now, 'daily', '1.0']];
+        // the page shown on "/" is listed once, as "/"
+        $home = LandingPages::homeSlug();
+        foreach (DB::table('landing_pages')->whereNull('deleted_at')->orderBy('created_at')->get() as $lp) {
+            if (LandingPages::isLive($lp) && ! $lp->noindex && $lp->slug !== $home) {
+                $e[] = [self::SITE.'/lp/'.$lp->slug, $day($lp->updated_at), 'weekly', '0.8'];
+            }
         }
         foreach (DB::table('static_pages')->where('is_published', 1)->whereNotNull('slug')->where('slug', '!=', '')->orderBy('created_at')->get(['slug', 'updated_at']) as $pg) {
             $e[] = [self::SITE.'/page/'.$pg->slug, $day($pg->updated_at), 'monthly', '0.4'];

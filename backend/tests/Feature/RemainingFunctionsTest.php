@@ -260,7 +260,7 @@ class RemainingFunctionsTest extends TestCase
         $this->fn('low-stock-notification', [], ['Authorization' => 'Bearer public-anon-key'])->assertStatus(401);
         $h = $this->user('staff')['h'];
         $this->fn('low-stock-notification', [], $h)->assertOk()->assertExactJson(['success' => true, 'message' => 'Sent 2/2 notifications', 'criticalCount' => 1, 'lowStockCount' => 1]);
-        $this->assertSame(['CRITICAL stock: 1 item(s). Rack (Default): 0. zabely.com', 'LOW stock: 1 item(s). Rack (Default): 4. zabely.com'],
+        $this->assertSame(['CRITICAL stock: 1 item(s). Rack (Default): 0. chinastorebdb.com', 'LOW stock: 1 item(s). Rack (Default): 4. chinastorebdb.com'],
             DB::table('sms_logs')->orderBy('created_at')->pluck('message')->all());
         $this->fn('low-stock-notification', ['action' => 'setup-cron', 'hour' => 9, 'minute' => 30], $h)->assertOk()->assertJson(['cron_expression' => '30 3 * * *', 'bst_time' => '09:30 BST']);
     }
@@ -277,8 +277,10 @@ class RemainingFunctionsTest extends TestCase
         DB::table('products')->insert(['id' => (string) Str::uuid(), 'name_en' => 'No image', 'slug' => 'no-image', 'price' => 10]);
 
         $xml = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')->getContent();
-        $this->assertStringContainsString('<loc>https://chinastorebdb.com/product/rack</loc>', $xml);
-        $this->assertStringContainsString('<loc>https://chinastorebdb.com/brand/acme</loc>', $xml);
+        // no storefront: only "/", landing pages and static pages are listed
+        $this->assertStringContainsString('<loc>https://chinastorebdb.com/</loc>', $xml);
+        $this->assertStringNotContainsString('/product/', $xml);
+        $this->assertStringNotContainsString('/brand/', $xml);
         $this->assertSame($xml, $this->get('/functions/v1/generate-sitemap')->getContent());
 
         $feed = $this->get('/functions/v1/generate-product-feed')->assertOk()->getContent();

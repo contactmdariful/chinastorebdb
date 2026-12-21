@@ -1,6 +1,6 @@
 // Single source for every SMS text: each builder tries richer variants first and
-// returns the first that fits ONE segment. Every message ends with "zabely.com".
-export const SMS_SITE = 'zabely.com';
+// returns the first that fits ONE segment. Every message ends with "chinastorebdb.com".
+export const SMS_SITE = 'chinastorebdb.com';
 const GSM_BASIC = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 const GSM_EXT = "^{}\\[~]|€\f";
 
@@ -36,15 +36,15 @@ type Builder = (d: { n: string; name: string; code: string; link: string }) => A
 
 const STATUS: Record<string, Record<SmsLang, Builder>> = {
   pending: {
-    bn: ({ n, name }) => [name && `${name}, অর্ডার #${n} পেয়েছি। শীঘ্রই কনফার্ম করা হবে।`, `অর্ডার #${n} পেয়েছি। শীঘ্রই কনফার্ম করা হবে।`, `অর্ডার #${n} পেয়েছি।`],
+    bn: ({ n, name }) => [name && `${name}, অর্ডার #${n} পেয়েছি। শীঘ্রই কনফার্ম করা হবে।`, name && `${name}, অর্ডার #${n} পেয়েছি।`, `অর্ডার #${n} পেয়েছি। শীঘ্রই কনফার্ম করা হবে।`, `অর্ডার #${n} পেয়েছি।`],
     en: ({ n, name }) => [name && `Hi ${name}, we received your order #${n}. We'll confirm it shortly. Thank you!`, `We received your order #${n}. We'll confirm it shortly. Thank you!`],
   },
   confirmed: {
-    bn: ({ n, name }) => [name && `${name}, অর্ডার #${n} কনফার্ম হয়েছে। পাঠানো হলে জানাবো।`, `অর্ডার #${n} কনফার্ম হয়েছে। পাঠানো হলে জানাবো।`, `অর্ডার #${n} কনফার্ম হয়েছে।`],
+    bn: ({ n, name }) => [name && `${name}, অর্ডার #${n} কনফার্ম হয়েছে। পাঠানো হলে জানাবো।`, name && `${name}, অর্ডার #${n} কনফার্ম হয়েছে।`, `অর্ডার #${n} কনফার্ম হয়েছে। পাঠানো হলে জানাবো।`, `অর্ডার #${n} কনফার্ম হয়েছে।`],
     en: ({ n, name }) => [name && `Hi ${name}, your order #${n} is confirmed. We'll notify you when it ships.`, `Your order #${n} is confirmed. We'll notify you when it ships.`],
   },
   shipped: {
-    bn: ({ n, name, code, link }) => [name && link && `${name}, অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাক: ${link}`, link && `অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাক: ${link}`, code && `অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাকিং: ${code}`, code && `অর্ডার #${n} পাঠানো হয়েছে। কোড: ${code}`, `অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাক করুন:`],
+    bn: ({ n, name, code, link }) => [name && link && `${name}, অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাক: ${link}`, link && `অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাক: ${link}`, code && `অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাকিং: ${code}`, code && `অর্ডার #${n} পাঠানো হয়েছে। কোড: ${code}`, code && `#${n} পাঠানো হয়েছে। কোড: ${code}`, `অর্ডার #${n} পাঠানো হয়েছে। ট্র্যাক করুন:`],
     en: ({ n, name, code, link }) => [name && link && `Hi ${name}, your order #${n} has shipped. Track: ${link}`, link && `Your order #${n} has shipped. Track: ${link}`, code && `Your order #${n} has shipped. Tracking: ${code}`, `Your order #${n} has shipped. Track at`],
   },
   delivered: {

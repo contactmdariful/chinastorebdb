@@ -10,9 +10,12 @@ qafely.com, zabely.qafely.com).
   ADMIN_PASSWORD (`php artisan site:create-admin`, no-op once one exists).
 - Deploy: GitHub Actions "Deploy to cPanel" (domain chinastorebdb.com). Own folders on the server: chinastore-app,
   chinastore-incoming, cron marker chinastore-scheduler. Secrets: CPANEL_*, DB_*, ADMIN_*. Never put secrets in chat or files.
-- Known leftovers: SMS text still ends with "zabely.com" (SMS_SITE in smsText.ts / SmsText.php; a longer domain breaks the
-  one-segment length tests); Meta/tracking and SEO defaults now point at chinastorebdb.com; storefront removal and the
-  home-landing selector are not done yet.
+- Storefront is off: `/` = the landing page chosen in Admin → Landing pages ("Show on main domain", stored in
+  `landing_settings` key `home`); shop/cart/product/account addresses redirect to `/` (App.tsx and deploy/web/.htaccess).
+  The old storefront components are still in `frontend/src` but no route uses them.
+- SMS ends with "chinastorebdb.com" (SMS_SITE in smsText.ts / SmsText.php).
+- Meta Pixel / CAPI token are set in Admin → Settings → Meta; nothing is hard-coded.
+- "Never redesign" below applies to what was kept (admin, landing pages); removing the storefront is the owner's request.
 
 ---- Rules inherited from the original project (still apply where relevant) ----
 
