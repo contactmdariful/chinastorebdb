@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAdminSetting } from '@/hooks/useAdminSetting';
 import {
-  TRACKING_HUB_DEFAULTS, isAdsId, isAdsLabel, isGa4Id, isGtmId, isTiktokId, mergeTrackingHub, type TrackingHubConfig,
+  TRACKING_HUB_DEFAULTS, isAdsId, isGa4Id, isGtmId, isTiktokId, mergeTrackingHub, type TrackingHubConfig,
 } from '@/lib/trackingHub';
 
 interface TrackingSecrets { tiktok_access_token: string; tiktok_test_event_code: string }
@@ -57,7 +57,6 @@ export default function TrackingHubSettings() {
 
   const ga4Ok = form.ga4.measurement_id === '' || isGa4Id(form.ga4.measurement_id);
   const adsOk = form.google_ads.conversion_id === '' || isAdsId(form.google_ads.conversion_id);
-  const labelOk = form.google_ads.purchase_label === '' || isAdsLabel(form.google_ads.purchase_label);
   const ttOk = form.tiktok.pixel_id === '' || isTiktokId(form.tiktok.pixel_id);
   const gtmOk = form.gtm.container_id === '' || isGtmId(form.gtm.container_id);
   const hasToken = !!secrets.data?.tiktok_access_token;
@@ -70,7 +69,7 @@ export default function TrackingHubSettings() {
   if (form.tiktok.events_api && !hasToken && !token) problems.push('TikTok Events API needs an access token');
 
   const onSave = async () => {
-    if (!ga4Ok || !adsOk || !labelOk || !ttOk || !gtmOk) { toast.error('Fix the highlighted IDs first'); return; }
+    if (!ga4Ok || !adsOk || !ttOk || !gtmOk) { toast.error('Fix the highlighted IDs first'); return; }
     if (problems.length) { toast.error(problems[0]); return; }
     try {
       await save.mutateAsync(form);
@@ -105,27 +104,22 @@ export default function TrackingHubSettings() {
             onChange={(v) => set('ga4', { measurement_id: v.toUpperCase() })} />
         </Section>
 
-        <Section title="Google Ads" hint="Remarketing tag, plus an order conversion when you add the label." enabled={form.google_ads.enabled}
+        <Section title="Google Ads" hint="Remarketing tag and shopping events. For order conversions, link GA4 to Google Ads and import its purchase event." enabled={form.google_ads.enabled}
           onEnabled={(v) => set('google_ads', { enabled: v })} label="Google Ads on or off">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="ads-id" label="Conversion ID" value={form.google_ads.conversion_id} placeholder="AW-123456789" ok={adsOk}
-              help={adsOk ? 'Google Ads → Goals → Conversions → Tag setup.' : 'Starts with AW- followed by numbers.'}
-              onChange={(v) => set('google_ads', { conversion_id: v.toUpperCase() })} />
-            <Field id="ads-label" label="Purchase conversion label (optional)" value={form.google_ads.purchase_label} placeholder="AbC-D_efG-h12" ok={labelOk}
-              help={labelOk ? 'The text after the slash in the conversion ID/label pair.' : 'Letters, numbers, - and _ only.'}
-              onChange={(v) => set('google_ads', { purchase_label: v })} />
-          </div>
+          <Field id="ads-id" label="Conversion ID" value={form.google_ads.conversion_id} placeholder="AW-123456789" ok={adsOk}
+            help={adsOk ? 'Google Ads → Goals → Conversions → Tag setup.' : 'Starts with AW- followed by numbers.'}
+            onChange={(v) => set('google_ads', { conversion_id: v.toUpperCase() })} />
         </Section>
 
-        <Section title="TikTok" hint="TikTok Pixel in the browser, optionally with the server-side Events API." enabled={form.tiktok.enabled}
+        <Section title="TikTok" hint="TikTok Pixel in the browser. Orders are reported from our server, only after you confirm them." enabled={form.tiktok.enabled}
           onEnabled={(v) => set('tiktok', { enabled: v })} label="TikTok on or off">
           <Field id="tt-id" label="Pixel ID" value={form.tiktok.pixel_id} placeholder="CXXXXXXXXXXXXXXXXXXX" ok={ttOk}
             help={ttOk ? 'TikTok Ads Manager → Events → Web events → your pixel.' : 'Capital letters and numbers, 10–30 characters.'}
             onChange={(v) => set('tiktok', { pixel_id: v.toUpperCase() })} />
           <div className="flex items-start justify-between gap-3 rounded-md bg-muted/40 p-3">
             <div>
-              <p className="text-sm font-medium">Also send orders from our server (Events API)</p>
-              <p className="text-xs text-muted-foreground">Helps when browsers block the pixel. The same event ID is used, so TikTok counts it once.</p>
+              <p className="text-sm font-medium">Events API (server)</p>
+              <p className="text-xs text-muted-foreground">Sends each CONFIRMED order to TikTok as a purchase (checked every 5 minutes, orders of the last 3 days). Without it TikTok gets no purchase. Cancelled, pending and incomplete orders are never sent.</p>
             </div>
             <Switch checked={form.tiktok.events_api} onCheckedChange={(v) => set('tiktok', { events_api: v })} aria-label="TikTok Events API on or off" />
           </div>

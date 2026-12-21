@@ -22,7 +22,8 @@ final class TiktokEvents extends EdgeFunction
 {
     private const ENDPOINT = 'https://business-api.tiktok.com/open_api/v1.3/event/track/';
 
-    public const EVENTS = ['ViewContent', 'AddToCart', 'InitiateCheckout', 'CompletePayment', 'Search'];
+    /** What the browser may relay. CompletePayment (the order) is never accepted from a browser: the server sends it itself once staff confirm the order (zabely:send-ad-purchases). */
+    public const EVENTS = ['ViewContent', 'AddToCart', 'InitiateCheckout', 'Search'];
 
     private static function setting(string $key): array
     {
@@ -50,6 +51,49 @@ final class TiktokEvents extends EdgeFunction
         return hash('sha256', $v);
     }
 
+    /** [pixel id, access token, test code] when the Events API is fully set up, else null. */
+    public static function credentials(): ?array
+    {
+        $tt = self::setting('tracking_hub')['tiktok'] ?? [];
+        $tt = is_array($tt) ? $tt : [];
+        $pixel = trim((string) ($tt['pixel_id'] ?? ''));
+        if (($tt['enabled'] ?? false) !== true || ($tt['events_api'] ?? false) !== true || ! preg_match('/^[A-Z0-9]{10,30}$/', $pixel)) {
+            return null;
+        }
+        $secrets = self::setting('tracking_secrets');
+        $token = trim((string) ($secrets['tiktok_access_token'] ?? ''));
+
+        return $token === '' ? null : [$pixel, $token, trim((string) ($secrets['tiktok_test_event_code'] ?? ''))];
+    }
+
+    /**
+     * Sends one event object to TikTok. Returns [ok, message].
+     *
+     * @return array{0: bool, 1: string}
+     */
+    public static function post(array $event, array $cred): array
+    {
+        [$pixel, $token, $code] = $cred;
+        $payload = ['event_source' => 'web', 'event_source_id' => $pixel, 'data' => [$event]];
+        if ($code !== '') {
+            $payload['test_event_code'] = $code;
+        }
+        try {
+            $res = Http::timeout(10)->withHeaders(['Access-Token' => $token])->asJson()->post(self::ENDPOINT, $payload);
+        } catch (\Throwable $e) {
+            Log::warning('tiktok-events: request failed', ['error' => $e->getMessage()]);
+
+            return [false, 'TikTok could not be reached'];
+        }
+        $body = $res->json() ?? [];
+        $ok = $res->successful() && (int) ($body['code'] ?? 0) === 0;
+        if (! $ok) {
+            Log::warning('tiktok-events: rejected', ['status' => $res->status(), 'code' => $body['code'] ?? null, 'message' => $body['message'] ?? null]);
+        }
+
+        return [$ok, $ok ? 'sent' : (string) ($body['message'] ?? 'TikTok rejected the event')];
+    }
+
     public function handle(Request $request, string $subpath): Response
     {
         if ($request->isMethod('OPTIONS')) {
@@ -62,15 +106,12 @@ final class TiktokEvents extends EdgeFunction
         }
 
         $hub = self::setting('tracking_hub');
-        $tt = is_array($hub['tiktok'] ?? null) ? $hub['tiktok'] : [];
-        $pixel = trim((string) ($tt['pixel_id'] ?? ''));
-        if (($tt['enabled'] ?? false) !== true || ($tt['events_api'] ?? false) !== true || ! preg_match('/^[A-Z0-9]{10,30}$/', $pixel)) {
-            return $this->json(['skipped' => 'off']);
-        }
-        $secrets = self::setting('tracking_secrets');
-        $token = trim((string) ($secrets['tiktok_access_token'] ?? ''));
-        if ($token === '') {
-            return $this->json(['skipped' => 'no_token']);
+        $cred = self::credentials();
+        if ($cred === null) {
+            $secrets = self::setting('tracking_secrets');
+            $on = (($hub['tiktok']['enabled'] ?? false) === true) && (($hub['tiktok']['events_api'] ?? false) === true);
+
+            return $this->json(['skipped' => $on && trim((string) ($secrets['tiktok_access_token'] ?? '')) === '' ? 'no_token' : 'off']);
         }
 
         $p = is_array($b['params'] ?? null) ? $b['params'] : [];
@@ -102,46 +143,16 @@ final class TiktokEvents extends EdgeFunction
             'ip' => $this->clientIp($request),
             'user_agent' => substr((string) $request->userAgent(), 0, 400),
         ], fn ($x) => $x !== null && $x !== '');
-        $cust = is_array($b['customer'] ?? null) ? $b['customer'] : [];
-        if ($event === 'CompletePayment') {
-            if (($phone = self::phoneE164((string) ($cust['phone'] ?? ''))) !== null) {
-                $user['phone'] = self::hash($phone);
-            }
-            $email = strtolower(trim((string) ($cust['email'] ?? '')));
-            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $user['email'] = self::hash($email);
-            }
-        }
+        $event = array_filter([
+            'event' => $event,
+            'event_time' => time(),
+            'event_id' => isset($b['event_id']) ? substr((string) $b['event_id'], 0, 100) : null,
+            'user' => $user,
+            'properties' => $properties,
+            'page' => array_filter(['url' => substr($url, 0, 1000), 'referrer' => isset($b['referrer']) ? substr((string) $b['referrer'], 0, 1000) : null]),
+        ], fn ($x) => $x !== null && $x !== []);
+        [$ok, $message] = self::post($event, $cred);
 
-        $payload = [
-            'event_source' => 'web',
-            'event_source_id' => $pixel,
-            'data' => [array_filter([
-                'event' => $event,
-                'event_time' => time(),
-                'event_id' => isset($b['event_id']) ? substr((string) $b['event_id'], 0, 100) : null,
-                'user' => $user,
-                'properties' => $properties,
-                'page' => array_filter(['url' => substr($url, 0, 1000), 'referrer' => isset($b['referrer']) ? substr((string) $b['referrer'], 0, 1000) : null]),
-            ], fn ($x) => $x !== null && $x !== [])],
-        ];
-        if (($code = trim((string) ($secrets['tiktok_test_event_code'] ?? ''))) !== '') {
-            $payload['test_event_code'] = $code;
-        }
-
-        try {
-            $res = Http::timeout(10)->withHeaders(['Access-Token' => $token])->asJson()->post(self::ENDPOINT, $payload);
-        } catch (\Throwable $e) {
-            Log::warning('tiktok-events: request failed', ['error' => $e->getMessage()]);
-
-            return $this->json(['ok' => false, 'error' => 'TikTok could not be reached'], 502);
-        }
-        $body = $res->json() ?? [];
-        $ok = $res->successful() && (int) ($body['code'] ?? 0) === 0;
-        if (! $ok) {
-            Log::warning('tiktok-events: rejected', ['status' => $res->status(), 'code' => $body['code'] ?? null, 'message' => $body['message'] ?? null]);
-        }
-
-        return $this->json(['ok' => $ok, 'message' => $ok ? 'sent' : (string) ($body['message'] ?? 'TikTok rejected the event')], $ok ? 200 : 502);
+        return $this->json(['ok' => $ok, 'message' => $message], $ok ? 200 : 502);
     }
 }

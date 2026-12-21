@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  TIKTOK_EVENT, TRACKING_HUB_DEFAULTS, eventIdFor, ga4Params, isAdsId, isAdsLabel, isGa4Id, isGtmId, isLiveHost, isTiktokId,
+  TIKTOK_EVENT, TRACKING_HUB_DEFAULTS, eventIdFor, ga4Params, isAdsId, isGa4Id, isGtmId, isLiveHost, isTiktokId,
   mergeTrackingHub, tiktokParams,
 } from './trackingHub';
 import { captureAttribution, getAttribution, readAttributionParams } from './attribution';
@@ -24,8 +24,6 @@ describe('tracking hub config', () => {
     expect(isGa4Id('UA-123')).toBe(false);
     expect(isAdsId('AW-123456789')).toBe(true);
     expect(isAdsId('123456789')).toBe(false);
-    expect(isAdsLabel('AbC-D_efG-h12')).toBe(true);
-    expect(isAdsLabel('a b')).toBe(false);
     expect(isTiktokId('CABC123XYZ99')).toBe(true);
     expect(isTiktokId('abc')).toBe(false);
     expect(isGtmId('GTM-ABC123')).toBe(true);
@@ -46,21 +44,19 @@ describe('where it may run', () => {
 });
 
 describe('event shapes', () => {
-  const p = { value: 2999.456, items: [{ id: 'p1', name: 'Stool', price: 1499.5, quantity: 2 }], order_id: 'o-1' };
+  const p = { value: 2999.456, items: [{ id: 'p1', name: 'Stool', price: 1499.5, quantity: 2 }] };
   it('GA4', () => {
-    expect(ga4Params('purchase', p)).toEqual({ currency: 'BDT', value: 2999.46, transaction_id: 'o-1', items: [{ item_id: 'p1', item_name: 'Stool', price: 1499.5, quantity: 2 }] });
-    expect(ga4Params('add_to_cart', p)).not.toHaveProperty('transaction_id');
+    expect(ga4Params('add_to_cart', p)).toEqual({ currency: 'BDT', value: 2999.46, items: [{ item_id: 'p1', item_name: 'Stool', price: 1499.5, quantity: 2 }] });
     expect(ga4Params('search', { search_string: 'stool' })).toEqual({ search_term: 'stool' });
   });
   it('TikTok', () => {
-    expect(TIKTOK_EVENT.purchase).toBe('CompletePayment');
+    expect(Object.keys(TIKTOK_EVENT)).not.toContain('purchase');
     expect(tiktokParams('view_item', p)).toEqual({
       content_type: 'product', currency: 'BDT', value: 2999.46, contents: [{ content_id: 'p1', content_name: 'Stool', quantity: 2, price: 1499.5 }],
     });
     expect(tiktokParams('search', { search_string: 'x' })).toEqual({ query: 'x' });
   });
-  it('purchase id is stable so a pixel and the server copy dedupe', () => {
-    expect(eventIdFor('purchase', p)).toBe('purchase-o-1');
+  it('uses the given event id for dedupe', () => {
     expect(eventIdFor('add_to_cart', p)).toBeUndefined();
     expect(eventIdFor('add_to_cart', { event_id: 'x' })).toBe('x');
   });

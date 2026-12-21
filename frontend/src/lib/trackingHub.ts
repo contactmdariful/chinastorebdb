@@ -10,20 +10,21 @@ import { useSiteSetting } from '@/hooks/useSiteSettingsAll';
  * - Opt-in by ID: nothing loads until the switch is on AND a valid ID is saved. With the default settings no script,
  *   cookie or request is added to the site.
  * - Ad scripts (Google Ads, TikTok, GTM) follow the visitor's Advertising choice, GA4 follows Analytics, like Meta.
+ * - Orders are NOT reported from the browser: a purchase is sent by the server only after staff confirm the order.
  * - Never on /admin, on staff browsers, on localhost or on staging/preview hosts.
  * - Meta Pixel / Conversions API live in metaPixel.ts and are NOT touched or wrapped here.
  */
 
 export interface TrackingHubConfig {
   ga4: { enabled: boolean; measurement_id: string };
-  google_ads: { enabled: boolean; conversion_id: string; purchase_label: string };
+  google_ads: { enabled: boolean; conversion_id: string };
   tiktok: { enabled: boolean; pixel_id: string; events_api: boolean };
   gtm: { enabled: boolean; container_id: string };
   utm: { enabled: boolean };
 }
 export const TRACKING_HUB_DEFAULTS: TrackingHubConfig = {
   ga4: { enabled: false, measurement_id: '' },
-  google_ads: { enabled: false, conversion_id: '', purchase_label: '' },
+  google_ads: { enabled: false, conversion_id: '' },
   tiktok: { enabled: false, pixel_id: '', events_api: false },
   gtm: { enabled: false, container_id: '' },
   utm: { enabled: false },
@@ -31,7 +32,6 @@ export const TRACKING_HUB_DEFAULTS: TrackingHubConfig = {
 
 export const isGa4Id = (v: string) => /^G-[A-Z0-9]{6,14}$/.test(v.trim());
 export const isAdsId = (v: string) => /^AW-\d{6,12}$/.test(v.trim());
-export const isAdsLabel = (v: string) => /^[A-Za-z0-9_-]{6,40}$/.test(v.trim());
 export const isTiktokId = (v: string) => /^[A-Z0-9]{10,30}$/.test(v.trim());
 export const isGtmId = (v: string) => /^GTM-[A-Z0-9]{4,10}$/.test(v.trim());
 
@@ -42,7 +42,7 @@ export function mergeTrackingHub(raw: unknown): TrackingHubConfig {
   const d = TRACKING_HUB_DEFAULTS;
   return {
     ga4: { enabled: r.ga4?.enabled === true, measurement_id: str(r.ga4?.measurement_id) || d.ga4.measurement_id },
-    google_ads: { enabled: r.google_ads?.enabled === true, conversion_id: str(r.google_ads?.conversion_id), purchase_label: str(r.google_ads?.purchase_label) },
+    google_ads: { enabled: r.google_ads?.enabled === true, conversion_id: str(r.google_ads?.conversion_id) },
     tiktok: { enabled: r.tiktok?.enabled === true, pixel_id: str(r.tiktok?.pixel_id), events_api: r.tiktok?.events_api === true },
     gtm: { enabled: r.gtm?.enabled === true, container_id: str(r.gtm?.container_id) },
     utm: { enabled: r.utm?.enabled === true },
@@ -51,13 +51,12 @@ export function mergeTrackingHub(raw: unknown): TrackingHubConfig {
 export const useTrackingHubConfig = () =>
   useSiteSetting<TrackingHubConfig>('tracking_hub', TRACKING_HUB_DEFAULTS, mergeTrackingHub);
 
-export type AdEventName = 'view_item' | 'add_to_cart' | 'begin_checkout' | 'purchase' | 'search';
+/** No 'purchase' here on purpose: an order counts as a purchase only after staff confirm it, which the server reports (zabely:send-ad-purchases). */
+export type AdEventName = 'view_item' | 'add_to_cart' | 'begin_checkout' | 'search';
 export interface AdItem { id: string; name?: string; price?: number; quantity?: number }
 export interface AdPayload {
   value?: number; currency?: string; items?: AdItem[]; search_string?: string;
-  order_id?: string; event_id?: string;
-  /** Only for purchase: sent hashed by the server to TikTok's Events API. */
-  customer?: { phone?: string; email?: string };
+  event_id?: string;
 }
 
 /* ---------- pure builders (tested) ---------- */
@@ -68,14 +67,12 @@ const gaItems = (items: AdItem[] = []) => items.map((i) => ({ item_id: i.id, ite
 export function ga4Params(event: AdEventName, p: AdPayload): Record<string, unknown> {
   if (event === 'search') return { search_term: p.search_string };
   const base: Record<string, unknown> = { currency: p.currency ?? 'BDT', value: round(p.value), items: gaItems(p.items) };
-  if (event === 'purchase' && p.order_id) base.transaction_id = p.order_id;
   return base;
 }
 
 export const TIKTOK_EVENT: Record<AdEventName, string> = {
   view_item: 'ViewContent', add_to_cart: 'AddToCart', begin_checkout: 'InitiateCheckout',
-  // Cash on delivery has no online payment step, so the order itself is the conversion.
-  purchase: 'CompletePayment', search: 'Search',
+  search: 'Search',
 };
 export function tiktokParams(event: AdEventName, p: AdPayload): Record<string, unknown> {
   if (event === 'search') return { query: p.search_string };
@@ -85,10 +82,7 @@ export function tiktokParams(event: AdEventName, p: AdPayload): Record<string, u
   };
 }
 
-export function eventIdFor(event: AdEventName, p: AdPayload): string | undefined {
-  if (p.event_id) return p.event_id;
-  return event === 'purchase' && p.order_id ? `purchase-${p.order_id}` : undefined;
-}
+export const eventIdFor = (_event: AdEventName, p: AdPayload): string | undefined => p.event_id;
 
 /** Staging, preview and local hosts must never feed the real accounts. */
 export function isLiveHost(hostname: string, protocol: string): boolean {
@@ -236,12 +230,6 @@ export async function syncTrackingHub(pathname: string, config: TrackingHubConfi
 function dispatch(event: AdEventName, p: AdPayload) {
   const eventId = eventIdFor(event, p);
   if (active.ga4) window.gtag?.('event', event, ga4Params(event, p));
-  if (active.ads && event === 'purchase' && isAdsLabel(cfg.google_ads.purchase_label)) {
-    window.gtag?.('event', 'conversion', {
-      send_to: `${cfg.google_ads.conversion_id}/${cfg.google_ads.purchase_label.trim()}`,
-      value: round(p.value), currency: p.currency ?? 'BDT', transaction_id: p.order_id,
-    });
-  }
   if (active.gtm) {
     window.dataLayer?.push({ ecommerce: null });
     window.dataLayer?.push({ event, ecommerce: ga4Params(event, p) });
@@ -254,7 +242,7 @@ function dispatch(event: AdEventName, p: AdPayload) {
       void supabase.functions.invoke('tiktok-events', {
         body: {
           event: TIKTOK_EVENT[event], event_id: eventId, url: window.location.href, referrer: document.referrer || undefined,
-          ttclid: attr?.ttclid, ttp: tiktokBrowserId(), params: tiktokParams(event, p), customer: event === 'purchase' ? p.customer : undefined,
+          ttclid: attr?.ttclid, ttp: tiktokBrowserId(), params: tiktokParams(event, p),
         },
       }).catch(() => {});
     }
