@@ -250,6 +250,22 @@ final class CourierWebhook extends EdgeFunction
         if (self::safeEqual($urlToken, (string) ($config->webhook_token ?? ''))) {
             return true;
         }
+        // Or the secret saved for this courier's webhook page, sent back in its own header.
+        $own = self::setting($config, 'webhook_secret');
+        if ($own !== '') {
+            $sent = match ($courier) {
+                'pathao' => [$request->header('X-Pathao-Signature')],
+                'carrybee' => [$request->header('X-CB-Webhook-Integration-Header')],
+                'paperfly' => [$request->header('x-paperfly-secret'), $request->header('secret-key')],
+                'steadfast' => $this->steadfastTokens($request),
+                default => [],
+            };
+            foreach ($sent as $value) {
+                if (self::safeEqual((string) $value, $own)) {
+                    return true;
+                }
+            }
+        }
         if ($courier !== 'steadfast') {
             Log::error('COURIER_WEBHOOK_E03');
 
@@ -272,58 +288,37 @@ final class CourierWebhook extends EdgeFunction
         return false;
     }
 
-    /** Pathao and Carrybee accept an answer only with their secret echoed back and status 202. */
+    /** Fixed for every merchant: shown on Pathao's webhook page and sent by Pathao's own plugin. */
+    private const PATHAO_INTEGRATION_SECRET = 'f3992ecc-59da-4cbe-a049-a13da2018d51';
+
+    /**
+     * Pathao and Carrybee accept an answer only with status 202 and their header: Pathao its integration
+     * secret (not the merchant's own Secret), Carrybee the secret set on its webhook page.
+     */
     private function prepareAnswer(Request $request, string $courier, object $config): void
     {
-        [$incoming, $answer] = match ($courier) {
-            'pathao' => ['X-Pathao-Signature', 'X-Pathao-Merchant-Webhook-Integration-Secret'],
-            'carrybee' => ['X-CB-Webhook-Integration-Header', 'X-CB-Webhook-Integration-Header'],
-            default => [null, null],
+        [$name, $value] = match ($courier) {
+            'pathao' => ['X-Pathao-Merchant-Webhook-Integration-Secret',
+                self::setting($config, 'integration_secret') ?: self::PATHAO_INTEGRATION_SECRET],
+            'carrybee' => ['X-CB-Webhook-Integration-Header',
+                self::setting($config, 'webhook_secret') ?: trim((string) $request->header('X-CB-Webhook-Integration-Header'))],
+            default => [null, ''],
         };
-        if ($incoming === null) {
+        if ($name === null) {
             return;
         }
         $this->okStatus = 202;
+        if (preg_match('/^[\x21-\x7E]{1,200}$/', $value)) {
+            $this->echo[$name] = $value;
+        }
+    }
+
+    private static function setting(object $config, string $key): string
+    {
         $settings = json_decode((string) ($config->settings ?? ''), true);
-        $secret = trim((string) (($settings['webhook_secret'] ?? '') ?: $request->header($incoming)));
-        if ($secret !== '' && preg_match('/^[\x21-\x7E]{1,200}$/', $secret)) {
-            $this->echo[$answer] = $secret;
-        }
-    }
+        $v = is_array($settings) ? ($settings[$key] ?? '') : '';
 
-    /** @return array{0: string, 1: string, 2: string} bearer, X-Api-Key, ?token= */
-    private function steadfastTokens(Request $request): array
-    {
-        $bearer = trim(preg_replace('/^Bearer\s+/i', '', (string) $request->header('authorization')));
-        $q = $request->query('token');
-
-        return [$bearer, trim((string) $request->header('x-api-key')), is_string($q) ? trim($q) : ''];
-    }
-
-    /** Where a rejected Steadfast token came from and what it matched — never the token itself. */
-    private function authHint(Request $request, ?string $apiKey, ?string $secret): string
-    {
-        if (! $secret) {
-            return 'no_secret_saved';
-        }
-        [$bearer, $header, $query] = $this->steadfastTokens($request);
-        $token = $bearer ?: ($header ?: $query);
-        if ($token === '') {
-            return 'no_token';
-        }
-        if ($apiKey && self::safeEqual($token, $apiKey)) {
-            return 'token_is_api_key';
-        }
-        if (str_starts_with($token, 'eyJ') || str_starts_with($token, 'sb_publishable_')) {
-            return 'token_is_site_key';
-        }
-
-        return 'token_mismatch';
-    }
-
-    private static function safeEqual(string $a, string $b): bool
-    {
-        return $a !== '' && $b !== '' && strlen($a) === strlen($b) && hash_equals($a, $b);
+        return is_scalar($v) ? trim((string) $v) : '';
     }
 
     /**

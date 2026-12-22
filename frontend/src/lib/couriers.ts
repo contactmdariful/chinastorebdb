@@ -28,12 +28,20 @@ export interface CourierProvider {
   locations: LocationLevel[];
   webhook: boolean;
   guide: string;
+  /** false when the courier offers nothing to check the credentials with */
+  testable: boolean;
+  /** the secret / auth token its webhook page asks for; generate = we can make one up */
+  secret?: { label: string; help: string; generate: boolean };
+  /** fixed value Pathao expects back with every webhook answer */
+  integrationSecret?: string;
 }
 
 export const COURIER_PROVIDERS: CourierProvider[] = [
   {
     code: 'steadfast', name: 'Steadfast', color: 'bg-blue-600', description: 'সারা বাংলাদেশ',
     keyLabel: 'API Key', secretLabel: 'Secret Key', fields: [], hasStore: false, locations: [], webhook: true,
+    testable: true,
+    secret: { label: 'Auth Token (Bearer)', generate: false, help: 'Steadfast-এর Webhook পেজে “Auth Token” ঘরে এটাই বসান।' },
     guide: 'Steadfast Portal → API → Webhook-এ Callback URL ও Auth Token বসিয়ে সেভ করুন।',
   },
   {
@@ -50,14 +58,19 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
       { key: 'area_id', label: 'Area', required: false },
     ],
     webhook: true,
-    guide: 'merchant.pathao.com → Developers API থেকে Client ID/Secret নিন। Webhook পেজে Callback URL বসান; Secret ঘরে Pathao যা দেখাবে বা আপনি যা দেবেন সেটাই চলবে।',
+    testable: true,
+    secret: { label: 'Secret', generate: true, help: 'Pathao-র Webhook পেজের “Secret” ঘরে এটাই কপি করে বসান। আগে থেকে ওখানে Secret দেওয়া থাকলে সেটা এখানে পেস্ট করুন।' },
+    // The same for every merchant: shown on Pathao's webhook page and used by Pathao's own plugin.
+    integrationSecret: 'f3992ecc-59da-4cbe-a049-a13da2018d51',
+    guide: 'Client ID/Secret: merchant.pathao.com → Developers API। আগে এখানে Save দিন, তারপর ওই পেজের Webhook অংশে Callback URL ও Secret বসিয়ে Update চাপুন।',
   },
   {
     code: 'redx', name: 'RedX', color: 'bg-orange-500', description: 'RedX OpenAPI',
     keyLabel: 'API Access Token', secretLabel: null, fields: [], hasStore: true,
     locations: [{ key: 'area_id', label: 'Delivery Area', required: true }],
     webhook: true,
-    guide: 'RedX Developer API পেজ থেকে Access Token নিন এবং Webhook URL ঘরে পুরো Callback URL বসান।',
+    testable: true,
+    guide: 'RedX Developer API পেজ থেকে Access Token নিন। Webhook-এর “callback URL” ঘরে পুরো Callback URL বসান। RedX-এ আলাদা কোনো Secret লাগে না।',
   },
   {
     code: 'carrybee', name: 'Carrybee', color: 'bg-yellow-600', description: 'Carrybee Developers API',
@@ -70,7 +83,9 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
       { key: 'area_id', label: 'Area', required: false },
     ],
     webhook: true,
-    guide: 'Carrybee Merchant Panel → Developers থেকে তিনটি credential নিন এবং Webhook-এ Callback URL বসান।',
+    testable: true,
+    secret: { label: 'Webhook Secret', generate: true, help: 'Carrybee-র Webhook পেজের secret/header ঘরে এটাই বসান, অথবা ওরা দিলে সেটা এখানে পেস্ট করুন।' },
+    guide: 'Carrybee Merchant Panel → Developers থেকে তিনটি credential নিন। আগে এখানে Save দিন, তারপর Webhook-এ Callback URL ও Secret বসান।',
   },
   {
     code: 'paperfly', name: 'Paperfly', color: 'bg-emerald-600', description: 'Paperfly Merchant API',
@@ -80,7 +95,9 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
       { key: 'store_name', label: 'Store Name (Paperfly-তে যে নাম আছে)' },
     ],
     hasStore: false, locations: [], webhook: true,
-    guide: 'Username, Password, Paperfly Key Paperfly থেকে নিন; Callback URL তাদের দিয়ে webhook চালু করান।',
+    testable: false,
+    secret: { label: 'Secret Key', generate: true, help: 'Paperfly-র Webhooks → Configuration-এর “Secret Key” ঘরে এটাই বসান।' },
+    guide: 'Username, Password, Paperfly Key Paperfly থেকে নিন। go.paperfly.com.bd → Developer Guide → Webhooks-এ Callback URL ও Secret Key বসান।',
   },
   {
     code: 'ecourier', name: 'eCourier', color: 'bg-purple-600', description: 'eCourier API',
@@ -95,6 +112,7 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
       { key: 'package_code', label: 'Package', required: true },
     ],
     webhook: false,
+    testable: true,
     guide: 'eCourier থেকে API Key, API Secret, User ID নিন। এদের webhook নেই; স্ট্যাটাস প্রতি ৩০ মিনিটে নিজে থেকে আপডেট হয়।',
   },
 ];
