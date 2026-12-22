@@ -21,6 +21,35 @@ final class Inventory
                 ->orWhere(fn ($c) => $c->where('o.status', 'cancelled')->where(fn ($x) => $x->whereNotNull('o.consignment_id')->orWhereNotNull('o.stock_out_at'))->whereNull('o.stock_released_at')));
     }
 
+    /** Orders behind one number on the Inventory page. */
+    private static function ordersOf(string $kind)
+    {
+        return match ($kind) {
+            'pending', 'confirmed' => DB::table('orders as o')->where('o.status', $kind)->whereNull('o.stock_out_at')->whereNull('o.stock_released_at'),
+            'in_courier' => DB::table('orders as o')->where('o.status', 'shipped')->where('o.is_deleted', 0),
+            default => self::awaitingReturn(),
+        };
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function orders(string $variantId, string $kind): array
+    {
+        $out = [];
+        $rows = self::ordersOf($kind)->join('order_items as oi', 'oi.order_id', '=', 'o.id')->orderByDesc('o.created_at')
+            ->get(['o.id', 'o.order_number', 'o.status', 'o.customer_name', 'o.customer_phone', 'o.created_at', 'o.is_deleted',
+                'oi.product_id', 'oi.size', 'oi.color', 'oi.quantity']);
+        foreach ($rows as $r) {
+            if (OrderStock::variantFor($r)?->id !== $variantId) {
+                continue;
+            }
+            $out[$r->id] ??= ['order_id' => $r->id, 'order_number' => $r->order_number, 'status' => $r->status, 'customer_name' => $r->customer_name,
+                'customer_phone' => $r->customer_phone, 'created_at' => $r->created_at, 'trashed' => (bool) $r->is_deleted, 'quantity' => 0];
+            $out[$r->id]['quantity'] += (int) $r->quantity;
+        }
+
+        return array_values($out);
+    }
+
     public static function overview(): array
     {
         $reserved = OrderStock::heldByVariant();
@@ -34,8 +63,9 @@ final class Inventory
 
             return $out;
         };
-        $courier = $perVariant(DB::table('orders as o')->where('o.status', 'shipped')->where('o.is_deleted', 0));
-        $returning = $perVariant(self::awaitingReturn());
+        $pending = $perVariant(self::ordersOf('pending'));
+        $courier = $perVariant(self::ordersOf('in_courier'));
+        $returning = $perVariant(self::ordersOf('returning'));
         $damaged = DB::table('return_inspections as r')->join('order_items as oi', 'oi.id', '=', 'r.order_item_id')
             ->groupBy('oi.product_id')->selectRaw('oi.product_id, sum(r.damaged_qty) as n')->pluck('n', 'product_id');
 
@@ -52,7 +82,8 @@ final class Inventory
             'variants' => $variants->map(fn ($v) => [
                 'variant_id' => $v->id, 'product_id' => $v->product_id, 'name' => $v->name_en, 'sku' => $v->sku, 'size' => $v->size,
                 'color' => $v->color, 'hex' => $v->hex_code, 'cost' => $v->cost_price === null ? null : (float) $v->cost_price,
-                'available' => (int) $v->stock, 'reserved' => $reserved[$v->id] ?? 0, 'on_hand' => (int) $v->stock + ($reserved[$v->id] ?? 0),
+                'available' => (int) $v->stock, 'reserved' => $reserved[$v->id] ?? 0,
+                'pending' => $pending[$v->id] ?? 0, 'confirmed' => ($reserved[$v->id] ?? 0) - ($pending[$v->id] ?? 0), 'on_hand' => (int) $v->stock + ($reserved[$v->id] ?? 0),
                 'in_courier' => $courier[$v->id] ?? 0, 'returning' => $returning[$v->id] ?? 0,
                 'damaged' => (int) ($damaged[$v->product_id] ?? 0),
             ])->all(),

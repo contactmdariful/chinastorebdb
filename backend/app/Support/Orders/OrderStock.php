@@ -44,12 +44,20 @@ final class OrderStock
         if (! array_key_exists('stock_out_at', $old) || ! array_key_exists('stock_released_at', $old)) {
             return;
         }
+        // A delivered parcel is sold: its goods never come back into stock.
+        if ($moved && ($old['status'] ?? null) === 'delivered' && $status === 'returned') {
+            throw new \App\Support\Rest\RestError(400, 'P0001', 'A delivered order cannot be marked Returned');
+        }
         $now = now('UTC')->format('Y-m-d H:i:s.u');
         $id = (string) ($old['id'] ?? '');
 
         // Back from Cancelled or Trash: the units are needed again.
         $revived = ($moved && ($old['status'] ?? null) === 'cancelled') || ($trash === false && $wasTrash);
         if ($revived && ! empty($old['stock_released_at']) && ! in_array($status, ['cancelled', 'abandoned'], true)) {
+            // Staff restoring from Trash is refused when the stock is gone; a courier's word (parcel moving) is not.
+            if ($trash === false && $wasTrash && ($short = self::shortage($id)) !== null) {
+                throw new \App\Support\Rest\RestError(400, 'P0001', "Not enough stock to restore this order: $short");
+            }
             self::reserve($id);
             $changes['stock_released_at'] = null;
             $old['stock_released_at'] = null;
@@ -107,6 +115,22 @@ final class OrderStock
         }
 
         return $out;
+    }
+
+    /** The first item (locked) that cannot be covered by the sellable stock, as text; null when all can. */
+    public static function shortage(string $orderId): ?string
+    {
+        $need = [];
+        foreach (DB::table('order_items')->where('order_id', $orderId)->get() as $item) {
+            if ($v = self::variantFor($item, true)) {
+                $need[$v->id] = ($need[$v->id] ?? 0) + max(0, (int) $item->quantity);
+                if ((int) $v->stock < $need[$v->id]) {
+                    return "only {$v->stock} in stock for {$item->product_name}";
+                }
+            }
+        }
+
+        return null;
     }
 
     /** Take an order's quantities off the sellable count again. May go below zero: then more is promised than exists. */

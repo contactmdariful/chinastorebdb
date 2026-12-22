@@ -15,7 +15,7 @@ export const STAFF_TRANSITIONS: Record<Status, Status[]> = {
   confirmed: ['shipped', 'cancelled'],
   shipped: ['delivered', 'partial_delivered', 'returned'],
   partial_delivered: ['delivered', 'returned'],
-  delivered: ['returned'],
+  delivered: [],
   returned: [],
   cancelled: [],
 };
@@ -112,7 +112,6 @@ export function statusActions(o: TransitionOrder, ctx: ActionContext): StatusAct
     if (ok('returned')) a.push({ key: 'mark_returned', label: 'Record Return', to: 'returned', confirm: 'The undelivered part is coming back. Stock is only restored after inspection.', destructive: true });
   }
   if (o.status === 'delivered' && ctx.canUndoDelivery) a.push({ key: 'undo_delivery', label: 'Not Delivered Yet — Undo', confirm: 'Use only if this was marked Delivered by mistake and the courier still has the parcel. The order goes back to its status before delivery, payment goes back to unpaid, and courier updates continue.', destructive: true });
-  if (o.status === 'delivered' && ok('returned')) a.push({ key: 'mark_returned', label: 'Record Customer Return', to: 'returned', confirm: 'This reverses a completed delivery. Stock is only restored after inspection.', destructive: true });
   if (ok('cancelled')) a.push({ key: 'cancel', label: 'Cancel Order', to: 'cancelled', confirm: 'Cancel this order? A reason is required.', destructive: true });
   return a;
 }

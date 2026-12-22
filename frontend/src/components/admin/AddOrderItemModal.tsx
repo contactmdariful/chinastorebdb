@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { adminThumbUrl } from '@/lib/adminThumb';
 import { useQuery } from '@tanstack/react-query';
@@ -132,57 +133,18 @@ const AddOrderItemModal = ({ open, onOpenChange, orderId, onItemAdded }: AddOrde
 
     setIsAdding(true);
     try {
-      const itemTotal = selectedProduct.price * quantity;
-      
-      // Get size and color names for display
-      const sizeName = selectedVariant?.sizes?.name || '';
-      const colorName = selectedVariant?.colors?.name || null;
-
-      // Insert new order item
-      const { error: insertError } = await supabase
-        .from('order_items')
-        .insert({
-          order_id: orderId,
-          product_id: selectedProduct.id,
-          product_name: selectedProduct.name_en,
-          product_price: selectedProduct.price,
-          cost_price: selectedProduct.cost_price || 0,
-          size: sizeName as any, // Size name stored in size field
-          color: colorName,
-          quantity,
-          total: itemTotal,
-        });
-
-      if (insertError) throw insertError;
-
-      // Get current order to recalculate totals
-      const { data: currentOrder, error: orderError } = await supabase
-        .from('orders')
-        .select('subtotal, shipping_cost, discount_amount')
-        .eq('id', orderId)
-        .single();
-
-      if (orderError) throw orderError;
-
-      const newSubtotal = Number(currentOrder.subtotal) + itemTotal;
-      const discountAmount = Number(currentOrder.discount_amount) || 0;
-      const newTotal = newSubtotal + Number(currentOrder.shipping_cost) - discountAmount;
-
-      // Update order totals
-      const { error: updateError } = await supabase
-        .from('orders')
-        .update({
-          subtotal: newSubtotal,
-          total: newTotal,
-        })
-        .eq('id', orderId);
-
-      if (updateError) throw updateError;
+      // The server adds the line, reserves its units and recalculates the totals in one step.
+      const { error } = await supabase.rpc('admin_add_order_item' as never, {
+        _order_id: orderId, _product_id: selectedProduct.id, _quantity: quantity,
+        _size: selectedVariant?.sizes?.name || '', _color: selectedVariant?.colors?.name || null,
+      } as never);
+      if (error) throw error;
 
       onItemAdded();
       handleClose();
     } catch (error) {
       console.error('Error adding item:', error);
+      toast.error((error as Error).message || 'Item could not be added');
     } finally {
       setIsAdding(false);
     }

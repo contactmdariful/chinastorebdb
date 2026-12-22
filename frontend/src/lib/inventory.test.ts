@@ -3,7 +3,7 @@ import { matchesStock, toCsv, totals, type InventoryRow } from './inventory';
 
 const row = (p: Partial<InventoryRow>): InventoryRow => ({
   variant_id: 'v', product_id: 'p', name: 'Rack', sku: null, size: null, color: null, hex: null, cost: 100,
-  available: 8, reserved: 2, on_hand: 10, in_courier: 0, returning: 0, damaged: 1, ...p,
+  available: 8, reserved: 2, pending: 1, confirmed: 1, on_hand: 10, in_courier: 0, returning: 0, damaged: 1, ...p,
 });
 
 describe('inventory', () => {

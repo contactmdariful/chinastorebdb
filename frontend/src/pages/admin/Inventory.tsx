@@ -83,7 +83,41 @@ const ReceiveDialog = ({ orderId, onClose }: { orderId: string; onClose: () => v
   );
 };
 
+type ListKind = 'confirmed' | 'pending' | 'in_courier' | 'returning';
+const LISTS: [ListKind, string][] = [
+  ['confirmed', 'কনফার্ম, শিপ বাকি'], ['pending', 'পেন্ডিং, শিপ বাকি'], ['in_courier', 'ইন ট্রানজিট'], ['returning', 'রিটার্ন আসছে (রিসিভ বাকি)'],
+];
+interface StockOrder { order_id: string; order_number: number | string | null; customer_name: string | null; customer_phone: string | null; quantity: number; created_at: string; trashed: boolean }
+
+/** "দেখুন": the orders behind one number. */
+const OrdersDialog = ({ row, kind, onClose }: { row: InventoryRow; kind: ListKind; onClose: () => void }) => {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['admin-stock-orders', row.variant_id, kind],
+    queryFn: () => rpc<StockOrder[]>('admin_stock_orders', { _variant_id: row.variant_id, _kind: kind }),
+  });
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{LISTS.find(([k]) => k === kind)?.[1]}: {row.name} {variantLabel(row)}</DialogTitle></DialogHeader>
+        {isLoading ? <Loader2 className="h-6 w-6 animate-spin mx-auto my-8" />
+          : error ? <p className="text-center text-destructive py-8">লোড হয়নি</p>
+          : !data?.length ? <p className="text-center text-muted-foreground py-8">কোনো অর্ডার নেই</p>
+          : data.map((o) => (
+            <div key={o.order_id} className="rounded-lg border p-3 text-sm">
+              <div className="font-medium">
+                <Link className="underline" to={`/admin/orders?q=${o.order_number}`}>#{o.order_number}</Link> · {o.quantity}টি
+                {o.trashed && <Badge variant="secondary" className="ml-2">ট্র্যাশে</Badge>}
+              </div>
+              <div className="text-muted-foreground">{o.customer_name} · {o.customer_phone} · {format(new Date(o.created_at), 'dd MMM')}</div>
+            </div>
+          ))}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const Inventory = () => {
+  const [viewing, setViewing] = useState<{ row: InventoryRow; kind: ListKind } | null>(null);
   const [search, setSearch] = useState('');
   // ?filter=low|out opens the list already filtered (dashboard Stock card).
   const [stockFilter, setStockFilter] = useState<StockFilter>(() => {
@@ -182,9 +216,10 @@ const Inventory = () => {
   const valid = value !== '' && Number.isInteger(qty) && qty >= 0 && (adjust?.mode === 'set' || qty > 0) && after >= 0;
 
   const stats: [string, string | number, string?][] = [
-    ['গুদামে আছে', sum.onHand, `${rows.length} SKU`],
-    ['অর্ডারে আটকে', sum.reserved, 'এখনো Ship হয়নি'],
-    ['কুরিয়ারে আছে', sum.inCourier, 'Delivery বাকি'],
+    ['স্টকে আছে', sum.onHand, `${rows.length} SKU`],
+    ['কনফার্ম, শিপ বাকি', sum.confirmed, 'স্টকের ভেতরেই'],
+    ['পেন্ডিং, শিপ বাকি', sum.pending, 'স্টকের ভেতরেই'],
+    ['ইন ট্রানজিট', sum.inCourier, 'Delivery বাকি'],
     ['রিটার্ন রিসিভ বাকি', sum.returning, `${returns.length}টি অর্ডার`],
     ['স্টকের ক্রয়মূল্য', `৳${Math.round(sum.value).toLocaleString('en-US')}`, sum.noCost ? `${sum.noCost}টির ক্রয়মূল্য নেই` : 'গুদামের মাল'],
     ['বিক্রিযোগ্য শেষ', sum.out, `কম (≤${LOW_STOCK}): ${sum.low}`],
@@ -261,14 +296,21 @@ const Inventory = () => {
                         : r.available <= LOW_STOCK ? <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Low</Badge> : null}
                     </div>
                   </div>
-                  <dl className="grid grid-cols-5 gap-1 text-center lg:w-[26rem]">
-                    {([['গুদামে', r.on_hand], ['আটকে', r.reserved], ['বিক্রিযোগ্য', r.available], ['কুরিয়ারে', r.in_courier], ['ফেরত বাকি', r.returning]] as const).map(([label, n], i) => (
-                      <div key={label} className={`rounded-md p-1.5 ${i === 0 ? 'bg-primary/10' : 'bg-muted'}`}>
-                        <dt className="text-[10px] leading-tight text-muted-foreground">{label}</dt>
-                        <dd className={`text-base font-bold ${n < 0 ? 'text-destructive' : ''}`}>{n}</dd>
+                  <div className="space-y-1 lg:w-[24rem]">
+                    <div className="flex items-baseline justify-between rounded-md bg-primary/10 px-2 py-1.5">
+                      <span className="text-sm">স্টকে আছে</span>
+                      <span className={`text-lg font-bold ${r.on_hand < 0 ? 'text-destructive' : ''}`}>{r.on_hand}</span>
+                    </div>
+                    {LISTS.map(([kind, label]) => (
+                      <div key={kind} className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-sm">
+                        <span className="flex-1">{label}</span>
+                        <span className="font-bold">{r[kind]}</span>
+                        <button type="button" className="text-primary underline disabled:opacity-40" disabled={!r[kind]}
+                          onClick={() => setViewing({ row: r, kind })}>দেখুন</button>
                       </div>
                     ))}
-                  </dl>
+                    <div className={`px-2 text-xs ${r.available < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>নতুন অর্ডারের জন্য খালি: {r.available}</div>
+                  </div>
                   <div className="flex justify-end gap-1">
                     <Button variant="outline" size="icon" title="Stock in" onClick={() => open(r, 'add')}><Plus className="h-4 w-4 text-green-600" /></Button>
                     <Button variant="outline" size="icon" title="Stock out" disabled={r.on_hand <= 0} onClick={() => open(r, 'subtract')}><Minus className="h-4 w-4 text-red-600" /></Button>
@@ -355,6 +397,7 @@ const Inventory = () => {
         </DialogContent>
       </Dialog>
 
+      {viewing && <OrdersDialog {...viewing} onClose={() => setViewing(null)} />}
       {receiving && <ReceiveDialog orderId={receiving} onClose={() => setReceiving(null)} />}
     </AdminLayout>
   );

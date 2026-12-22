@@ -167,4 +167,37 @@ class OrderStockTest extends TestCase
         // REST delete stays refused
         $this->deleteJson("/rest/v1/orders?id=eq.$notTrash", [], $this->staff('super_admin'))->assertStatus(403);
     }
+
+    public function test_staff_orders_and_added_items_never_exceed_stock(): void
+    {
+        $h = $this->staff('staff');
+        $big = $this->order(['stock_released_at' => now()], 9); // only 8 left
+        $this->postJson('/rest/v1/rpc/admin_reserve_order_stock', ['_order_id' => $big], $h)->assertStatus(400);
+        $this->assertSame(8, $this->stock());
+
+        $ok = $this->order(['stock_released_at' => now()], 3);
+        $this->postJson('/rest/v1/rpc/admin_reserve_order_stock', ['_order_id' => $ok], $h)->assertOk();
+        $this->postJson('/rest/v1/rpc/admin_reserve_order_stock', ['_order_id' => $ok], $h)->assertStatus(400); // once only
+        $this->assertSame(5, $this->stock());
+
+        $this->postJson('/rest/v1/rpc/admin_add_order_item', ['_order_id' => $ok, '_product_id' => $this->prod, '_quantity' => 6], $h)->assertStatus(400);
+        $this->postJson('/rest/v1/rpc/admin_add_order_item', ['_order_id' => $ok, '_product_id' => $this->prod, '_quantity' => 2], $h)->assertOk();
+        $this->assertSame(3, $this->stock());
+
+        $list = $this->postJson('/rest/v1/rpc/admin_stock_orders', ['_variant_id' => $this->variant, '_kind' => 'pending'], $h)->assertOk()->json();
+        $this->assertSame([[$ok, 5]], array_map(fn ($o) => [$o['order_id'], $o['quantity']], $list));
+    }
+
+    public function test_restore_is_refused_when_stock_is_gone_and_delivered_never_returns(): void
+    {
+        $h = $this->staff('staff');
+        $a = $this->order(['status' => 'confirmed'], 2);
+        $this->patchJson("/rest/v1/orders?id=eq.$a", ['is_deleted' => true], $h)->assertNoContent();
+        DB::table('product_variants')->where('id', $this->variant)->update(['stock' => 1]);
+        $this->patchJson("/rest/v1/orders?id=eq.$a", ['is_deleted' => false], $h)->assertStatus(400);
+        $this->assertSame(1, $this->stock());
+
+        $d = $this->order(['status' => 'delivered', 'stock_out_at' => now()]);
+        $this->patchJson("/rest/v1/orders?id=eq.$d", ['status' => 'returned'], $h)->assertStatus(400);
+    }
 }

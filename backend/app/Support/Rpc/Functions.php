@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_stock', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -999,21 +999,79 @@ final class Functions
         return $out;
     }
 
-    /** An order entered by staff reserves its units, in one locked step. */
-    public function admin_reserve_stock(array $a): array
+    /** Inventory page "দেখুন": the orders behind one number. */
+    public function admin_stock_orders(array $a): array
     {
         $this->requireStaff();
-        $qty = (int) ($a['_quantity'] ?? 0);
+        $kind = (string) ($a['_kind'] ?? '');
+        if (! in_array($kind, ['pending', 'confirmed', 'in_courier', 'returning'], true)) {
+            $this->fail('Unknown list');
+        }
 
-        return DB::transaction(function () use ($a, $qty) {
-            $v = DB::table('product_variants')->where('id', (string) ($a['_variant_id'] ?? ''))->lockForUpdate()->first(['id', 'stock']);
-            if (! $v || $qty < 1) {
-                $this->fail('Invalid item');
+        return \App\Support\Orders\Inventory::orders((string) ($a['_variant_id'] ?? ''), $kind);
+    }
+
+    /**
+     * A staff-made order reserves all its units in one locked step, or none. The page saves the order as
+     * "nothing reserved" (stock_released_at set); this clears that mark, so it can only happen once.
+     */
+    public function admin_reserve_order_stock(array $a): array
+    {
+        $this->requireStaff();
+
+        return DB::transaction(function () use ($a) {
+            $id = (string) ($a['_order_id'] ?? '');
+            $o = Str::isUuid($id) ? DB::table('orders')->where('id', $id)->lockForUpdate()->first() : null;
+            if (! $o || $o->is_deleted || $o->status !== 'pending' || $o->stock_out_at !== null || $o->stock_released_at === null) {
+                $this->fail('Order unavailable');
             }
-            DB::table('product_variants')->where('id', $v->id)->update(['stock' => (int) $v->stock - $qty]);
-            WriteHooks::afterWrite('product_variants');
+            if (($short = \App\Support\Orders\OrderStock::shortage($o->id)) !== null) {
+                $this->fail("Not enough stock: $short");
+            }
+            \App\Support\Orders\OrderStock::reserve($o->id);
+            DB::table('orders')->where('id', $o->id)->update(['stock_released_at' => null]);
 
             return ['success' => true];
+        });
+    }
+
+    /** Staff adds a product to a Pending/Confirmed order before booking: its units are reserved with it. */
+    public function admin_add_order_item(array $a): array
+    {
+        $this->requireStaff();
+
+        return DB::transaction(function () use ($a) {
+            $id = (string) ($a['_order_id'] ?? '');
+            $o = Str::isUuid($id) ? DB::table('orders')->where('id', $id)->lockForUpdate()->first() : null;
+            if (! $o || $o->is_deleted) {
+                $this->fail('Order unavailable');
+            }
+            if (! in_array($o->status, ['pending', 'confirmed'], true) || $o->consignment_id) {
+                $this->fail('Items can only be changed before the courier is booked');
+            }
+            $qty = (int) ($a['_quantity'] ?? 0);
+            if ($qty < 1 || $qty > 1000) {
+                $this->fail('Invalid quantity');
+            }
+            $p = Str::isUuid((string) ($a['_product_id'] ?? '')) ? DB::table('products')->where('id', $a['_product_id'])->first() : null;
+            if (! $p) {
+                $this->fail('Product not found');
+            }
+            $item = (object) ['product_id' => $p->id, 'size' => (string) ($a['_size'] ?? ''), 'color' => ($a['_color'] ?? '') !== '' ? $a['_color'] : null];
+            // An order that holds nothing (released) takes nothing for the new line either.
+            if (\App\Support\Orders\OrderStock::isHeld((array) $o) && ($v = \App\Support\Orders\OrderStock::variantFor($item, true))) {
+                if ((int) $v->stock < $qty) {
+                    $this->fail("Only {$v->stock} in stock");
+                }
+                DB::table('product_variants')->where('id', $v->id)->update(['stock' => (int) $v->stock - $qty]);
+                WriteHooks::afterWrite('product_variants');
+            }
+            DB::table('order_items')->insert(['id' => (string) Str::uuid(), 'order_id' => $o->id, 'product_id' => $p->id, 'product_name' => $p->name_en,
+                'product_price' => $p->price, 'quantity' => $qty, 'size' => $item->size, 'color' => $item->color,
+                'total' => bcmul((string) $p->price, (string) $qty, 2), 'cost_price' => $p->cost_price, 'extra_cost' => $p->extra_cost]);
+            OrderTriggers::event($o->id, 'item_added', null, $p->name_en.' x'.$qty, null, 'admin', $this->user->id);
+
+            return $this->recalcOrderTotals($o);
         });
     }
 
