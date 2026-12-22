@@ -30,7 +30,7 @@ final class CourierStatus
         return [
             // Webhooks send event names ("order.delivered"), the order info call a status slug.
             'pathao' => [
-                'Pending' => self::WAITING, 'pickup-requested' => self::WAITING, 'assigned-for-pickup' => self::WAITING, 'pickup-failed' => self::WAITING,
+                'created' => self::WAITING, 'Pending' => self::WAITING, 'pickup-requested' => self::WAITING, 'assigned-for-pickup' => self::WAITING, 'pickup-failed' => self::WAITING,
                 'Picked' => self::TRANSIT, 'at-the-sorting-hub' => self::TRANSIT, 'In Transit' => self::TRANSIT, 'received-at-last-mile-hub' => self::TRANSIT,
                 'assigned-for-delivery' => self::TRANSIT, 'Out for Delivery' => self::TRANSIT, 'Hold' => self::TRANSIT, 'on-hold' => self::TRANSIT, 'delivery-failed' => self::TRANSIT,
                 'Delivered' => self::DELIVERED, 'Partial Delivery' => self::PARTIAL,

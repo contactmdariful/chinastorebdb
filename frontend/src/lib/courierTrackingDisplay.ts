@@ -1,6 +1,16 @@
+/** "order.pickup-requested", "Pickup_Requested" and "Pickup Requested" are one status. */
+export function statusKey(status: string): string {
+  return status.trim().toLowerCase().replace(/^(order|parcel)\./, '').replace(/[\s_-]+/g, '_');
+}
+/** The courier's own status, made readable: "order.pickup-requested" → "Pickup Requested". */
+export function courierStatusLabel(status: string): string {
+  const key = statusKey(status);
+  return key ? key.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : status;
+}
+
 /** Presentation only: a message, opaque rider ID or booking is not pickup evidence. */
 export function courierStatusKind(status: string): string {
-  const key = status.trim().toLowerCase().replace(/[ -]+/g, '_');
+  const key = statusKey(status);
   const known = ['pending', 'in_review', 'picked', 'pickup', 'in_transit', 'out_for_delivery', 'delivered',
     'partial_delivered', 'partial_delivery', 'returned', 'return_in_transit', 'returned_to_merchant',
     'cancelled', 'hold', 'delivered_approval_pending', 'partial_delivered_approval_pending',

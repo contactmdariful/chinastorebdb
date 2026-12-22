@@ -1,4 +1,4 @@
-import { courierStatusKind } from '@/lib/courierTrackingDisplay';
+import { statusKey } from '@/lib/courierTrackingDisplay';
 
 export type CourierListStage = 'awaiting_pickup' | 'in_transit' | 'delivery_pending' | 'returning' | 'unknown';
 export interface SavedObservation { provider: string; raw_status: string; created_at: string; result: string }
@@ -19,6 +19,17 @@ export interface CourierListDisplay {
 }
 const instant = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
 
+// Every courier's own status names (webhook events and tracking answers), as `statusKey` writes them.
+const WAITING = new Set(['created', 'order_created', 'pending', 'in_review', 'initiated', 'pickup_pending', 'pickup_requested',
+  'assigned_for_pickup', 'pickup_assigned', 'pickup_failed']);
+const TRANSIT = new Set(['picked', 'picked_up', 'pickup', 'at_the_sorting_hub', 'in_transit', 'intransit', 'received_at_last_mile_hub',
+  'assigned_for_delivery', 'out_for_delivery', 'hold', 'on_hold', 'delivery_failed', 'delivery_on_hold', 'delivery_rescheduled',
+  'ready_for_delivery', 'delivery_in_progress', 'agent_hold', 'agent_area_change', 'on_the_way_to_central_warehouse',
+  'at_central_warehouse', 'in_source_branch', 'in_destination_branch', 'on_the_way_to_delivery']);
+const RETURNING = new Set(['return', 'returned', 'paid_return', 'return_id_created', 'return_in_transit', 'return_transit',
+  'agent_returning', 'returned_at_sorting', 'returned_to_origin_branch', 'exchange', 'exchanged', 'cancelled_approval_pending']);
+const APPROVAL = new Set(['delivered_approval_pending', 'partial_delivered_approval_pending']);
+
 /** Current-consignment evidence with provider-specific merchant status meanings. */
 export function courierListDisplay(e: ShipmentEvidence): CourierListDisplay {
   const bound = !!e.consignment_id && e.binding?.new_value === e.consignment_id;
@@ -28,16 +39,17 @@ export function courierListDisplay(e: ShipmentEvidence): CourierListDisplay {
     && !['stale', 'failed'].includes(v.result) && (instant(v.created_at) ?? -Infinity) > since;
   const latest = valid(e.latest) ? e.latest : null;
   const progress = valid(e.progress) ? e.progress : null;
-  const key = latest ? courierStatusKind(latest.raw_status) : null;
+  const key = latest ? statusKey(latest.raw_status) : null;
+  // Steadfast says "pending" for a parcel already with them; for the others it is still waiting.
   const isTransit = (v: SavedObservation | null) => !!v && (
-    ['picked', 'pickup', 'in_transit', 'out_for_delivery', 'hold'].includes(courierStatusKind(v.raw_status))
-    || (v.provider === 'steadfast' && courierStatusKind(v.raw_status) === 'pending')
+    TRANSIT.has(statusKey(v.raw_status)) || (v.provider === 'steadfast' && statusKey(v.raw_status) === 'pending')
   );
   let stage: CourierListStage = 'unknown';
-  if (key === 'return_in_transit' || key === 'cancelled_approval_pending') stage = 'returning';
-  else if (key === 'delivered_approval_pending' || key === 'partial_delivered_approval_pending') stage = 'delivery_pending';
+  if (key && RETURNING.has(key)) stage = 'returning';
+  else if (key && APPROVAL.has(key)) stage = 'delivery_pending';
   else if (isTransit(latest) || isTransit(progress)) stage = 'in_transit';
-  else if (latest?.provider === 'steadfast' && key === 'in_review') stage = 'awaiting_pickup';
+  // Booked and nothing heard yet, or a status from before the pickup.
+  else if (bookedAt && (!key || WAITING.has(key))) stage = 'awaiting_pickup';
   const message = e.message;
   const note = message && since !== null && message.consignment_id === e.consignment_id && message.provider === e.provider
     && (instant(message.received_at) ?? -Infinity) > since ? message.message : null;
