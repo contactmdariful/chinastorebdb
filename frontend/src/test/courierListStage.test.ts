@@ -12,8 +12,15 @@ const evidence = (extra: Partial<ShipmentEvidence> = {}): ShipmentEvidence => ({
   latest: null, progress: null, message: null, ...extra,
 });
 describe('read-only post-booking courier stages', () => {
-  it('booking alone cannot say a parcel is still waiting for pickup', () => {
-    expect(courierListDisplay(evidence()).stage).toBe('unknown');
+  it('a booked parcel with nothing heard yet is Waiting for Pickup', () => {
+    expect(courierListDisplay(evidence()).stage).toBe('awaiting_pickup');
+  });
+  it.each([
+    ['order.created', 'awaiting_pickup'], ['order.pickup-requested', 'awaiting_pickup'], ['Pickup_Requested', 'awaiting_pickup'],
+    ['order.picked', 'in_transit'], ['order.at-the-sorting-hub', 'in_transit'], ['order.received-at-last-mile-hub', 'in_transit'],
+    ['order.assigned-for-delivery', 'in_transit'], ['order.return-in-transit', 'returning'], ['something-new', 'unknown'],
+  ])('Pathao %s is %s', (raw, stage) => {
+    expect(courierListDisplay(evidence({ provider: 'pathao', latest: event(raw, { provider: 'pathao' }) })).stage).toBe(stage);
   });
   it('Steadfast in_review is Waiting for Pickup', () => {
     expect(courierListDisplay(evidence({ latest: event('in_review') })).stage).toBe('awaiting_pickup');
@@ -22,13 +29,13 @@ describe('read-only post-booking courier stages', () => {
     expect(courierListDisplay(evidence({ latest: event('pending') })).stage).toBe('in_transit');
   });
   it.each(['pathao', 'redx'])('%s pending must not inherit the Steadfast transit meaning', provider => {
-    expect(courierListDisplay(evidence({ provider, latest: event('pending', { provider }) })).stage).toBe('unknown');
+    expect(courierListDisplay(evidence({ provider, latest: event('pending', { provider }) })).stage).toBe('awaiting_pickup');
   });
   it('a later review cannot erase current-consignment Steadfast pending progress', () => {
     expect(courierListDisplay(evidence({ latest: event('in_review'), progress: event('pending') })).stage).toBe('in_transit');
   });
   it('old Steadfast pending cannot prove transit on a new booking', () => {
-    expect(courierListDisplay(evidence({ latest: event('pending', { created_at: '2026-11-25T07:00:00Z' }) })).stage).toBe('unknown');
+    expect(courierListDisplay(evidence({ latest: event('pending', { created_at: '2026-11-25T07:00:00Z' }) })).stage).toBe('awaiting_pickup');
   });
   it.each(['Picked', 'Pickup', 'in_transit', 'Out for Delivery', 'hold'])('%s confirms transit from a saved current observation', raw => {
     expect(courierListDisplay(evidence({ latest: event(raw) })).stage).toBe('in_transit');
@@ -47,19 +54,19 @@ describe('read-only post-booking courier stages', () => {
   });
   it('old-assignment and equal-time observations cannot prove pickup', () => {
     for (const created_at of ['2026-11-25T07:00:00Z', booked]) {
-      expect(courierListDisplay(evidence({ latest: event('in_transit', { created_at }) })).stage).toBe('unknown');
+      expect(courierListDisplay(evidence({ latest: event('in_transit', { created_at }) })).stage).toBe('awaiting_pickup');
     }
   });
   it('another provider or rejected/stale observation cannot prove pickup', () => {
     for (const extra of [{ provider: 'redx' }, { result: 'stale' }, { result: 'failed' }]) {
-      expect(courierListDisplay(evidence({ latest: event('in_transit', extra) })).stage).toBe('unknown');
+      expect(courierListDisplay(evidence({ latest: event('in_transit', extra) })).stage).toBe('awaiting_pickup');
     }
   });
   it('notes display only for the current consignment and never promote a stage or rider identity', () => {
     const message = { consignment_id: 'synthetic-C1', provider: 'steadfast', message: 'Synthetic courier note: pickup', received_at: '2026-11-26T07:00:00Z' };
     const display = courierListDisplay(evidence({ message }));
     expect(display.note).toBe(message.message);
-    expect(display.stage).toBe('unknown');
+    expect(display.stage).toBe('awaiting_pickup');
     expect(courierListDisplay(evidence({ message: { ...message, consignment_id: 'old-C0' } })).note).toBeNull();
   });
   it('booking and saved update times retain their actual sources', () => {

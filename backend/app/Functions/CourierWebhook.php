@@ -180,6 +180,14 @@ final class CourierWebhook extends EdgeFunction
                 return $this->json(['status' => 'success', 'message' => 'Tracking update received']);
             }
 
+            // Notes about the parcel (price or weight edited, payment made) are not a delivery step and must not
+            // replace the last real status.
+            if (in_array($payload['status'], ['order.updated', 'order.paid'], true)) {
+                self::recordCharges($order->id, $payload);
+
+                return $this->json(['success' => true, 'message' => 'Received'], $this->okStatus);
+            }
+
             $classified = CourierStatus::classify($courier, $payload['status']);
             $decision = CourierStatus::applyWebhook($order->id, $classified);
             if ($decision['result'] === 'failed') {

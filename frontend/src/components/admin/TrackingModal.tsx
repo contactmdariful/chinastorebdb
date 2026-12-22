@@ -21,7 +21,7 @@ import {
 import { format } from '@/lib/bdDate';
 import { useTrackConsignment } from '@/hooks/useCourier';
 import { Button } from '@/components/ui/button';
-import { courierStatusKind, courierDisplayHistory, type CourierDisplayEvent } from '@/lib/courierTrackingDisplay';
+import { courierStatusKind, courierStatusLabel, courierDisplayHistory, type CourierDisplayEvent } from '@/lib/courierTrackingDisplay';
 
 interface TrackingModalProps {
   open: boolean;
@@ -161,7 +161,7 @@ const TrackingModal = ({
             <Badge
               className={`${statusColors[getStatusKey(visibleData.status)] ?? 'bg-muted text-muted-foreground'} px-4 py-1.5 text-sm`}
             >
-              {visibleData.status.replace(/_/g, ' ')}
+              {courierStatusLabel(visibleData.status)}
             </Badge>
           </div>
         )}
