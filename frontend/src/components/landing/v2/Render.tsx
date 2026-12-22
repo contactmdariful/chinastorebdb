@@ -6,6 +6,7 @@ import type { LandingTheme, PageContent, Section, Column, Widget, Style } from '
 import { bnTaka, enTaka } from '@/lib/bnNumber';
 import CustomHtmlFrame from '../CustomHtmlFrame';
 import { goOrder } from '@/lib/lp/goOrder';
+import { VIDEO_EVENT } from '@/lib/lp/engagement';
 import { endOfDay, fromBdWall } from '@/lib/bdDate';
 
 export interface EditHooks {
@@ -457,7 +458,12 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
   const [muted, setMuted] = useState(false);
   useEffect(() => {
     const el = box.current; if (!el) return;
-    let done = false, timer = 0;
+    let done = false, timer = 0, watch = 0;
+    // YouTube gives no progress events: read the position while it plays, for tracking.
+    const report = (pl: any) => {
+      const length = pl.getDuration?.() || 0;
+      window.dispatchEvent(new CustomEvent(VIDEO_EVENT, { detail: { id: yt, percent: length > 0 ? ((pl.getCurrentTime?.() || 0) / length) * 100 : 0 } }));
+    };
     const mutedPlay = (pl: any) => { try { pl.mute(); pl.playVideo(); setMuted(true); } catch { /* player gone */ } };
     const start = () => {
       if (done) return; done = true;
@@ -479,7 +485,13 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
               timer = window.setTimeout(() => { if ([-1, 5].includes(ev.target.getPlayerState())) mutedPlay(ev.target); }, 4500);
             },
             onAutoplayBlocked: (ev: any) => mutedPlay(ev.target),
-            onStateChange: (ev: any) => { if (ev.data === 1) setMuted(!!ev.target.isMuted?.()); },
+            onStateChange: (ev: any) => {
+              window.clearInterval(watch);
+              if (ev.data !== 1) return;
+              setMuted(!!ev.target.isMuted?.());
+              report(ev.target);
+              watch = window.setInterval(() => report(ev.target), 2000);
+            },
           },
         });
       }).catch(() => {});
@@ -488,7 +500,7 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
     if (!('IntersectionObserver' in window)) { start(); return; }
     const io = new IntersectionObserver((en) => { if (en.some((x) => x.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: '500px 0px', threshold: 0 });
     io.observe(el);
-    return () => { io.disconnect(); window.clearTimeout(timer); try { player.current?.destroy?.(); } catch { /* already gone */ } };
+    return () => { io.disconnect(); window.clearTimeout(timer); window.clearInterval(watch); try { player.current?.destroy?.(); } catch { /* already gone */ } };
   }, [yt, file, loop]);
   // Muted only because the browser blocked sound: the first tap, click or key anywhere on the page turns the sound on.
   useEffect(() => {

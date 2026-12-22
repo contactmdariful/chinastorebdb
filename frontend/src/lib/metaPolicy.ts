@@ -1,4 +1,4 @@
-export const BROWSER_EVENTS = ['PageView', 'ViewContent', 'Search', 'AddToCart', 'InitiateCheckout', 'CheckoutFormComplete', 'LandingPageView'] as const;
+export const BROWSER_EVENTS = ['PageView', 'ViewContent', 'Search', 'AddToCart', 'InitiateCheckout', 'CheckoutFormComplete', 'LandingPageView', 'TimeOnPage', 'ScrollDepth', 'VideoPlay', 'VideoProgress', 'Subscribe'] as const;
 export const MAX_ATTEMPTS = 3;
 export const RETRY_HORIZON_MS = 24 * 60 * 60_000;
 export const NOTICE_VERSION = 'zabely-meta-privacy-2026-11-v1';
@@ -55,5 +55,7 @@ export function sanitizedResponse(raw: unknown): Record<string, unknown> {
 export function safeCustomData(raw: unknown): Record<string, unknown> {
   const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const ids = Array.isArray(r.content_ids) ? r.content_ids.filter((v): v is string => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(v)).slice(0,100) : [];
-  return { ...(typeof r.value === 'number' && Number.isFinite(r.value) && r.value >= 0 ? {value:r.value,currency:'BDT'} : {}), content_ids:ids, content_type:'product', ...(Number.isInteger(r.num_items) && Number(r.num_items)>0 ? {num_items:Math.min(Number(r.num_items),10000)} : {}), ...(typeof r.order_id==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(r.order_id) ? {order_id:r.order_id} : {}) };
+  const text = (k: string, max: number) => typeof r[k] === 'string' && r[k] ? { [k]: (r[k] as string).slice(0, max) } : {};
+  const whole = (k: string, max: number) => Number.isInteger(r[k]) && Number(r[k]) > 0 && Number(r[k]) <= max ? { [k]: r[k] } : {};
+  return { ...text('content_name', 150), ...text('content_category', 100), ...text('button_name', 80), ...whole('seconds', 3600), ...whole('percent', 100), ...(typeof r.value === 'number' && Number.isFinite(r.value) && r.value >= 0 ? {value:r.value,currency:'BDT'} : {}), content_ids:ids, content_type:'product', ...(Number.isInteger(r.num_items) && Number(r.num_items)>0 ? {num_items:Math.min(Number(r.num_items),10000)} : {}), ...(typeof r.order_id==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(r.order_id) ? {order_id:r.order_id} : {}) };
 }

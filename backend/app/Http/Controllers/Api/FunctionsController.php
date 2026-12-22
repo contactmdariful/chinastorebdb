@@ -84,7 +84,7 @@ class FunctionsController extends Controller
         'customer-auth' => 20,
         'customer-portal' => 120,
         'landing-pages' => 240,
-        'meta-capi' => 300,
+        'meta-capi' => 900,
         'payment-gateway' => 60,
     ];
 

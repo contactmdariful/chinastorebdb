@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class MetaCapiFunction extends EdgeFunction
 {
     /** frontend metaPolicy BROWSER_EVENTS + the page's fallback OrderPlaced. */
-    public const BROWSER_EVENTS = ['PageView', 'ViewContent', 'Search', 'AddToCart', 'InitiateCheckout', 'CheckoutFormComplete', 'LandingPageView', 'OrderPlaced'];
+    public const BROWSER_EVENTS = ['PageView', 'ViewContent', 'Search', 'AddToCart', 'InitiateCheckout', 'CheckoutFormComplete', 'LandingPageView', 'OrderPlaced', 'TimeOnPage', 'ScrollDepth', 'VideoPlay', 'VideoProgress', 'Subscribe'];
 
     public function handle(Request $request, string $subpath): Response
     {

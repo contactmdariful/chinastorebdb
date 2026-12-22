@@ -10,7 +10,7 @@ type EventRow = { hour: number; event: string; source: string; sent: number; not
 type OrderRow = { hour: number; orders: number; incomplete: number };
 type Stats = { day: string; events: EventRow[]; orders: OrderRow[]; waiting: number; last_sent_at: string | null };
 
-const EVENTS = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'CheckoutFormComplete', 'LandingPageView', 'OrderPlaced', 'Purchase'];
+const EVENTS = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'CheckoutFormComplete', 'LandingPageView', 'TimeOnPage', 'ScrollDepth', 'VideoPlay', 'VideoProgress', 'Subscribe', 'OrderPlaced', 'Purchase'];
 const dhakaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
 
 /**
