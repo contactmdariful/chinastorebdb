@@ -210,12 +210,12 @@ const Inventory = () => {
           </div>
         </div>
 
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
           {stats.map(([label, n, hint]) => (
             <Card key={label}>
               <CardContent className="p-3">
                 <div className="text-xs text-muted-foreground">{label}</div>
-                <div className="text-xl font-bold">{n}</div>
+                <div className="text-xl font-bold break-words">{n}</div>
                 <div className="text-[11px] text-muted-foreground">{hint}</div>
               </CardContent>
             </Card>
