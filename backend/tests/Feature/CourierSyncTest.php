@@ -272,12 +272,12 @@ class CourierSyncTest extends TestCase
         $this->hook('redx/TOKredx', ['tracking_number' => 'REDX1', 'status' => 'agent-returning'])->assertOk()->assertJson(['status_result' => 'ignored']);
         $this->hook('redx/TOKredx', ['tracking_number' => 'REDX1', 'status' => 'delivered'])->assertOk()->assertJson(['new_status' => 'delivered']);
 
-        // Carrybee: the handshake is echoed; a return that reaches the merchant restocks the goods once.
+        // Carrybee: the handshake is echoed; a return the courier reports waits for our receipt before restocking.
         $head = ['X-CB-Webhook-Integration-Header' => 'cb-secret'];
         $this->hook('carrybee/TOKcarrybee', ['type' => 'handshake'], $head)->assertStatus(202)->assertHeader('X-CB-Webhook-Integration-Header', 'cb-secret');
         $this->hook('carrybee/TOKcarrybee', ['event' => 'order.returned-to-merchant', 'consignment_id' => 'CARRYBEE1'], $head)->assertStatus(202);
-        $this->assertSame(['returned', 'inspected'], array_values((array) DB::table('orders')->where('id', $ids['carrybee'])->first(['status', 'return_status'])));
-        $this->assertSame(5, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
+        $this->assertSame(['returned', 'expected'], array_values((array) DB::table('orders')->where('id', $ids['carrybee'])->first(['status', 'return_status'])));
+        $this->assertSame(3, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
 
         // Paperfly: the order is found by our reference when the courier's number differs.
         $this->hook('paperfly/TOKpaperfly', ['event' => 'parcel.delivered', 'data' => ['order_number' => 'other', 'merchant_order_reference' => $ids['paperfly']]])
