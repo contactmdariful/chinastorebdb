@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { BACKEND_PUBLIC_KEY, BACKEND_URL } from '@/integrations/supabase/backend';
+import { courierProvider, courierWebhookUrl } from '@/lib/couriers';
 
 interface Courier {
   id: string;
@@ -29,28 +30,15 @@ interface Courier {
   api_key: string | null;
   api_secret: string | null;
   is_active: boolean;
+  settings?: Record<string, string> | null;
+  webhook_token?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const COURIER_LOGOS: Record<string, { color: string; description: string }> = {
-  pathao: { color: 'bg-red-500', description: 'Fast delivery within Dhaka' },
-  steadfast: { color: 'bg-blue-600', description: 'Nationwide coverage' },
-  redx: { color: 'bg-orange-500', description: 'Reliable delivery service' },
-};
-
-const COURIER_GUIDES: Record<string, string> = {
-  steadfast: 'Go to Steadfast Dashboard → Settings → Webhook → Paste Callback URL and Auth Token',
-  pathao: 'Go to Pathao Merchant Panel → Settings → Webhook → Paste Callback URL',
-  redx: 'Go to RedX Merchant Dashboard → API Settings → Webhook URL → Paste Callback URL',
-};
-
 const WEBHOOK_URL = `${BACKEND_URL}/functions/v1/courier-webhook`;
-// Only used by the reachability ping. It is NOT the webhook token: courier-webhook accepts a
-// Steadfast call only when its Bearer token equals that courier's saved API Secret.
+// Only used by the reachability ping. It is NOT a webhook token.
 const AUTH_TOKEN = BACKEND_PUBLIC_KEY;
-/** The Callback URL names the courier so the webhook never has to guess it from the payload. */
-const courierWebhookUrl = (code: string) => `${WEBHOOK_URL}/${code.toLowerCase()}`;
 
 const CouriersSettings = () => {
   const { toast } = useToast();
@@ -195,7 +183,9 @@ const CouriersSettings = () => {
           {couriers && couriers.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {couriers.map((courier) => {
-                const config = COURIER_LOGOS[courier.code.toLowerCase()] || {
+                const provider = courierProvider(courier.code);
+                const webhookUrl = courierWebhookUrl(courier.code, courier.webhook_token);
+                const config = provider || {
                   color: 'bg-gray-500',
                   description: 'Courier service',
                 };
@@ -267,12 +257,12 @@ const CouriersSettings = () => {
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">Callback URL</Label>
                           <div className="flex items-center gap-1">
-                            <Input readOnly value={courierWebhookUrl(courier.code)} className="text-xs h-7 rounded-md font-mono" />
+                            <Input readOnly value={webhookUrl} className="text-xs h-7 rounded-md font-mono" />
                             <Button
                               variant="outline"
                               size="icon"
                               className="h-7 w-7 shrink-0"
-                              onClick={() => copyToClipboard(courierWebhookUrl(courier.code), 'Callback URL')}
+                              onClick={() => copyToClipboard(webhookUrl, 'Callback URL')}
                             >
                               <Copy className="h-3 w-3" />
                             </Button>
@@ -305,7 +295,7 @@ const CouriersSettings = () => {
                         )}
 
                         <p className="text-xs text-muted-foreground italic">
-                          {COURIER_GUIDES[courier.code.toLowerCase()] || 'Paste these in your courier dashboard webhook settings'}
+                          {provider?.guide || 'Paste these in your courier dashboard webhook settings'}
                         </p>
 
                         <Button

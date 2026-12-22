@@ -36,7 +36,8 @@ class CourierSyncTest extends TestCase
         $this->steadfast = (string) Str::uuid();
         $this->pathao = (string) Str::uuid();
         DB::table('couriers')->insert(['id' => $this->steadfast, 'name' => 'Steadfast', 'code' => 'steadfast', 'api_key' => 'SF-KEY', 'api_secret' => 'SF-SECRET', 'is_active' => 1]);
-        DB::table('couriers')->insert(['id' => $this->pathao, 'name' => 'Pathao', 'code' => 'pathao', 'api_key' => 'P-ID', 'api_secret' => 'P-SECRET', 'is_active' => 1]);
+        DB::table('couriers')->insert(['id' => $this->pathao, 'name' => 'Pathao', 'code' => 'pathao', 'api_key' => 'P-ID', 'api_secret' => 'P-SECRET', 'is_active' => 1,
+            'webhook_token' => 'PATHAOTOKEN', 'settings' => json_encode(['username' => 'm@example.com', 'password' => 'pw'])]);
         $this->product = (string) Str::uuid();
         $this->variant = (string) Str::uuid();
         DB::table('products')->insert(['id' => $this->product, 'name_en' => 'Rack', 'slug' => 'rack', 'price' => 500]);
@@ -232,14 +233,70 @@ class CourierSyncTest extends TestCase
         $this->getJson('/functions/v1/courier-webhook')->assertStatus(405);
     }
 
-    public function test_pathao_webhook_needs_a_valid_hmac(): void
+    private function hook(string $path, array $body, array $headers = [])
     {
-        $id = $this->order('shipped', ['courier_id' => $this->pathao, 'consignment_id' => 'DL1']);
-        $body = json_encode(['consignment_id' => 'DL1', 'merchant_order_id' => $id, 'order_status' => 'x', 'status' => 'Delivered']);
-        $send = fn (string $sig) => $this->call('POST', '/functions/v1/courier-webhook', [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_PATHAO_SIGNATURE' => $sig], $body);
-        $send('sha256='.hash_hmac('sha256', $body, 'wrong'))->assertStatus(401);
-        $send('sha256='.hash_hmac('sha256', $body, 'P-SECRET'))->assertOk()->assertJson(['new_status' => 'delivered', 'status_result' => 'applied']);
+        return $this->flushHeaders()->withHeaders($headers)->postJson("/functions/v1/courier-webhook/$path", $body);
+    }
+
+    public function test_pathao_webhook_events_move_the_order(): void
+    {
+        $id = $this->order('confirmed', ['courier_id' => $this->pathao, 'consignment_id' => 'DL1']);
+        $head = ['X-PATHAO-Signature' => 'pathao-shared'];
+        $this->hook('pathao', ['event' => 'order.delivered', 'consignment_id' => 'DL1'], $head)->assertStatus(401);
+        $this->hook('pathao/wrong', ['event' => 'order.delivered', 'consignment_id' => 'DL1'], $head)->assertStatus(401);
+        $this->hook('pathao/PATHAOTOKEN', ['event' => 'webhook_integration'], $head)->assertStatus(202)
+            ->assertHeader('X-Pathao-Merchant-Webhook-Integration-Secret', 'pathao-shared');
+
+        $this->hook('pathao/PATHAOTOKEN', ['event' => 'order.picked', 'consignment_id' => 'DL1'], $head)->assertStatus(202)->assertJson(['new_status' => 'shipped']);
+        $this->hook('pathao/PATHAOTOKEN', ['event' => 'order.delivered', 'consignment_id' => 'DL1', 'collected_amount' => 1060], $head)
+            ->assertStatus(202)->assertJson(['new_status' => 'delivered']);
         $this->assertSame('delivered', $this->orderStatus($id));
+        $this->assertSame('1060.00', (string) DB::table('orders')->where('id', $id)->value('cod_collected'));
+        $this->assertSame('Delivered', DB::table('webhook_logs')->orderByDesc('created_at')->value('status_received'));
+        $this->assertStringNotContainsString('PATHAOTOKEN', json_encode(DB::table('webhook_logs')->get()));
+    }
+
+    public function test_redx_carrybee_and_paperfly_webhooks(): void
+    {
+        $ids = [];
+        foreach (['redx', 'carrybee', 'paperfly'] as $code) {
+            $cid = (string) Str::uuid();
+            DB::table('couriers')->insert(['id' => $cid, 'name' => $code, 'code' => $code, 'api_key' => 'k', 'api_secret' => 's', 'is_active' => 1, 'webhook_token' => "TOK$code"]);
+            $ids[$code] = $this->order('shipped', ['courier_id' => $cid, 'consignment_id' => strtoupper($code).'1']);
+        }
+
+        $this->hook('redx/TOKredx', ['tracking_number' => 'REDX1', 'status' => 'agent-returning'])->assertOk()->assertJson(['status_result' => 'ignored']);
+        $this->hook('redx/TOKredx', ['tracking_number' => 'REDX1', 'status' => 'delivered'])->assertOk()->assertJson(['new_status' => 'delivered']);
+
+        // Carrybee: the handshake is echoed; a return that reaches the merchant restocks the goods once.
+        $head = ['X-CB-Webhook-Integration-Header' => 'cb-secret'];
+        $this->hook('carrybee/TOKcarrybee', ['type' => 'handshake'], $head)->assertStatus(202)->assertHeader('X-CB-Webhook-Integration-Header', 'cb-secret');
+        $this->hook('carrybee/TOKcarrybee', ['event' => 'order.returned-to-merchant', 'consignment_id' => 'CARRYBEE1'], $head)->assertStatus(202);
+        $this->assertSame(['returned', 'inspected'], array_values((array) DB::table('orders')->where('id', $ids['carrybee'])->first(['status', 'return_status'])));
+        $this->assertSame(5, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
+
+        // Paperfly: the order is found by our reference when the courier's number differs.
+        $this->hook('paperfly/TOKpaperfly', ['event' => 'parcel.delivered', 'data' => ['order_number' => 'other', 'merchant_order_reference' => $ids['paperfly']]])
+            ->assertOk()->assertJson(['new_status' => 'delivered']);
+    }
+
+    public function test_polling_covers_the_new_couriers(): void
+    {
+        $ids = [];
+        foreach (['carrybee' => ['client_context' => 'c'], 'redx' => [], 'paperfly' => ['paperfly_key' => 'p', 'store_name' => 's'], 'ecourier' => ['user_id' => 'u']] as $code => $settings) {
+            $cid = (string) Str::uuid();
+            DB::table('couriers')->insert(['id' => $cid, 'name' => $code, 'code' => $code, 'api_key' => 'k', 'api_secret' => 's', 'is_active' => 1, 'settings' => json_encode($settings)]);
+            $ids[$code] = $this->order('shipped', ['courier_id' => $cid, 'consignment_id' => strtoupper($code).'9']);
+        }
+        $this->replies = [
+            'orders/CARRYBEE9/details' => Http::response(['data' => ['transfer_status' => 'delivered']]),
+            'parcel/info/REDX9' => Http::response(['parcel' => ['status' => 'delivered']]),
+            'API-Order-Tracking' => Http::response(['success' => ['trackingStatus' => [['Pick' => 'Y', 'Delivered' => 'Y']]]]),
+            'api/track' => Http::response(['query_data' => [['status' => [['Picked Up', '', '2026-12-01 10:00:00'], ['Delivered', '', '2026-12-02 10:00:00']]]]]),
+        ];
+        $this->postJson('/functions/v1/sync-courier-status', ['order_ids' => array_values($ids)])->assertOk()->assertJson(['updated' => 4, 'errors' => []]);
+        foreach ($ids as $id) {
+            $this->assertSame('delivered', $this->orderStatus($id));
+        }
     }
 }

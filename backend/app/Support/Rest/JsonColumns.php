@@ -12,6 +12,7 @@ final class JsonColumns
     public const MAP = [
         'abandoned_checkouts' => ['cart_items'],
         'activity_logs' => ['details'],
+        'couriers' => ['settings'],
         'fb_purchase_events' => ['payload', 'response'],
         'fraud_check_cache' => ['result', 'courier_data'],
         'homepage_sections' => ['config', 'settings'],

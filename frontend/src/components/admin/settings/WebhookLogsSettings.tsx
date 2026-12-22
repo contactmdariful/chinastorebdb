@@ -13,13 +13,15 @@ import { RefreshCw, Search, Eye, Webhook } from 'lucide-react';
 
 // Exclude historical JSON, headers, free-text errors, IPs and unverified order identifiers at the network boundary.
 export const SAFE_WEBHOOK_COLUMNS = 'id,courier_code,status_received,status_mapped,processing_result,created_at,processed_at';
-const providers = ['pathao', 'steadfast', 'redx'] as const;
+const providers = ['pathao', 'steadfast', 'redx', 'carrybee', 'paperfly', 'ecourier'] as const;
 const results = ['success', 'error', 'no_change', 'order_not_found'] as const;
 const statuses = ['pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled', 'abandoned', 'partial_delivered',
   'Pending', 'Picked', 'In Transit', 'Out for Delivery', 'Delivered', 'Partial Delivery', 'Returned',
   'Return In Transit', 'Returned to Merchant', 'Cancelled', 'Hold', 'Pickup', 'Return',
   'in_review', 'delivered_approval_pending', 'partial_delivered', 'partial_delivered_approval_pending',
-  'cancelled_approval_pending', 'hold', 'in_transit', 'unknown', 'unknown_approval_pending'] as const;
+  'cancelled_approval_pending', 'hold', 'in_transit', 'unknown', 'unknown_approval_pending',
+  // every status word the server's courier rules know
+  'pickup-requested', 'assigned-for-pickup', 'pickup-failed', 'at-the-sorting-hub', 'received-at-last-mile-hub', 'assigned-for-delivery', 'on-hold', 'delivery-failed', 'return-id-created', 'exchanged', 'pickup-cancelled', 'paid-return', 'pickup-pending', 'ready-for-delivery', 'delivery-in-progress', 'agent-hold', 'agent-area-change', 'partial-delivery', 'agent-returning', 'created', 'picked', 'on-the-way-to-central-warehouse', 'at-central-warehouse', 'in-transit', 'delivery-on-hold', 'exchange', 'returned-at-sorting', 'returned-to-merchant', 'assigned_for_delivery', 'on_hold', 'partial', 'return', 'return_transit', 'return_to_merchant', 'Initiated', 'Picked Up', 'In Source Branch', 'In Destination Branch', 'On the way to Delivery', 'Delivery Rescheduled', 'Delivery Failed', 'Returned to Origin Branch', 'Order canceled'] as const;
 export interface SafeWebhookLog {
   id: string;
   courier: string | null;
@@ -65,7 +67,7 @@ export async function fetchSafeWebhookLogs(courierFilter: string, resultFilter: 
   return (data ?? []).flatMap(row => { const safe = toSafeWebhookLog(row); return safe ? [safe] : []; });
 }
 const resultLabels: Record<string, string> = { success: 'Success', error: 'Error', no_change: 'No Change', order_not_found: 'Not Found' };
-const providerLabels: Record<string, string> = { pathao: 'Pathao', steadfast: 'Steadfast', redx: 'RedX' };
+const providerLabels: Record<string, string> = { pathao: 'Pathao', steadfast: 'Steadfast', redx: 'RedX', carrybee: 'Carrybee', paperfly: 'Paperfly', ecourier: 'eCourier' };
 function dateLabel(value: string | null): string { return value ? format(new Date(value), 'MMM d, yyyy HH:mm:ss') : '—'; }
 function ResultBadge({ result }: { result: string | null }) {
   return result ? <Badge variant={result === 'error' ? 'destructive' : 'secondary'}>{resultLabels[result]}</Badge> : <>—</>;

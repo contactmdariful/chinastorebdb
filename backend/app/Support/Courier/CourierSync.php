@@ -12,7 +12,7 @@ final class CourierSync
     /** @param list<string> $orderIds only these orders (admin "Sync"); empty = every shipped parcel */
     public static function run(array $orderIds = [], array $opts = []): array
     {
-        $couriers = DB::table('couriers')->get(['id', 'code', 'api_key', 'api_secret', 'is_active'])->keyBy('id')->all();
+        $couriers = DB::table('couriers')->get(['id', 'code', 'api_key', 'api_secret', 'settings', 'is_active'])->keyBy('id')->all();
 
         // Walk one fixed candidate list per run, claiming each chunk by ID (claiming "the oldest N"
         // repeatedly returned the same unchanged orders forever).

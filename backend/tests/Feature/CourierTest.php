@@ -25,6 +25,7 @@ class CourierTest extends TestCase
         foreach ([['steadfast', 'SF-KEY', 'SF-SECRET'], ['pathao', 'client-id', 'client-secret'], ['redx', 'RX-TOKEN', null]] as [$code, $key, $secret]) {
             DB::table('couriers')->insert(['id' => (string) Str::uuid(), 'name' => ucfirst($code), 'code' => $code, 'api_key' => $key, 'api_secret' => $secret, 'is_active' => 1]);
         }
+        DB::table('couriers')->where('code', 'pathao')->update(['settings' => json_encode(['username' => 'm@example.com', 'password' => 'pw', 'store_id' => '99'])]);
         $customer = (string) Str::uuid();
         DB::table('customers')->insert(['id' => $customer, 'name' => 'Rahim', 'phone' => '8801712345678']);
         $this->order = (string) Str::uuid();
@@ -92,21 +93,77 @@ class CourierTest extends TestCase
         $this->assertSame('confirmed', DB::table('orders')->where('id', $this->order)->value('status'));
     }
 
-    public function test_pathao_and_redx_booking(): void
+    public function test_pathao_logs_in_with_the_password_grant_and_books(): void
     {
         Http::fake([
             'api-hermes.pathao.com/aladdin/api/v1/issue-token' => Http::response(['access_token' => 'PT']),
-            'api-hermes.pathao.com/aladdin/api/v1/orders' => Http::response(['data' => ['consignment_id' => 'DL2511PA']]),
-            'openapi.redx.com.bd/*' => Http::response(['tracking_id' => 25115566]),
+            'api-hermes.pathao.com/aladdin/api/v1/orders' => Http::response(['data' => ['consignment_id' => 'DL2511PA', 'delivery_fee' => 80]]),
         ]);
-        $this->book(['courier_code' => 'pathao', 'store_id' => 99])->assertOk()->assertJson(['consignment_id' => 'DL2511PA', 'tracking_code' => 'DL2511PA']);
+        $this->book(['courier_code' => 'pathao'])->assertOk()->assertJson(['consignment_id' => 'DL2511PA', 'tracking_code' => 'DL2511PA']);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/issue-token') && $r['grant_type'] === 'password'
+            && $r['client_id'] === 'client-id' && $r['username'] === 'm@example.com' && $r['password'] === 'pw');
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/orders') && $r->hasHeader('Authorization', 'Bearer PT')
-            && $r['recipient_city'] === 1 && $r['delivery_type'] === 48 && $r['item_weight'] === 0.5 && $r['store_id'] === 99
-            && $r['merchant_order_id'] === $this->order);
-        $this->book(['courier_code' => 'redx'])->assertOk()->assertJson(['consignment_id' => '25115566']);
-        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'redx') && $r->hasHeader('API-ACCESS-TOKEN', 'Bearer RX-TOKEN')
-            && $r['cash_collection_amount'] === '1060' && $r['parcel_weight'] === '500' && $r['delivery_area'] === 'Dhaka'
-            && json_decode($r['parcel_details_json'], true) === [['name' => 'ChinaStoreBD Items', 'category' => 'Fashion', 'value' => 1060]]);
+            && $r['store_id'] === 99 && $r['delivery_type'] === 48 && $r['item_weight'] === 0.5 && $r['amount_to_collect'] === 1060
+            && $r['merchant_order_id'] === $this->order && $r['recipient_phone'] === '01712345678' && ! isset($r['recipient_city']));
+        $this->assertSame('80.00', (string) DB::table('orders')->where('id', $this->order)->value('courier_charge'));
+    }
+
+    public function test_pathao_without_the_merchant_login_says_what_is_missing(): void
+    {
+        DB::table('couriers')->where('code', 'pathao')->update(['settings' => null]);
+        Http::fake();
+        $this->book(['courier_code' => 'pathao'])->assertStatus(500)
+            ->assertJson(['error' => 'Pathao API credentials not configured: Merchant email, Merchant password']);
+        Http::assertNothingSent();
+    }
+
+    public function test_redx_booking_needs_an_area(): void
+    {
+        Http::fake(['openapi.redx.com.bd/*' => Http::response(['tracking_id' => '21A427TU4BN3R'])]);
+        $this->book(['courier_code' => 'redx'])->assertStatus(500);
+        Http::assertNothingSent();
+        $this->book(['courier_code' => 'redx', 'location' => ['area_id' => '12', 'area_name' => 'Mirpur DOHS']])
+            ->assertOk()->assertJson(['consignment_id' => '21A427TU4BN3R']);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/parcel') && $r->hasHeader('API-ACCESS-TOKEN', 'Bearer RX-TOKEN')
+            && $r['delivery_area_id'] === 12 && $r['delivery_area'] === 'Mirpur DOHS' && $r['cash_collection_amount'] === '1060' && $r['parcel_weight'] === '500');
+    }
+
+    public function test_carrybee_paperfly_and_ecourier_booking(): void
+    {
+        foreach ([['carrybee', 'CB-ID', 'CB-SECRET', ['client_context' => 'CTX', 'store_id' => 'str_1']],
+            ['paperfly', 'user', 'pass', ['paperfly_key' => 'PK', 'store_name' => 'Shop']],
+            ['ecourier', 'EK', 'ES', ['user_id' => 'U1']]] as [$code, $key, $secret, $settings]) {
+            DB::table('couriers')->insert(['id' => (string) Str::uuid(), 'name' => ucfirst($code), 'code' => $code, 'api_key' => $key,
+                'api_secret' => $secret, 'settings' => json_encode($settings), 'is_active' => 1]);
+        }
+        Http::fake([
+            'developers.carrybee.com/*' => Http::response(['data' => ['order' => ['consignment_id' => 'FX1']]], 201),
+            'api.paperfly.com.bd/*' => Http::response(['success' => ['tracking_number' => 'Z-1', 'tracking_barcode' => '751'], 'response_code' => 200]),
+            'backoffice.ecourier.com.bd/*' => Http::response(['response_code' => 200, 'ID' => 'ECR1']),
+        ]);
+        $h = $this->user('admin');
+        $this->book(['courier_code' => 'carrybee'], $h)->assertOk()->assertJson(['consignment_id' => 'FX1']);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/api/v2/orders') && $r->hasHeader('Client-Context', 'CTX')
+            && $r['store_id'] === 'str_1' && $r['item_weight'] === 500 && $r['collectable_amount'] === 1060);
+        $this->book(['courier_code' => 'paperfly'], $h)->assertOk()->assertJson(['consignment_id' => 'Z-1', 'tracking_code' => '751']);
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'new_order_v2') && $r->hasHeader('paperflykey', 'PK') && $r['packagePrice'] === '1060');
+        $this->book(['courier_code' => 'ecourier', 'location' => ['city' => 'Dhaka', 'thana' => 'Badda', 'postcode' => '1212', 'area' => 'Badda', 'package_code' => '#2431']], $h)
+            ->assertOk()->assertJson(['consignment_id' => 'ECR1']);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/order-place') && $r->hasHeader('USER-ID', 'U1')
+            && $r['package_code'] === '#2431' && $r['product_price'] === 1060 && $r['payment_method'] === 'COD' && $r['product_id'] === '185');
+    }
+
+    public function test_settings_form_test_returns_stores(): void
+    {
+        Http::fake([
+            'api-hermes.pathao.com/aladdin/api/v1/issue-token' => Http::response(['access_token' => 'PT']),
+            'api-hermes.pathao.com/aladdin/api/v1/stores' => Http::response(['data' => ['data' => [['store_id' => 5, 'store_name' => 'Main', 'is_active' => 1]]]]),
+        ]);
+        $h = $this->user('admin');
+        $this->postJson('/functions/v1/courier/test', ['courier_code' => 'pathao', 'api_key' => 'a', 'api_secret' => 'b', 'settings' => ['username' => 'u', 'password' => 'p']], $h)
+            ->assertOk()->assertExactJson(['success' => true, 'stores' => [['id' => '5', 'name' => 'Main']]]);
+        $this->postJson('/functions/v1/courier/test', ['courier_code' => 'carrybee', 'api_key' => 'a'], $h)
+            ->assertOk()->assertJson(['success' => false, 'error' => 'Carrybee API credentials not configured: Client Secret, Client Context']);
     }
 
     public function test_tracking(): void

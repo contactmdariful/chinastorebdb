@@ -2,6 +2,8 @@
 
 namespace App\Support\Courier;
 
+use App\Support\Courier\Drivers\Pathao;
+use App\Support\Courier\Drivers\Redx;
 use App\Support\Db\Rows;
 use App\Support\Rest\Values;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +142,7 @@ final class CourierHistory
         // Step 2: the couriers' own APIs.
         if (! $hasData) {
             $configs = [];
-            foreach (DB::table('couriers')->where('is_active', 1)->get(['code', 'api_key', 'api_secret']) as $c) {
+            foreach (DB::table('couriers')->where('is_active', 1)->get(['code', 'api_key', 'api_secret', 'settings']) as $c) {
                 $configs[strtolower($c->code)] = $c;
             }
             foreach (['pathao', 'redx'] as $code) {
@@ -312,16 +314,9 @@ final class CourierHistory
             return null;
         }
         try {
-            $t = Http::timeout(self::PROVIDER_TIMEOUT)->asJson()->post(CourierApi::PATHAO.'/aladdin/api/v1/issue-token',
-                ['client_id' => $cfg->api_key, 'client_secret' => $cfg->api_secret, 'grant_type' => 'client_credentials']);
-            if (! $t->successful()) {
-                Log::error('CHECK_COURIER_HISTORY_E03');
-
-                return null;
-            }
-            $token = json_decode($t->body(), true, 512, JSON_THROW_ON_ERROR)['access_token'] ?? null;
-            $r = Http::timeout(self::PROVIDER_TIMEOUT)->withHeaders(['Authorization' => 'Bearer '.CourierApi::js($token), 'Accept' => 'application/json'])
-                ->get(CourierApi::PATHAO.'/aladdin/api/v1/orders?phone='.rawurlencode(self::localPhone($phone)));
+            $token = (new Pathao($cfg))->token();
+            $r = Http::timeout(self::PROVIDER_TIMEOUT)->withHeaders(['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'])
+                ->get(Pathao::BASE.'/aladdin/api/v1/orders?phone='.rawurlencode(self::localPhone($phone)));
             if (! $r->successful()) {
                 Log::error('CHECK_COURIER_HISTORY_E04');
 
@@ -353,7 +348,7 @@ final class CourierHistory
         }
         try {
             $r = Http::timeout(self::PROVIDER_TIMEOUT)->withHeaders(['API-ACCESS-TOKEN' => 'Bearer '.$cfg->api_key])
-                ->get(CourierApi::REDX.'/fraud-check?phone='.rawurlencode(self::localPhone($phone)));
+                ->get(Redx::BASE.'/fraud-check?phone='.rawurlencode(self::localPhone($phone)));
             if (! $r->successful()) {
                 Log::error('CHECK_COURIER_HISTORY_E06');
 

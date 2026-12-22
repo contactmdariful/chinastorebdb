@@ -2,6 +2,7 @@
 
 namespace App\Support\Courier;
 
+use App\Support\Courier\Drivers\Driver;
 use App\Support\Sms\OrderNotifier;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response as HttpResponse;
@@ -19,9 +20,6 @@ final class CourierPoll
 
     // Retried once only after an explicit transient answer; timeouts and network failures wait for the next run.
     private const RETRYABLE_HTTP = [429, 502, 503, 504];
-
-    /** @var array<string, ?string> pathao access token per courier id, for one run */
-    private array $pathaoTokens = [];
 
     /** @param array<string, object> $couriers id => {id, code, api_key, api_secret, is_active} */
     public function __construct(private array $couriers, private array $opts = [])
@@ -106,6 +104,9 @@ final class CourierPoll
                         $c = CourierStatus::classify($code, $lookup['raw']);
                         $result = CourierDb::apply(CourierStatus::input($order['id'], $c, 'polling', $order, $order['lease_token']));
                         $released = true; // the database releases the lease with every decision
+                        if ($result['result'] !== 'failed' && ($signal = CourierStatus::returnSignal($c['rawStatus']))) {
+                            CourierDb::returnSignal($order['id'], $signal, 'polling', $c['provider'].': '.$c['rawStatus']);
+                        }
                         if ($result['result'] === 'applied') {
                             $summary['updated']++;
                             $to = $result['status'] ?? $order['status'];
@@ -149,7 +150,7 @@ final class CourierPoll
         $results = [];
         $requests = [];
         foreach ($items as $i => [$order, $code]) {
-            $req = $this->request($order, $code);
+            $req = $this->driver($order['courier_id'], $code)?->statusRequest($order);
             if ($req === null) {
                 $results[$i] = ['kind' => 'config'];
             } else {
@@ -159,7 +160,7 @@ final class CourierPoll
         $responses = $this->send($requests);
         $retry = [];
         foreach ($responses as $i => $r) {
-            $results[$i] = $this->interpret($r, $items[$i][1]);
+            $results[$i] = $this->interpret($r, $items[$i][0]['courier_id'], $items[$i][1]);
             if ($results[$i]['kind'] === 'http' && in_array($results[$i]['status'], self::RETRYABLE_HTTP, true)) {
                 $retry[$i] = $requests[$i];
             }
@@ -167,7 +168,7 @@ final class CourierPoll
         if ($retry !== []) {
             usleep($this->opts['retryDelayMs'] * 1000);
             foreach ($this->send($retry) as $i => $r) {
-                $results[$i] = $this->interpret($r, $items[$i][1]);
+                $results[$i] = $this->interpret($r, $items[$i][0]['courier_id'], $items[$i][1]);
             }
         }
         ksort($results);
@@ -175,50 +176,12 @@ final class CourierPoll
         return $results;
     }
 
-    /** @return ?array{url: string, headers: array<string, string>} */
-    private function request(array $order, string $code): ?array
+    private function driver(string $courierId, string $code): ?Driver
     {
-        $c = $this->couriers[$order['courier_id']] ?? null;
-        if (! $c || ! $c->api_key || ($code !== 'redx' && ! $c->api_secret)) {
-            return null;
-        }
-        if ($code === 'pathao') {
-            $token = $this->pathaoToken($c);
-            if (! $token) {
-                unset($this->pathaoTokens[$c->id]);
+        $c = $this->couriers[$courierId] ?? null;
+        $d = $c ? Driver::for($code, $c) : null;
 
-                return null;
-            }
-
-            return ['url' => CourierApi::PATHAO.'/aladdin/api/v1/orders/'.rawurlencode($order['consignment_id']),
-                'headers' => ['Authorization' => "Bearer $token", 'Accept' => 'application/json']];
-        }
-        if ($code === 'steadfast') {
-            $url = $order['tracking_code']
-                ? CourierApi::STEADFAST.'/status_by_trackingcode/'.rawurlencode($order['tracking_code'])
-                : CourierApi::STEADFAST.'/status_by_cid/'.rawurlencode($order['consignment_id']);
-
-            return ['url' => $url, 'headers' => ['Api-Key' => $c->api_key, 'Secret-Key' => $c->api_secret]];
-        }
-
-        return ['url' => CourierApi::REDX.'/parcel/track/'.rawurlencode($order['consignment_id']),
-            'headers' => ['API-ACCESS-TOKEN' => 'Bearer '.$c->api_key]];
-    }
-
-    private function pathaoToken(object $c): ?string
-    {
-        if (! array_key_exists($c->id, $this->pathaoTokens)) {
-            try {
-                $r = Http::timeout($this->opts['timeoutMs'] / 1000)->asJson()->post(CourierApi::PATHAO.'/aladdin/api/v1/issue-token',
-                    ['client_id' => $c->api_key, 'client_secret' => $c->api_secret, 'grant_type' => 'client_credentials']);
-                $t = $r->successful() ? ($r->json('access_token') ?? '') : '';
-                $this->pathaoTokens[$c->id] = is_scalar($t) && (string) $t !== '' ? (string) $t : null;
-            } catch (\Throwable) {
-                $this->pathaoTokens[$c->id] = null;
-            }
-        }
-
-        return $this->pathaoTokens[$c->id];
+        return $d && $d->missing() === [] ? $d : null;
     }
 
     /** @param array<int, array{url: string, headers: array}> $requests @return array<int, HttpResponse|\Throwable> */
@@ -230,7 +193,12 @@ final class CourierPoll
         $timeout = $this->opts['timeoutMs'] / 1000;
         $keys = array_keys($requests);
         $responses = Http::pool(function (Pool $pool) use ($requests, $keys, $timeout) {
-            return array_map(fn ($k) => $pool->as((string) $k)->timeout($timeout)->withHeaders($requests[$k]['headers'])->get($requests[$k]['url']), $keys);
+            return array_map(function ($k) use ($pool, $requests, $timeout) {
+                $req = $requests[$k];
+                $p = $pool->as((string) $k)->timeout($timeout)->withHeaders($req['headers']);
+
+                return $req['method'] === 'POST' ? $p->asJson()->post($req['url'], $req['json'] ?? []) : $p->get($req['url']);
+            }, $keys);
         });
         $out = [];
         foreach ($keys as $k) {
@@ -240,7 +208,7 @@ final class CourierPoll
         return $out;
     }
 
-    private function interpret(mixed $r, string $code): array
+    private function interpret(mixed $r, string $courierId, string $code): array
     {
         if ($r instanceof \Throwable) {
             $m = strtolower($r->getMessage());
@@ -253,12 +221,7 @@ final class CourierPoll
         if (! $r->successful()) {
             return ['kind' => 'http', 'status' => $r->status()];
         }
-        $data = json_decode($r->body(), true);
-        $raw = match ($code) {
-            'pathao' => is_array($data) && is_array($data['data'] ?? null) ? ($data['data']['order_status'] ?? null) : null,
-            'steadfast' => is_array($data) ? ($data['delivery_status'] ?? null) : null,
-            default => is_array($data) && is_array($data['parcel'] ?? null) ? ($data['parcel']['status'] ?? null) : null,
-        };
+        $raw = $this->driver($courierId, $code)?->parseStatus(json_decode($r->body(), true));
 
         return ['kind' => 'ok', 'raw' => is_string($raw) ? $raw : 'unknown'];
     }

@@ -21,12 +21,14 @@ import { Truck, Loader2, SkipForward } from 'lucide-react';
 import { Order } from '@/types/database';
 import { courierOpsActive } from '@/lib/lifecycleFeature';
 import { fetchCodBreakdown } from '@/lib/courierOps';
+import CourierLocationPicker from '@/components/admin/CourierLocationPicker';
+import { courierProvider } from '@/lib/couriers';
 
 interface ShippingConfirmModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: Order | null;
-  onConfirm: (orderId: string, courierId?: string, courierCode?: string, trackingCode?: string) => Promise<string | null | void> | void;
+  onConfirm: (orderId: string, courierId?: string, courierCode?: string, trackingCode?: string, location?: Record<string, string>) => Promise<string | null | void> | void;
   onSkip: (orderId: string) => void;
   isLoading?: boolean;
 }
@@ -43,6 +45,7 @@ const ShippingConfirmModal = ({
   const [trackingCode, setTrackingCode] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [location, setLocation] = useState<Record<string, string>>({});
   const busy = isLoading || sending;
 
   const opsReview = courierOpsActive();
@@ -68,11 +71,14 @@ const ShippingConfirmModal = ({
   const steadfastId = couriers?.find((c) => c.code?.toLowerCase() === 'steadfast')?.id;
   if (opsReview && open && !selectedCourier && steadfastId) setSelectedCourier(steadfastId);
 
+  const provider = courierProvider(couriers?.find((c) => c.id === selectedCourier)?.code);
+
   const handleClose = () => {
     if (!busy) {
       setSendError(null);
       setSelectedCourier('');
       setTrackingCode('');
+      setLocation({});
       onOpenChange(false);
     }
   };
@@ -80,16 +86,23 @@ const ShippingConfirmModal = ({
   const handleConfirm = async () => {
     if (!order || busy) return;
     const courier = couriers?.find(c => c.id === selectedCourier);
+    const missing = provider?.locations.find((l) => l.required && !location[l.key]);
+    if (missing) {
+      setSendError(`${missing.label} বাছাই করুন`);
+      return;
+    }
     setSending(true);
     setSendError(null);
     try {
-      const err = await onConfirm(order.id, selectedCourier || undefined, courier?.code || undefined, trackingCode || undefined);
+      const err = await onConfirm(order.id, selectedCourier || undefined, courier?.code || undefined, trackingCode || undefined,
+        provider?.locations.length ? location : undefined);
       if (typeof err === 'string' && err) {
         setSendError(err);
         return;
       }
       setSelectedCourier('');
       setTrackingCode('');
+      setLocation({});
     } catch (e) {
       setSendError(e instanceof Error ? e.message : 'Shipping failed');
     } finally {
@@ -108,7 +121,7 @@ const ShippingConfirmModal = ({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5" />
@@ -155,7 +168,7 @@ const ShippingConfirmModal = ({
 
           <div className="space-y-2">
             <label className="text-sm font-medium">Courier Service</label>
-            <Select value={selectedCourier} onValueChange={setSelectedCourier}>
+            <Select value={selectedCourier} onValueChange={(v) => { setSelectedCourier(v); setLocation({}); setSendError(null); }}>
               <SelectTrigger>
                 <SelectValue placeholder="Select courier (optional)" />
               </SelectTrigger>
@@ -168,6 +181,10 @@ const ShippingConfirmModal = ({
               </SelectContent>
             </Select>
           </div>
+
+          {provider && provider.locations.length > 0 && (
+            <CourierLocationPicker provider={provider} value={location} onChange={setLocation} />
+          )}
 
           <div className="space-y-2">
             <label className="text-sm font-medium">Tracking Code</label>

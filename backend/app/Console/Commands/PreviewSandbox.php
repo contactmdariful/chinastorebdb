@@ -42,7 +42,7 @@ class PreviewSandbox extends Command
         $patch('fraud_check_config', ['bdcourier_api_key' => '', 'bdcourier_enabled' => false]);
         $patch('payment_gateway', ['is_enabled' => false, 'uddoktapay_api_key' => '']);
         DB::table('site_settings')->whereIn('key', ['meta_tracking_secrets', 'payment_gateway_secrets'])->delete();
-        DB::table('couriers')->update(['api_key' => null, 'api_secret' => null]);
+        DB::table('couriers')->update(['api_key' => null, 'api_secret' => null, 'settings' => null]);
 
         if (! $this->argument('email') || ! $this->argument('password')) {
             $this->info('Sandbox ready: outside services disabled (no temporary admin).');
