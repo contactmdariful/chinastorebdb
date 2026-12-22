@@ -37,7 +37,7 @@ function GeneralCard() {
         <Toggle label="Send the order-flow events when a visitor opens the page" hint="PageView, LandingPageView, ViewContent, AddToCart and InitiateCheckout are sent automatically once per visit (no click needed). Turn off to send AddToCart and InitiateCheckout only when the visitor touches the order form." checked={s.autoEvents !== false} onChange={(v) => set({ autoEvents: v })} />
         <div className="space-y-3 rounded-lg border p-3">
           <p className="text-sm font-semibold">Floating contact buttons</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="WhatsApp number" hint="With country code, e.g. 8801712345678"><Input value={s.floating.whatsapp} onChange={(e) => fl({ whatsapp: e.target.value })} inputMode="tel" /></Field>
             <Field label="Call number"><Input value={s.floating.call} onChange={(e) => fl({ call: e.target.value })} inputMode="tel" /></Field>
           </div>
@@ -79,12 +79,12 @@ function AiCard() {
         <Field label={s.has_key ? `API key (saved, ends in ${s.key_hint})` : 'Anthropic API key'} hint="Stored encrypted on your server and never shown again. Paste a new key to replace it.">
           <Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={s.has_key ? '••••••••••••' : 'sk-ant-…'} />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Model"><Input value={s.model} onChange={(e) => set({ model: e.target.value })} /></Field>
           <Field label="Monthly budget (USD)" hint="AI stops when the estimate reaches this."><Input type="number" min={0} step="0.5" value={s.monthly_budget_usd} onChange={(e) => set({ monthly_budget_usd: num(e.target.value) })} /></Field>
           <Field label="Max AI runs per day"><Input type="number" min={1} value={s.daily_limit} onChange={(e) => set({ daily_limit: num(e.target.value) })} /></Field>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Price per 1M input tokens (USD)" hint="Only used to estimate the cost. Check Anthropic's price list."><Input type="number" step="0.1" value={s.in_per_mtok} onChange={(e) => set({ in_per_mtok: num(e.target.value) })} /></Field>
           <Field label="Price per 1M output tokens (USD)"><Input type="number" step="0.1" value={s.out_per_mtok} onChange={(e) => set({ out_per_mtok: num(e.target.value) })} /></Field>
         </div>

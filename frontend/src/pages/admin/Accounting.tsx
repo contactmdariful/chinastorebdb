@@ -87,7 +87,7 @@ export default function Accounting() {
         <Tile label="On the way (not counted yet)" icon={Package} loading={isLoading} value={taka(r?.pipeline_value)} sub={`${r?.pipeline_orders ?? 0} confirmed / shipped`} />
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ProfitWaterfall report={r} loading={isLoading} />
         <div className="space-y-4">
           <Card>
@@ -134,7 +134,7 @@ export default function Accounting() {
 
       <div className="mb-4"><CourierPaymentsCard /></div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CourierStatementUpload />
         <FinanceSettingsCard />
       </div>

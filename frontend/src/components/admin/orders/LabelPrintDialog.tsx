@@ -45,7 +45,7 @@ export default function LabelPrintDialog({ orders, open, onOpenChange }: { order
             {booked.length} label{booked.length === 1 ? '' : 's'}{skipped > 0 ? ` · ${skipped} not booked with a courier yet (skipped)` : ''}. Pick your sticker size — set the same paper size in the printer dialog.
           </DialogDescription>
         </DialogHeader>
-        <RadioGroup value={size} onValueChange={setSize} className="grid gap-2 sm:grid-cols-2">
+        <RadioGroup value={size} onValueChange={setSize} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {LABEL_SIZES.map((s) => (
             <Label key={s.key} htmlFor={`ls-${s.key}`} className="flex cursor-pointer items-center gap-2 rounded-md border p-2.5 text-sm font-normal has-[:checked]:border-primary has-[:checked]:bg-primary/5">
               <RadioGroupItem value={s.key} id={`ls-${s.key}`} />{s.label}

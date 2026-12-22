@@ -67,7 +67,7 @@ export default function Coupons() {
         {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : coupons.length === 0 ? (
           <Card><CardContent className="p-8 text-center text-muted-foreground">No coupons yet.</CardContent></Card>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {coupons.map((c) => (
               <Card key={c.id}>
                 <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4">

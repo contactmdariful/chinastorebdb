@@ -165,7 +165,7 @@ export default function OrderQuickEdit({ order, open, onOpenChange, onOpenDetail
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />Already booked with the courier ({o.consignment_id}). Changes here do not reach the courier — update it in the courier panel too.
               </p>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1"><Label htmlFor="qe-name">Name</Label><Input id="qe-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
               <div className="space-y-1"><Label htmlFor="qe-phone">Phone</Label><Input id="qe-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
             </div>

@@ -71,33 +71,33 @@ const ReportDateFilter = ({ dateRange, onDateChange, search, onSearchChange, onE
           </Button>
         ))}
         {active === 'custom' && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex w-full items-center gap-1.5 sm:w-auto">
             <Input
               type="date"
               value={dateRange.from}
               onChange={e => onDateChange({ ...dateRange, from: e.target.value })}
-              className="h-8 text-xs w-[130px]"
+              className="h-8 text-xs min-w-0 flex-1 sm:w-[130px] sm:flex-none"
             />
             <span className="text-muted-foreground text-xs">to</span>
             <Input
               type="date"
               value={dateRange.to}
               onChange={e => onDateChange({ ...dateRange, to: e.target.value })}
-              className="h-8 text-xs w-[130px]"
+              className="h-8 text-xs min-w-0 flex-1 sm:w-[130px] sm:flex-none"
             />
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {!hideSearch && (
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Search..."
               value={search}
               onChange={e => onSearchChange(e.target.value)}
-              className="h-8 text-xs pl-8 w-[180px]"
+              className="h-8 text-xs pl-8 w-full sm:w-[180px]"
             />
           </div>
         )}

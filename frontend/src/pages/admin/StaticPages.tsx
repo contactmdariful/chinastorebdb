@@ -148,11 +148,11 @@ const StaticPages = () => {
           </Button>
         </div>
 
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {pages?.map((page) => (
             <Card key={page.id}>
-              <CardContent className="flex items-center justify-between p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 flex-1">
+              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 flex-1">
                   <FileText className="h-8 w-8 text-muted-foreground hidden sm:block" />
                   <div className="min-w-0">
                     <h3 className="font-medium truncate">{page.title_en}</h3>

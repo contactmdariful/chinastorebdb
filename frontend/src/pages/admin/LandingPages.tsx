@@ -80,7 +80,7 @@ export function NewPageDialog({ open, onClose, initialTpl = 'classic' }: { open:
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
         <DialogHeader><DialogTitle>New landing page</DialogTitle></DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div><Label>Page name</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Honey offer page" /></div>
           <div><Label>URL</Label><Input value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder={slugify(title) || 'honey-offer'} /><p className="mt-1 text-xs text-muted-foreground">/lp/{slug || slugify(title) || '…'}</p></div>
           <div><Label>Product</Label>
@@ -175,7 +175,7 @@ export default function LandingPages() {
       {isLoading ? <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin" /> : pages.length === 0 ? (
         <Card><CardContent className="py-12 text-center text-muted-foreground">{tab === 'trash' ? 'The trash is empty.' : q || tab !== 'all' ? 'No pages match.' : 'No pages yet. Press “New page” and pick a template.'}</CardContent></Card>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {pages.map((p) => { const st = pageState(p); return (
             <Card key={p.id}><CardContent className="flex flex-wrap items-center gap-3 p-4">
               <div className="min-w-0 flex-1">

@@ -203,7 +203,7 @@ const StaffProfileModal = ({
 
             {/* ─── Basic Info ─── */}
             <TabsContent value="basic" className="space-y-4 mt-4">
-              <div className="grid gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <Label htmlFor="displayName">Full Name</Label>
                   <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />

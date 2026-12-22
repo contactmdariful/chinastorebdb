@@ -481,7 +481,7 @@ const ProductDescriptionEditor = ({ value, legacyHtml, productId, onChange, onSa
             <ToolButton title="Redo" disabled={!state.canRedo} onClick={() => chain().redo().run()}><Redo2 className="h-4 w-4" /></ToolButton>
           </>)}
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
             <Button type="button" size="sm" variant={mode === 'edit' ? 'secondary' : 'ghost'} className="h-8 px-2" onClick={() => switchMode('edit')}>
               <Pencil className="mr-1 h-4 w-4" /> Edit
             </Button>

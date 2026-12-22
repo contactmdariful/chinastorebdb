@@ -6,6 +6,7 @@ import type { LandingTheme, PageContent, Section, Column, Widget, Style } from '
 import { bnTaka, enTaka } from '@/lib/bnNumber';
 import CustomHtmlFrame from '../CustomHtmlFrame';
 import { goOrder } from '@/lib/lp/goOrder';
+import CallButton from './CallButton';
 import { VIDEO_EVENT } from '@/lib/lp/engagement';
 import { endOfDay, fromBdWall } from '@/lib/bdDate';
 
@@ -321,6 +322,7 @@ const CSS = `
 .lp-pc-note{text-align:center;font-size:15px;color:var(--lp-muted);font-weight:500}
 .lp-ob.lt{background:#fff;color:var(--lp-deep);border:1px solid #E6E0D5;box-shadow:0 14px 36px rgba(14,34,56,.08)}
 .lp-ob.lt:before,.lp-ob.lt:after{display:none}.lp-ob.lt h2{font-size:clamp(24px,2.5cqw,32px)}.lp-ob>div:first-child{flex:1 1 300px;min-width:0}.lp-ob-p{flex:none}.lp-ob .lp-pill{flex:none;white-space:nowrap}.lp-root h1,.lp-root h2,.lp-root h3{text-wrap:balance}.lp-card.ov.bl{align-items:stretch}.lp-ob.lt .lp-ob-s,.lp-ob.lt .lp-ob-r{color:var(--lp-muted)}.lp-ob.lt .lp-ob-b{color:var(--lp-accent)}
+.lp-ob-act{display:flex;flex-direction:column;align-items:center;flex:none}
 .lp-ob-cd{margin-top:10px;font-size:17px;color:var(--lp-muted)}.lp-ob-cd b{color:var(--lp-accent);font-family:'Baloo Da 2','Hind Siliguri',sans-serif}
 .lp-cards[data-k=num] .lp-ck{font:800 36px/1 'Baloo Da 2','Hind Siliguri',sans-serif;letter-spacing:0}
 .lp-d-hero{background:radial-gradient(circle at 88% 12%,rgba(217,80,10,.1),transparent 36%),radial-gradient(circle at 8% 95%,rgba(110,165,215,.28),transparent 42%),repeating-linear-gradient(100deg,rgba(14,34,56,.022) 0 1px,transparent 1px 7px),url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2726%27%20height=%2726%27%3E%3Ccircle%20cx=%272%27%20cy=%272%27%20r=%271.1%27%20fill=%27%230E2238%27%20fill-opacity=%27.11%27/%3E%3C/svg%3E"),linear-gradient(120deg,#FBF8F3 0%,#F3F7FA 55%,#E6F0F8 100%);overflow:hidden}
@@ -330,7 +332,7 @@ const CSS = `
 .lp-d-offer{background:radial-gradient(circle at 85% 0%,rgba(217,80,10,.09),transparent 42%),url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2726%27%20height=%2726%27%3E%3Ccircle%20cx=%272%27%20cy=%272%27%20r=%271.1%27%20fill=%27%230E2238%27%20fill-opacity=%27.11%27/%3E%3C/svg%3E"),#FBF8F3}
 @container (max-width:719px){
  .lp-hl{padding:4px 16px 7px;border-radius:12px}.lp-nwm{white-space:nowrap!important}
- .lp-pc{padding:14px 18px;gap:8px;align-items:center;text-align:center;border-radius:18px}.lp-pc-top{flex-direction:column;align-items:center;gap:8px}.lp-pc-p{justify-content:center}.lp-pc-p b{font-size:38px}.lp-pc-p s{font-size:16px}.lp-pc-pills{flex-direction:row;align-items:center}.lp-pc-off{font-size:13px;padding:5px 12px}.lp-pc-fd{font-size:14px;padding:5px 14px}.lp-pc-btn,.lp-pc-note{display:none}
+ .lp-pc{padding:14px 18px;gap:8px;align-items:center;text-align:center;border-radius:18px}.lp-pc-top{flex-direction:column;align-items:center;gap:8px}.lp-pc-p{justify-content:center}.lp-pc-p b{font-size:38px}.lp-pc-p s{font-size:16px}.lp-pc-pills{flex-direction:row;align-items:center}.lp-pc-off{font-size:13px;padding:5px 12px}.lp-pc-fd{font-size:14px;padding:5px 14px}.lp-pc-btn,.lp-pc-note,.lp-pc .lp-call-wrap{display:none!important}
  .lp-cdb{font-size:13px;gap:4px 8px}.lp-cdb-n{font:800 15px 'Baloo Da 2','Hind Siliguri',sans-serif;padding:1px 7px;min-width:0}
  .lp-d-hero:before{width:340px;height:372px;left:-110px;bottom:-60px}
  .lp-cards[data-k=num] .lp-ck{font-size:30px}.lp-ob.lt{text-align:center}
@@ -619,7 +621,7 @@ function Btn({ w, ctx }: { w: Widget; ctx: Ctx }) {
   const action = p.action || 'order';
   // No number or link yet: nothing to tap, so no button on the live page.
   if (action !== 'order' && !p.href) return null;
-  if (action === 'order') return wrap(<button type="button" style={st} className={cls} onClick={goOrder}>{inner}</button>);
+  if (action === 'order') return wrap(<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'var(--jc, center)', width: '100%' }}><button type="button" style={st} className={cls} onClick={goOrder}>{inner}</button><CallButton /></div>);
   const href = action === 'call' ? `tel:${p.href}` : action === 'whatsapp' ? `https://wa.me/${String(p.href || '').replace(/\D/g, '')}` : p.href;
   return wrap(<a style={st} href={href} target={action === 'link' ? undefined : '_blank'} rel="noopener noreferrer">{inner}</a>);
 }
@@ -784,7 +786,7 @@ function PriceTiles({ w, ctx }: { w: Widget; ctx: Ctx }) {
           <div><Txt w={w} path="offerLabel" v={p.offerLabel ?? 'অফার মূল্য'} ctx={ctx} className="lp-pc-l" /><div className="lp-pc-p"><b>{offer}</b>{reg && <s>{reg}</s>}</div></div>
           <div className="lp-pc-pills">{off > 0 && <span className="lp-pc-off">{off.toLocaleString('bn-BD')}% ছাড়</span>}{p.showFree !== false && <FreeDeliveryPill product={product} className="lp-pc-fd lp-sheen" />}</div>
         </div>
-        {ctx.edit ? <div className="lp-pc-btn lp-cta" role="button">{bt}</div> : <button type="button" className="lp-pc-btn lp-cta" onClick={goOrder}>{bt}</button>}
+        {ctx.edit ? <div className="lp-pc-btn lp-cta" role="button">{bt}</div> : <><button type="button" className="lp-pc-btn lp-cta" onClick={goOrder}>{bt}</button><CallButton /></>}
         {(p.note || ctx.edit) && <Txt w={w} path="note" v={p.note ?? ''} ctx={ctx} className="lp-pc-note" as="div" />}
       </div>
     );
@@ -808,7 +810,7 @@ function PriceTiles({ w, ctx }: { w: Widget; ctx: Ctx }) {
           {reg && <div className="lp-ob-r"><Txt w={w} path="regLabel" v={p.regLabel ?? 'নিয়মিত মূল্য'} ctx={ctx} /><s>{reg}</s></div>}
           <div className="lp-ob-b">{offer}</div>
         </div>
-        {ctx.edit ? <div className="lp-pill" role="button">{bt}</div> : <button type="button" className={p.light ? 'lp-pill lp-cta' : 'lp-pill'} onClick={goOrder}>{bt}</button>}
+        {ctx.edit ? <div className="lp-pill" role="button">{bt}</div> : <div className="lp-ob-act"><button type="button" className={p.light ? 'lp-pill lp-cta' : 'lp-pill'} onClick={goOrder}>{bt}</button><CallButton /></div>}
       </div>
     );
   }

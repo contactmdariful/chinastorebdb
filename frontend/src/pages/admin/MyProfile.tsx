@@ -113,7 +113,7 @@ const MyProfile = () => {
       {error ? (
         <Card><CardContent className="py-10 text-center text-sm text-destructive">{(error as Error).message}</CardContent></Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-1">
             <CardContent className="flex flex-col items-center gap-3 pt-6 text-center">
               <div className="relative">
@@ -151,7 +151,7 @@ const MyProfile = () => {
               </CardHeader>
               <CardContent>
                 {isLoading ? <Skeleton className="h-64 w-full" /> : (
-                  <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onSave(); }}>
+                  <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onSave(); }}>
                     {FIELDS.map((f) => (
                       <div key={f.key} className={f.multiline ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
                         <Label htmlFor={`p-${f.key}`}>{f.label}</Label>
@@ -181,7 +181,7 @@ const MyProfile = () => {
                 <CardDescription>Enter your current password, then the new one twice.</CardDescription>
               </CardHeader>
               <CardContent>
-                <form className="grid gap-4 sm:grid-cols-3" onSubmit={onPassword}>
+                <form className="grid grid-cols-1 gap-4 sm:grid-cols-3" onSubmit={onPassword}>
                   <div className="space-y-1.5">
                     <Label htmlFor="pw-current">Current password</Label>
                     <Input id="pw-current" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw((s) => ({ ...s, current: e.target.value }))} />

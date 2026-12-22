@@ -210,7 +210,7 @@ const BannerForm = ({ banner, onSuccess, onCancel }: BannerFormProps) => {
             </Button>
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={uploading} onClick={() => mobileInputRef.current?.click()}>
               {uploading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}Upload phone image
             </Button>

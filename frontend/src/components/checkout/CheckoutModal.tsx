@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -459,6 +460,14 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
                           <FormItem className="space-y-1">
                             <FormLabel>সম্পূর্ণ ঠিকানা *</FormLabel>
                             <FormControl><Input autoComplete="street-address" className="h-11 text-base" placeholder="বাসা, রোড, এলাকা, জেলা" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+
+                        <FormField control={form.control} name="notes" render={({ field }) => (
+                          <FormItem className="space-y-1">
+                            <FormLabel>নোট (যদি থাকে)</FormLabel>
+                            <FormControl><Textarea rows={2} maxLength={250} className="min-h-[64px] text-base" placeholder="যেমন: অমুক তারিখের মধ্যে ডেলিভারি দিলে ভালো হয়" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />

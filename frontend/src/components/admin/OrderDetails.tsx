@@ -1427,7 +1427,7 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
     return (
       <div className="min-w-0 w-full space-y-6 [overflow-wrap:anywhere]">
         {s_header}
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="min-w-0 space-y-6 lg:col-span-2">
             {s_customer}
             {s_items}

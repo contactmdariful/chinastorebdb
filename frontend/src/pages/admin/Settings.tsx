@@ -1005,7 +1005,7 @@ const Settings = () => {
                       </div>
                       <Switch id="free-delivery-enabled" checked={freeDeliveryEnabled} onCheckedChange={setFreeDeliveryEnabled} />
                     </div>
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="inside-dhaka">Inside Dhaka (৳)</Label>
                         <Input
@@ -1067,7 +1067,7 @@ const Settings = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="name-en">Store Name (English)</Label>
                         <Input
@@ -1079,7 +1079,7 @@ const Settings = () => {
                       </div>
                     </div>
 
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="phone">Phone Number</Label>
                         <Input
@@ -1164,7 +1164,7 @@ const Settings = () => {
                     </div>
 
                     {/* API Credentials */}
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="sms-api-key">BulkSMSBD API Key</Label>
                         <Input
@@ -1332,7 +1332,7 @@ const Settings = () => {
                     </div>
 
                     {/* Thresholds */}
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="low-stock-threshold">Low Stock Threshold</Label>
                         <Input

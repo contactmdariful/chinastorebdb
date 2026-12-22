@@ -388,7 +388,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
                   if (dirty && !window.confirm('সেভ না করা পরিবর্তন আছে। তবুও ফিরে যাবেন?')) e.preventDefault();
                 }}
               >
-                <ArrowLeft className="mr-1 h-4 w-4" /> Products
+                <ArrowLeft className="h-4 w-4 sm:mr-1" /> <span className="sr-only sm:not-sr-only">Products</span>
               </Link>
             </Button>
             <div className="min-w-0 flex-1">
@@ -414,7 +414,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           </div>
         </div>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="name_en">Name *</Label>
           <Input
@@ -426,7 +426,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="slug">Slug</Label>
           <Input
@@ -547,7 +547,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
       {/* Pricing Section */}
       <div className="space-y-4">
         <Label className="text-base font-semibold">Pricing</Label>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-2">
             <Label htmlFor="cost_price">Cost Price (ক্রয় মূল্য) ৳</Label>
             <Input
