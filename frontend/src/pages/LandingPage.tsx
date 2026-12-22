@@ -9,6 +9,7 @@ import { useFreeDelivery } from '@/hooks/useSettings';
 import { trackMetaEventOnce, claimEarlyProductView } from '@/lib/metaPixel';
 import { bnTaka, enTaka } from '@/lib/bnNumber';
 import { isV2 } from '@/lib/lp/model';
+import { startEngagement } from '@/lib/lp/engagement';
 import Render, { goOrder } from '@/components/landing/v2/Render';
 import InlineOrder from '@/components/landing/v2/InlineOrder';
 import CustomHtmlFrame from '@/components/landing/CustomHtmlFrame';
@@ -114,6 +115,13 @@ function LandingView({ slug }: { slug: string }) {
     viewed.current = page.id;
     landingApi.view(page.slug);
   }, [page]);
+  // Time on page, scroll depth, video and button presses.
+  const productId = useRef<string>();
+  productId.current = product?.id;
+  useEffect(() => {
+    if (!page?.live) return;
+    return startEngagement(() => (productId.current ? [productId.current] : []));
+  }, [page?.id, page?.live]);
   // Once per visit, in order, after the PageView: LandingPageView (this page), ViewContent (its product), then — because
   // the whole page is a checkout page — AddToCart and InitiateCheckout, which the order block sends once per visit
   // (the event ids keep them from counting twice). A direct visit already sent PageView and ViewContent from the HTML.

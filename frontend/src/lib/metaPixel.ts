@@ -5,7 +5,7 @@ import {scheduleMetaPixelLoad} from './metaPixelLoader';
 import {normalizeCustomer,readStoredMatching,hashFields,storeMatching,clearStoredMatching,type CheckoutCustomer} from './metaBrowserMatching';
 import {visitorContext,clearVisitorContext} from './metaVisitorContext';
 import {clientIpHint,knownClientIpHint} from './clientIpHint';
-export const META_STANDARD_EVENTS=['PageView','ViewContent','Search','AddToCart','InitiateCheckout'] as const;
+export const META_STANDARD_EVENTS=['PageView','ViewContent','Search','AddToCart','InitiateCheckout','Subscribe'] as const;
 export interface MetaTrackingPublicConfig {pixel_id:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;site_url?:string;phase2_enabled?:boolean;}
 export interface TrackEventOptions {eventSourceUrl?:string;eventId?:string;serverOnly?:boolean;customer?:CheckoutCustomer;}
 type Fbq=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue:unknown[][];push?:Fbq;loaded:boolean;version:string};
