@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Support\Rest\TableMeta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -302,5 +303,48 @@ class PlaceOrderTest extends TestCase
         $this->assertSame(0, $j['discount']);
         $this->assertNull(DB::table('orders')->where('id', $j['orderId'])->value('discount_amount'));
         $this->assertFalse($this->postJson('/rest/v1/rpc/public_coupon_quote', ['_code' => 'EID10', '_subtotal' => 3499], ['apikey' => 'pk'])->json('valid'));
+    }
+
+    public function test_purchase_goes_at_placement_only_when_manual_control_is_off(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['events_received' => 1]), '*' => Http::response([])]);
+        $config = ['pixel_id' => '123456789', 'server_capi_enabled' => true, 'browser_pixel_enabled' => true];
+        $set = fn (array $c) => DB::table('site_settings')->updateOrInsert(['key' => 'meta_tracking_config'], ['id' => (string) Str::uuid(), 'value' => json_encode($c)]);
+        DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_secrets', 'value' => json_encode(['capi_access_token' => str_repeat('a', 50)])]);
+        $names = fn () => DB::table('meta_event_log')->pluck('event_name')->all();
+
+        // Setting absent: the manual rule, nothing at placement.
+        $set($config);
+        $this->assertFalse($this->place($this->body())->json('metaPurchase'));
+        $this->assertSame(0, DB::table('fb_purchase_events')->count());
+
+        $set($config + ['purchase_on_confirm' => false]);
+        $res = $this->place($this->body(['phone' => '01811111111', 'device_id' => 'dev-2']))->assertOk();
+        $this->assertTrue($res->json('metaPurchase'));
+        \App\Support\Background::drain();
+        $id = $res->json('orderId');
+        $this->assertSame(["purchase_$id", 'sent'], array_values((array) DB::table('fb_purchase_events')->where('order_id', $id)->first(['event_id', 'status'])));
+
+        // Confirming sends OrderConfirmed once, never a second Purchase.
+        DB::table('orders')->where('id', $id)->update(['status' => 'confirmed']);
+        $this->assertSame('already_sent', \App\Functions\FbPurchaseEvent::deliver($id)[1]['status']);
+        \App\Functions\FbPurchaseEvent::deliver($id);
+        $this->assertSame(1, count(array_keys($names(), 'Purchase', true)));
+        $this->assertSame(1, count(array_keys($names(), 'OrderConfirmed', true)));
+    }
+
+    public function test_repeat_phone_waits_for_confirmation(): void
+    {
+        DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_config',
+            'value' => json_encode(['pixel_id' => '123456789', 'browser_pixel_enabled' => true, 'purchase_on_confirm' => false])]);
+        DB::table('customers')->insert(['id' => $cust = (string) Str::uuid(), 'name' => 'S', 'phone' => '01900000000']);
+        $make = function (string $status) use ($cust) {
+            DB::table('orders')->insert(['id' => $id = (string) Str::uuid(), 'customer_id' => $cust, 'customer_name' => 'S',
+                'customer_phone' => '01900000000', 'customer_address' => 'x', 'status' => $status, 'created_at' => now('UTC')->format('Y-m-d H:i:s')]);
+
+            return $id;
+        };
+        $this->assertTrue(\App\Support\Meta\InstantPurchase::mark($make('pending')));
+        $this->assertFalse(\App\Support\Meta\InstantPurchase::mark($make('pending')));
     }
 }

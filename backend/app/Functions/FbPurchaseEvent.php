@@ -3,6 +3,7 @@
 namespace App\Functions;
 
 use App\Support\Db\Rows;
+use App\Support\Meta\InstantPurchase;
 use App\Support\Meta\MetaCapi;
 use App\Support\Meta\MetaMatching;
 use App\Support\Orders\OrderEffects;
@@ -73,6 +74,7 @@ final class FbPurchaseEvent extends EdgeFunction
             // phone may be sent once more with customer details under a new, fixed ID (purchase_<id>_cd).
             $detailsResend = $withDetails && $existing?->status === 'sent' && ! $hasPhone && ! str_ends_with((string) $existing->event_id, '_cd');
             if ($existing?->status === 'sent' && ! $detailsResend) {
+                InstantPurchase::confirmed($orderId); // staff just confirmed an order whose Purchase already went
                 return [200, ['message' => 'Purchase event already sent', 'status' => 'already_sent', 'event_id' => $existing->id]];
             }
 
@@ -81,7 +83,8 @@ final class FbPurchaseEvent extends EdgeFunction
                 return [404, ['error' => 'Order not found']];
             }
             // Never report cancelled, pending, incomplete, returned or trashed orders as purchases.
-            if ((int) $order->is_deleted || ! in_array($order->status, self::ELIGIBLE, true)) {
+            $instant = ! empty($order->meta_purchase_instant);
+            if ((int) $order->is_deleted || ! (in_array($order->status, self::ELIGIBLE, true) || ($instant && $order->status === 'pending'))) {
                 return [200, ['success' => false, 'status' => 'skipped', 'reason' => 'Order status "'.$order->status.'" is not a purchase']];
             }
             $items = DB::table('order_items')->where('order_id', $orderId)->orderBy('created_at')->orderBy('id')
@@ -117,7 +120,7 @@ final class FbPurchaseEvent extends EdgeFunction
 
             $eventId = $detailsResend || str_ends_with((string) ($existing->event_id ?? ''), '_cd') ? "purchase_{$orderId}_cd" : "purchase_$orderId";
             // Event time = when the order was really confirmed (staff recovery included), else when placed.
-            $confirmed = DB::table('order_events')->where('order_id', $orderId)->where('field', 'status')->where('new_value', 'confirmed')
+            $confirmed = $instant ? null : DB::table('order_events')->where('order_id', $orderId)->where('field', 'status')->where('new_value', 'confirmed')
                 ->orderBy('created_at')->value('created_at');
             $confirmedMs = (int) floor((float) Carbon::parse($confirmed ?? $order->created_at, 'UTC')->format('U.u') * 1000);
             $nowMs = (int) floor(microtime(true) * 1000);

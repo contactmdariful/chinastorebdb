@@ -5,6 +5,8 @@ namespace App\Functions;
 use App\Support\Orders\OrderEffects;
 use App\Support\Orders\OrderRejected;
 use App\Support\Orders\PlaceStorefrontOrder;
+use App\Support\Background;
+use App\Support\Meta\InstantPurchase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -72,7 +74,22 @@ final class PlaceOrder extends EdgeFunction
 
         $metaServerOrderPlaced = OrderEffects::afterOrderPlaced($result, OrderEffects::record($payload), $data['phone'], $request->userAgent());
 
-        $response = $this->json($result + ['metaServerOrderPlaced' => $metaServerOrderPlaced]);
+        // Meta must never hold up or fail an order.
+        $metaPurchase = false;
+        try {
+            if (is_string($result['orderId'] ?? null)) {
+                $isNew = ($result['idempotent'] ?? null) === false;
+                $metaPurchase = $isNew ? InstantPurchase::mark($result['orderId']) : InstantPurchase::marked($result['orderId']);
+                if ($isNew && $metaPurchase) {
+                    // Runs after the OrderPlaced task above, which saves the checkout page and place on the order.
+                    Background::run('META_PURCHASE_E01', fn () => FbPurchaseEvent::deliver($result['orderId']));
+                }
+            }
+        } catch (\Throwable) {
+            Log::error('META_PURCHASE_E02');
+        }
+
+        $response = $this->json($result + ['metaServerOrderPlaced' => $metaServerOrderPlaced, 'metaPurchase' => $metaPurchase]);
         if (is_string($result['customerId'] ?? null) && ($cookie = \App\Support\Meta\ReturningCustomer::cookie($result['customerId'], $request->getHost()))) {
             $response->headers->setCookie($cookie); // httpOnly; only the signed customer ID
         }
