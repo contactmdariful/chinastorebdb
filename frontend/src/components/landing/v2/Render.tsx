@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, ChevronsDown, Copy, GripVertical, Trash2, Truck } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, ChevronsDown, Copy, GripVertical, Play, Trash2, Truck, Volume2, VolumeX } from 'lucide-react';
 import { useFreeDelivery } from '@/hooks/useSettings';
 import { LP_ICONS } from '@/lib/lp/icons';
 import type { LandingTheme, PageContent, Section, Column, Widget, Style } from '@/lib/lp/model';
@@ -416,6 +416,37 @@ function loadYt(): Promise<any> {
 }
 
 /**
+ * Our own player for uploaded videos: the picture only, with no browser or YouTube chrome.
+ * Tap to pause or play, one sound button and a thin progress line.
+ */
+function CleanVideo({ vid, src, poster, loop }: { vid: React.RefObject<HTMLVideoElement>; src: string; poster?: string; loop?: boolean }) {
+  const [paused, setPaused] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const [done, setDone] = useState(0);
+  const toggle = () => {
+    const v = vid.current; if (!v) return;
+    if (v.paused) void v.play()?.catch(() => {}); else v.pause();
+  };
+  return (
+    <>
+      <video ref={vid} src={src} playsInline loop={loop} preload="metadata" poster={poster} disablePictureInPicture onClick={toggle}
+        onContextMenu={(e) => e.preventDefault()} onPlay={() => setPaused(false)} onPause={() => setPaused(true)}
+        onVolumeChange={(e) => setSilent(e.currentTarget.muted)} onTimeUpdate={(e) => setDone(e.currentTarget.currentTime / (e.currentTarget.duration || 1))}
+        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', cursor: 'pointer' }} />
+      {paused && (
+        <button type="button" onClick={toggle} aria-label="ভিডিও চালু করুন" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 68, height: 68, borderRadius: 99, border: 0, padding: 0, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <Play width={30} height={30} fill="#fff" />
+        </button>
+      )}
+      <button type="button" onClick={() => { const v = vid.current; if (v) v.muted = !v.muted; }} aria-label={silent ? 'সাউন্ড চালু করুন' : 'সাউন্ড বন্ধ করুন'} style={{ position: 'absolute', right: 10, bottom: 12, width: 38, height: 38, borderRadius: 99, border: 0, padding: 0, background: 'rgba(0,0,0,.5)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+        {silent ? <VolumeX width={19} height={19} /> : <Volume2 width={19} height={19} />}
+      </button>
+      <span aria-hidden style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${done * 100}%`, background: 'rgba(255,255,255,.85)' }} />
+    </>
+  );
+}
+
+/**
  * Autoplays when it scrolls into view, with sound. If the browser refuses sound without a tap (most do),
  * it plays muted instead and shows a "turn sound on" button, so the video never sits stopped.
  */
@@ -440,7 +471,7 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
         const mount = el.querySelector('[data-yt]'); if (!mount) return;
         player.current = new YT.Player(mount, {
           host: 'https://www.youtube-nocookie.com', videoId: yt, width: '100%', height: '100%',
-          playerVars: { autoplay: 1, mute: 0, playsinline: 1, rel: 0, modestbranding: 1, ...(loop ? { loop: 1, playlist: yt } : {}) },
+          playerVars: { autoplay: 1, mute: 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, iv_load_policy: 3, ...(loop ? { loop: 1, playlist: yt } : {}) },
           events: {
             onReady: (ev: any) => {
               ev.target.unMute(); ev.target.playVideo();
@@ -486,7 +517,7 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
   return (
     <div ref={box} style={{ position: 'relative', ...frame, overflow: 'hidden', ...(yt ? { backgroundImage: `url(https://i.ytimg.com/vi/${yt}/hqdefault.jpg)`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}) }}>
       {file
-        ? <video ref={vid} src={file} controls playsInline loop={loop} preload="metadata" poster={poster} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+        ? <CleanVideo vid={vid} src={file} poster={poster} loop={loop} />
         : <div data-yt style={{ width: '100%', height: '100%' }} />}
       {muted && (
         // Over the whole video, so one tap anywhere on it starts it again from the beginning with sound.

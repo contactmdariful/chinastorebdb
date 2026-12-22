@@ -10,6 +10,18 @@ export interface ImageUploadOptions {
   quality?: number;
   /** Step quality down (to 0.5 at most) until the file is under this size. */
   targetBytes?: number;
+  /** Upload a GIF or animated WebP as it is: redrawing it on a canvas would keep only the first frame. */
+  keepAnimation?: boolean;
+}
+
+export const ANIMATED_UPLOAD_MAX_MB = 10;
+
+async function isAnimated(file: File): Promise<boolean> {
+  if (file.type === 'image/gif') return true;
+  if (file.type !== 'image/webp') return false;
+  // An animated WebP names its ANIM chunk right after the header.
+  const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+  return String.fromCharCode(...head).includes('ANIM');
 }
 
 export function imageUploadDimensions(width: number, height: number, options: ImageUploadOptions = {}) {
@@ -28,6 +40,10 @@ export function imageUploadDimensions(width: number, height: number, options: Im
 /** Convert only a newly selected file; never fetch or rewrite stored images. */
 export async function prepareImageUpload(file: File, options: ImageUploadOptions = {}): Promise<File> {
   if (!file.type.startsWith('image/')) throw new Error('Please select an image file');
+  if (options.keepAnimation && (await isAnimated(file))) {
+    if (file.size > ANIMATED_UPLOAD_MAX_MB * 1024 * 1024) throw new Error(`GIF ${ANIMATED_UPLOAD_MAX_MB} MB-এর কম হতে হবে`);
+    return file;
+  }
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();

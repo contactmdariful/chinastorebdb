@@ -325,13 +325,13 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           continue;
         }
 
-        const uploadImage = await prepareImageUpload(file);
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.webp`;
+        const uploadImage = await prepareImageUpload(file, { keepAnimation: true });
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${uploadImage.type.split('/')[1]}`;
         const filePath = `${fileName}`;
 
         const { error: uploadError } = await supabase.storage
           .from('product-images')
-          .upload(filePath, uploadImage, { cacheControl: PUBLIC_IMAGE_CACHE_CONTROL, contentType: 'image/webp' });
+          .upload(filePath, uploadImage, { cacheControl: PUBLIC_IMAGE_CACHE_CONTROL, contentType: uploadImage.type });
 
         if (uploadError) {
           console.error('Upload error:', uploadError);
