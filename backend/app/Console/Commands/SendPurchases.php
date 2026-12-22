@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Functions\FbPurchaseEvent;
+use App\Support\Meta\InstantPurchase;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,8 @@ class SendPurchases extends Command
         $from = Carbon::parse(FbPurchaseEvent::PURCHASE_SEND_FROM)->max(now('UTC')->subDays(8));
         $candidates = DB::table('orders as o')
             ->leftJoin('fb_purchase_events as p', 'p.order_id', '=', 'o.id')
-            ->whereIn('o.status', FbPurchaseEvent::ELIGIBLE)
+            ->where(fn ($q) => $q->whereIn('o.status', FbPurchaseEvent::ELIGIBLE)
+                ->orWhere(fn ($i) => $i->where('o.meta_purchase_instant', 1)->where('o.status', 'pending')))
             ->where('o.is_deleted', 0)
             ->where('o.created_at', '>=', $from->format('Y-m-d H:i:s'))
             ->where('o.updated_at', '<=', now('UTC')->subMinutes(self::GRACE_MINUTES)->format('Y-m-d H:i:s'))
@@ -55,6 +57,10 @@ class SendPurchases extends Command
                 logger()->warning('Purchase catch-up error', ['order' => $c->id, 'error' => $out['error'] ?? null]);
             }
         }
+        // Instant orders confirmed since: the OrderConfirmed that did not go from a staff screen.
+        DB::table('orders')->where('meta_purchase_instant', 1)->whereNull('meta_confirmed_sent_at')->whereIn('status', FbPurchaseEvent::ELIGIBLE)
+            ->where('is_deleted', 0)->where('created_at', '>=', $from->format('Y-m-d H:i:s'))->orderBy('created_at')
+            ->limit((int) $this->option('limit'))->pluck('id')->each(fn ($id) => InstantPurchase::confirmed((string) $id));
         if ($sent || $failed) {
             $this->line("purchases sent $sent, failed $failed, skipped $skipped");
         }

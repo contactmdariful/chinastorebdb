@@ -37,6 +37,8 @@ export interface OrderSubmissionResult {
   orderPlacedEventId?: string;
   /** Set by place-order when it sends the server OrderPlaced copy itself. */
   metaServerOrderPlaced?: boolean;
+  /** Set when this order's Purchase goes at placement: the page sends the browser copy. */
+  metaPurchase?: boolean;
   contentIds?: string[];
   numItems?: number;
 }
@@ -188,7 +190,7 @@ const performSubmission = async (input: OrderSubmissionInput): Promise<OrderSubm
     const result = await completion;
     report('purchase_success');
     checkoutRequestEvent('acknowledged', performance.now() - startedAt);
-    void trackSavedOrder({ orderId: result.orderId, orderNumber: result.orderNumber, total: result.total, contentIds: result.contentIds||[...new Set(input.items.map((i) => i.productId))], numItems: result.numItems??input.items.reduce((n, i) => n + i.quantity, 0), sourceUrl, customer:input, serverOwned: result.metaServerOrderPlaced === true }).catch(() => {});
+    void trackSavedOrder({ orderId: result.orderId, orderNumber: result.orderNumber, total: result.total, contentIds: result.contentIds||[...new Set(input.items.map((i) => i.productId))], numItems: result.numItems??input.items.reduce((n, i) => n + i.quantity, 0), sourceUrl, customer:input, serverOwned: result.metaServerOrderPlaced === true, purchase: result.metaPurchase === true }).catch(() => {});
     void rememberCompletedCustomer(input).catch(() => {});
     endCheckoutSession();
     return result;

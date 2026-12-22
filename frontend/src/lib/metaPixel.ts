@@ -155,7 +155,7 @@ export async function trackMetaEventOnce(name:string,data:Record<string,unknown>
 }
 const orders=new Set<string>();
 /** OrderPlaced after the order is saved: browser + server copy share event_id order_<id>; value is the server total. */
-export async function trackSavedOrder(order:{orderId:string;orderNumber?:string;total:number;contentIds?:string[];numItems?:number;sourceUrl?:string;customer?:CheckoutCustomer;serverOwned?:boolean}){
+export async function trackSavedOrder(order:{orderId:string;orderNumber?:string;total:number;contentIds?:string[];numItems?:number;sourceUrl?:string;customer?:CheckoutCustomer;serverOwned?:boolean;purchase?:boolean}){
  try{
   const source=productionUrl(order.sourceUrl||window.location.href);
   if(!source||!await waitForConfig()||!config||orders.has(order.orderId)||!Number.isFinite(order.total)||!await advertisingAllowed())return;
@@ -168,6 +168,8 @@ export async function trackSavedOrder(order:{orderId:string;orderNumber?:string;
   initializeMatching();
   const custom={order_id:order.orderNumber||order.orderId,value:order.total,currency:'BDT',content_ids:order.contentIds||[],num_items:order.numItems||0,content_type:'product'};
   if(config.browser_pixel_enabled&&initialized&&!browserMatchingRevoked)window.fbq('trackCustom','OrderPlaced',custom,{eventID:id});
+  // Manual Purchase control off: the browser copy of Purchase; the server sends the same event id.
+  if(order.purchase&&config.browser_pixel_enabled&&initialized&&!browserMatchingRevoked)window.fbq('track','Purchase',custom,{eventID:`purchase_${order.orderId}`});
   // One server copy only: Phase 2's outbox or place-order (serverOwned) sends it; the page is the fallback.
   if(config.server_capi_enabled&&!config.phase2_enabled&&!order.serverOwned)await supabase.functions.invoke('meta-capi',{body:{event_name:'OrderPlaced',event_id:id,event_time:Math.floor(Date.now()/1000),event_source_url:source,client_user_agent:navigator.userAgent,user_data:{...browserIds(),...(matchingChoice()?submittedMatching||{}:{})},...eventMatching(),custom_data:custom}}).catch(()=>{console.warn('Meta order event delivery unavailable');});
  }catch{console.warn('Meta order event unavailable');}
