@@ -250,6 +250,22 @@ final class CourierWebhook extends EdgeFunction
         if (self::safeEqual($urlToken, (string) ($config->webhook_token ?? ''))) {
             return true;
         }
+        // Or the secret saved for this courier's webhook page, sent back in its own header.
+        $own = self::setting($config, 'webhook_secret');
+        if ($own !== '') {
+            $sent = match ($courier) {
+                'pathao' => [$request->header('X-Pathao-Signature')],
+                'carrybee' => [$request->header('X-CB-Webhook-Integration-Header')],
+                'paperfly' => [$request->header('x-paperfly-secret'), $request->header('secret-key')],
+                'steadfast' => $this->steadfastTokens($request),
+                default => [],
+            };
+            foreach ($sent as $value) {
+                if (self::safeEqual((string) $value, $own)) {
+                    return true;
+                }
+            }
+        }
         if ($courier !== 'steadfast') {
             Log::error('COURIER_WEBHOOK_E03');
 
@@ -272,23 +288,37 @@ final class CourierWebhook extends EdgeFunction
         return false;
     }
 
-    /** Pathao and Carrybee accept an answer only with their secret echoed back and status 202. */
+    /** Fixed for every merchant: shown on Pathao's webhook page and sent by Pathao's own plugin. */
+    private const PATHAO_INTEGRATION_SECRET = 'f3992ecc-59da-4cbe-a049-a13da2018d51';
+
+    /**
+     * Pathao and Carrybee accept an answer only with status 202 and their header: Pathao its integration
+     * secret (not the merchant's own Secret), Carrybee the secret set on its webhook page.
+     */
     private function prepareAnswer(Request $request, string $courier, object $config): void
     {
-        [$incoming, $answer] = match ($courier) {
-            'pathao' => ['X-Pathao-Signature', 'X-Pathao-Merchant-Webhook-Integration-Secret'],
-            'carrybee' => ['X-CB-Webhook-Integration-Header', 'X-CB-Webhook-Integration-Header'],
-            default => [null, null],
+        [$name, $value] = match ($courier) {
+            'pathao' => ['X-Pathao-Merchant-Webhook-Integration-Secret',
+                self::setting($config, 'integration_secret') ?: self::PATHAO_INTEGRATION_SECRET],
+            'carrybee' => ['X-CB-Webhook-Integration-Header',
+                self::setting($config, 'webhook_secret') ?: trim((string) $request->header('X-CB-Webhook-Integration-Header'))],
+            default => [null, ''],
         };
-        if ($incoming === null) {
+        if ($name === null) {
             return;
         }
         $this->okStatus = 202;
-        $settings = json_decode((string) ($config->settings ?? ''), true);
-        $secret = trim((string) (($settings['webhook_secret'] ?? '') ?: $request->header($incoming)));
-        if ($secret !== '' && preg_match('/^[\x21-\x7E]{1,200}$/', $secret)) {
-            $this->echo[$answer] = $secret;
+        if (preg_match('/^[\x21-\x7E]{1,200}$/', $value)) {
+            $this->echo[$name] = $value;
         }
+    }
+
+    private static function setting(object $config, string $key): string
+    {
+        $settings = json_decode((string) ($config->settings ?? ''), true);
+        $v = is_array($settings) ? ($settings[$key] ?? '') : '';
+
+        return is_scalar($v) ? trim((string) $v) : '';
     }
 
     /** @return array{0: string, 1: string, 2: string} bearer, X-Api-Key, ?token= */

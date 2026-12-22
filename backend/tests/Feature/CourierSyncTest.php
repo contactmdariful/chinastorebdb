@@ -244,8 +244,11 @@ class CourierSyncTest extends TestCase
         $head = ['X-PATHAO-Signature' => 'pathao-shared'];
         $this->hook('pathao', ['event' => 'order.delivered', 'consignment_id' => 'DL1'], $head)->assertStatus(401);
         $this->hook('pathao/wrong', ['event' => 'order.delivered', 'consignment_id' => 'DL1'], $head)->assertStatus(401);
+        // Pathao wants its own fixed integration secret back, not the merchant's Secret.
         $this->hook('pathao/PATHAOTOKEN', ['event' => 'webhook_integration'], $head)->assertStatus(202)
-            ->assertHeader('X-Pathao-Merchant-Webhook-Integration-Secret', 'pathao-shared');
+            ->assertHeader('X-Pathao-Merchant-Webhook-Integration-Secret', 'f3992ecc-59da-4cbe-a049-a13da2018d51');
+        DB::table('couriers')->where('id', $this->pathao)->update(['settings' => json_encode(['webhook_secret' => 'pathao-shared'])]);
+        $this->hook('pathao', ['event' => 'webhook_integration'], $head)->assertStatus(202);
 
         $this->hook('pathao/PATHAOTOKEN', ['event' => 'order.picked', 'consignment_id' => 'DL1'], $head)->assertStatus(202)->assertJson(['new_status' => 'shipped']);
         $this->hook('pathao/PATHAOTOKEN', ['event' => 'order.delivered', 'consignment_id' => 'DL1', 'collected_amount' => 1060], $head)
