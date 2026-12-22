@@ -3,18 +3,17 @@
 namespace App\Support\Orders;
 
 use App\Support\Rest\Hooks\WriteHooks;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
- * Stock is counted as gone from the warehouse only when the courier picks the parcel up.
+ * Stock leaves the warehouse only when the parcel is shipped, and comes back only when we receive it.
  *
- * An order takes its quantity off product_variants.stock when it is placed, so `stock` is what can still be sold and
- * nothing is oversold. That quantity stays "held" for the order (still on the shelf) until:
- *   - the order reaches Shipped / Partial Delivered / Delivered / Returned → stock_out_at (left the warehouse);
- *   - the order is cancelled, or deleted for good, before that → the quantity goes back to stock, stock_released_at.
- * A cancel after the parcel went out changes nothing here: the parcel comes back through receive-return, which
- * puts good items back once.
+ * product_variants.stock is what can still be sold: a new order reserves its units there so nothing is oversold, but
+ * the warehouse count (stock + reserved, see Inventory) does not move until:
+ *   - Shipped / Partial Delivered / Delivered / Returned → stock_out_at, the units have left;
+ *   - cancelled or moved to Trash before that → the reservation is freed, stock_released_at.
+ * After a parcel went out, cancel or return changes nothing until staff press Return Received.
  */
 final class OrderStock
 {
@@ -32,38 +31,113 @@ final class OrderStock
             && ! in_array($o['status'] ?? null, self::OUT, true);
     }
 
-    /** orders BEFORE UPDATE: mark out on pickup; give held stock back on a cancel before pickup. */
+    /**
+     * orders BEFORE UPDATE. Mark out on shipping; free the reservation on a cancel or a move to Trash before that;
+     * reserve again when such an order comes back.
+     */
     public static function beforeUpdate(array $old, array &$changes): void
     {
-        if (! array_key_exists('status', $changes) || $changes['status'] === ($old['status'] ?? null) || ! self::isHeld($old)) {
+        $status = array_key_exists('status', $changes) ? $changes['status'] : ($old['status'] ?? null);
+        $moved = $status !== ($old['status'] ?? null);
+        $trash = array_key_exists('is_deleted', $changes) ? (bool) $changes['is_deleted'] : null;
+        $wasTrash = (bool) ($old['is_deleted'] ?? false);
+        if (! array_key_exists('stock_out_at', $old) || ! array_key_exists('stock_released_at', $old)) {
             return;
         }
         $now = now('UTC')->format('Y-m-d H:i:s.u');
-        if (in_array($changes['status'], self::OUT, true)) {
+        $id = (string) ($old['id'] ?? '');
+
+        // Back from Cancelled or Trash: the units are needed again.
+        $revived = ($moved && ($old['status'] ?? null) === 'cancelled') || ($trash === false && $wasTrash);
+        if ($revived && ! empty($old['stock_released_at']) && ! in_array($status, ['cancelled', 'abandoned'], true)) {
+            self::reserve($id);
+            $changes['stock_released_at'] = null;
+            $old['stock_released_at'] = null;
+        }
+        // Marked shipped by mistake and put back before the warehouse: it is only reserved again.
+        if ($moved && ! empty($old['stock_out_at']) && in_array($status, ['pending', 'confirmed'], true)) {
+            foreach (self::lines($id) as [$v, $item, $qty, $onHand, $done]) {
+                Inventory::log($v->id, $item->product_id, $onHand + $done, $onHand + $done + $qty, 'shipment_undone', self::label($id), Auth::id());
+            }
+            $changes['stock_out_at'] = null;
+
+            return;
+        }
+        if (! self::isHeld($old)) {
+            return;
+        }
+        if ($moved && in_array($status, self::OUT, true)) {
+            foreach (self::lines($id) as [$v, $item, $qty, $onHand, $done]) {
+                Inventory::log($v->id, $item->product_id, $onHand - $done, $onHand - $done - $qty, 'shipped', self::label($id), Auth::id());
+            }
             $changes['stock_out_at'] = $now;
-        } elseif ($changes['status'] === 'cancelled') {
-            self::release((string) $old['id'], 'order_cancelled');
+        } elseif ($moved && $status === 'cancelled') {
+            self::release($id);
+            $changes['stock_released_at'] = $now;
+        } elseif ($trash === true && ! $wasTrash && empty($old['consignment_id']) && in_array($status, ['pending', 'confirmed'], true)
+            && ! in_array($old['booking_status'] ?? null, ['booking', 'booked', 'uncertain'], true)) {
+            self::release($id);
             $changes['stock_released_at'] = $now;
         }
     }
 
-    /** Put an order's held quantities back on its variants (caller checked isHeld, inside a transaction). Returns units. */
-    public static function release(string $orderId, string $reason, ?string $actorId = null): int
+    private static function label(string $orderId): ?string
     {
         $number = DB::table('orders')->where('id', $orderId)->value('order_number');
+
+        return $number ? "Order #$number" : null;
+    }
+
+    /**
+     * Each item with its stock row and the warehouse count of that row right now (locked), one line per item.
+     *
+     * @return list<array{0: object, 1: object, 2: int, 3: int, 4: int}> item, quantity, count, already moved
+     */
+    private static function lines(string $orderId): array
+    {
+        $held = self::heldByVariant();
+        $out = [];
+        $moved = []; // two lines of one variant: the second starts where the first ended
+        foreach (DB::table('order_items')->where('order_id', $orderId)->get() as $item) {
+            $v = self::variantFor($item, true);
+            if ($v && (int) $item->quantity > 0) {
+                $out[] = [$v, $item, (int) $item->quantity, (int) $v->stock + ($held[$v->id] ?? 0), $moved[$v->id] ?? 0];
+                $moved[$v->id] = ($moved[$v->id] ?? 0) + (int) $item->quantity;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Take an order's quantities off the sellable count again. May go below zero: then more is promised than exists. */
+    public static function reserve(string $orderId): void
+    {
+        $changed = false;
+        foreach (DB::table('order_items')->where('order_id', $orderId)->get() as $item) {
+            if (($v = self::variantFor($item, true)) && (int) $item->quantity > 0) {
+                DB::table('product_variants')->where('id', $v->id)->decrement('stock', (int) $item->quantity);
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            WriteHooks::afterWrite('product_variants');
+        }
+    }
+
+    /**
+     * Free an order's reservation (caller checked isHeld, inside a transaction). The warehouse count does not change,
+     * so nothing goes into the stock history. Returns units.
+     */
+    public static function release(string $orderId): int
+    {
         $units = 0;
         foreach (DB::table('order_items')->where('order_id', $orderId)->get() as $item) {
             $v = self::variantFor($item, true);
             $qty = max(0, (int) $item->quantity);
-            if (! $v || $qty === 0) {
-                continue;
+            if ($v && $qty > 0) {
+                DB::table('product_variants')->where('id', $v->id)->increment('stock', $qty);
+                $units += $qty;
             }
-            DB::table('stock_adjustments')->insert(['id' => (string) Str::uuid(), 'variant_id' => $v->id, 'product_id' => $item->product_id,
-                'size' => $item->size !== '' ? $item->size : null, 'previous_stock' => (int) $v->stock, 'new_stock' => (int) $v->stock + $qty,
-                'adjustment' => $qty, 'reason' => $reason, 'notes' => $number ? "Order #$number" : null, 'adjusted_by' => $actorId,
-                'created_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
-            DB::table('product_variants')->where('id', $v->id)->increment('stock', $qty);
-            $units += $qty;
         }
         if ($units > 0) {
             WriteHooks::afterWrite('product_variants'); // stock changed: bump the storefront revision
@@ -90,8 +164,7 @@ final class OrderStock
     }
 
     /**
-     * Units held per variant by orders that have not gone out yet (Trash included: a trashed order still holds
-     * its stock until it is cancelled or deleted for good). @return array<string, int> variant id → units
+     * Units reserved per variant by orders that have not gone out yet. @return array<string, int> variant id → units
      */
     public static function heldByVariant(): array
     {
@@ -134,29 +207,5 @@ final class OrderStock
         }
 
         return null;
-    }
-
-    /**
-     * Partial delivery: Steadfast reports only the cash it collected, never which units stayed with the customer.
-     * When the cash (plus any paid advance) is less than the price of even the cheapest unit, nothing was sold, the
-     * money is only the delivery charge, so every unit is coming back. Anything else needs staff to say what came back.
-     *
-     * @param  iterable<object>  $items order_items rows (quantity, total)
-     */
-    public static function partialAllBack(object $order, iterable $items): bool
-    {
-        if ($order->cod_collected === null) {
-            return false;
-        }
-        $paid = $order->advance_payment_status === 'paid' ? (float) ($order->advance_payment_amount ?? 0) : 0.0;
-        $min = null;
-        foreach ($items as $oi) {
-            if ((int) $oi->quantity > 0) {
-                $unit = (float) $oi->total / (int) $oi->quantity;
-                $min = $min === null ? $unit : min($min, $unit);
-            }
-        }
-
-        return $min !== null && (float) $order->cod_collected + $paid < $min;
     }
 }

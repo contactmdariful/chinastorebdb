@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Button } from '@/components/ui/button';
@@ -7,344 +8,142 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/contexts/AuthContext';
-import {
-  Search,
-  Package,
-  AlertTriangle,
-  Plus,
-  Minus,
-  History,
-  Loader2,
-  ArrowUpCircle,
-  ArrowDownCircle,
-  RefreshCw,
-  Bell,
-  BarChart3,
-  Palette,
-} from 'lucide-react';
+import { Search, Plus, Minus, History, Loader2, RefreshCw, Bell, Download, PackageCheck } from 'lucide-react';
 import { format } from '@/lib/bdDate';
 import InventoryAnalytics from '@/components/admin/InventoryAnalytics';
+import ReturnInspectionCard from '@/components/admin/ReturnInspectionCard';
+import { LOW_STOCK, REASON_LABEL, matchesStock, toCsv, totals, type InventoryRow, type Movement, type ReturnRow, type StockFilter } from '@/lib/inventory';
 
-const LOW_STOCK_THRESHOLD = 5;
-const CRITICAL_STOCK_THRESHOLD = 2;
+type Mode = 'add' | 'subtract' | 'set';
+const MODE_TITLE: Record<Mode, string> = { add: 'স্টক ইন (মাল যোগ)', subtract: 'স্টক আউট (মাল বাদ)', set: 'গুনে স্টক ঠিক করুন' };
+const REASONS: Record<Mode, string[]> = { add: ['restock', 'returned', 'correction', 'other'], subtract: ['damaged', 'lost', 'correction', 'other'], set: ['correction', 'restock', 'other'] };
 
-interface ProductVariant {
-  id: string;
-  product_id: string;
-  size_id: string | null;
-  color_id: string | null;
-  stock: number;
-  products: {
-    id: string;
-    name_en: string;
-    sku: string | null;
-    is_active: boolean;
-  };
-  sizes: {
-    id: string;
-    name: string;
-  } | null;
-  colors: {
-    id: string;
-    name: string;
-    hex_code: string;
-  } | null;
-}
+const rpc = async <T,>(name: string, args: Record<string, unknown> = {}) => {
+  const { data, error } = await supabase.rpc(name as never, args as never);
+  if (error) throw error;
+  return data as unknown as T;
+};
 
-interface StockAdjustment {
-  id: string;
-  product_id: string;
-  product_size_id: string;
-  size: string;
-  previous_stock: number;
-  new_stock: number;
-  adjustment: number;
-  reason: string;
-  notes: string | null;
-  adjusted_by: string | null;
-  created_at: string;
-}
+const variantLabel = (r: { size: string | null; color: string | null }) => [r.size, r.color].filter(Boolean).join(' / ');
 
-const ADJUSTMENT_REASONS = [
-  { value: 'restock', label: 'Restock / New Inventory' },
-  { value: 'correction', label: 'Stock Correction' },
-  { value: 'damaged', label: 'Damaged / Defective' },
-  { value: 'returned', label: 'Customer Return' },
-  { value: 'lost', label: 'Lost / Missing' },
-  { value: 'other', label: 'Other' },
-];
+const MovementList = ({ items, loading }: { items?: Movement[]; loading: boolean }) => {
+  if (loading) return <Loader2 className="h-6 w-6 animate-spin mx-auto my-8" />;
+  if (!items?.length) return <p className="text-center text-muted-foreground py-8">কোনো হিস্ট্রি নেই</p>;
+  return (
+    <div className="space-y-2">
+      {items.map((m) => (
+        <div key={m.id} className="flex items-start gap-3 rounded-lg border p-3">
+          <span className={`w-12 shrink-0 text-lg font-bold ${(m.adjustment ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            {(m.adjustment ?? 0) > 0 ? '+' : ''}{m.adjustment}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium">{m.name ?? 'Product'} {variantLabel(m)}</div>
+            <div className="text-xs text-muted-foreground">
+              {REASON_LABEL[m.reason ?? ''] ?? m.reason} · {m.previous_stock} → {m.new_stock}{m.notes ? ` · ${m.notes}` : ''}
+            </div>
+          </div>
+          <div className="shrink-0 text-xs text-muted-foreground">{format(new Date(m.created_at), 'dd MMM, HH:mm')}</div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** Receive a returned parcel without leaving Inventory: loads the order and shows the same card as the order page. */
+const ReceiveDialog = ({ orderId, onClose }: { orderId: string; onClose: () => void }) => {
+  const { data } = useQuery({
+    queryKey: ['order', orderId, 'receive'],
+    queryFn: async () => {
+      const [o, i] = await Promise.all([
+        supabase.from('orders').select('*').eq('id', orderId).single(),
+        supabase.from('order_items').select('*').eq('order_id', orderId),
+      ]);
+      if (o.error) throw o.error;
+      if (i.error) throw i.error;
+      return { order: o.data as any, items: i.data as any[] };
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>রিটার্ন রিসিভ {data ? `#${data.order.order_number}` : ''}</DialogTitle></DialogHeader>
+        {data ? (
+          <ReturnInspectionCard orderId={orderId} status={data.order.status} total={Number(data.order.total ?? 0)}
+            collected={data.order.cod_collected == null ? null : Number(data.order.cod_collected)}
+            advancePaid={data.order.advance_payment_status === 'paid' ? Number(data.order.advance_payment_amount ?? 0) : 0}
+            items={data.items} />
+        ) : <Loader2 className="h-6 w-6 animate-spin mx-auto my-8" />}
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 const Inventory = () => {
   const [search, setSearch] = useState('');
   // ?filter=low|out opens the list already filtered (dashboard Stock card).
-  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>(() => {
+  const [stockFilter, setStockFilter] = useState<StockFilter>(() => {
     const f = new URLSearchParams(window.location.search).get('filter');
     return f === 'low' || f === 'out' ? f : 'all';
   });
-  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
-  const [historyModalOpen, setHistoryModalOpen] = useState(false);
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
-  const [adjustmentType, setAdjustmentType] = useState<'add' | 'subtract' | 'set'>('add');
-  const [adjustmentValue, setAdjustmentValue] = useState('');
-  const [adjustmentReason, setAdjustmentReason] = useState('');
-  const [adjustmentNotes, setAdjustmentNotes] = useState('');
+  const [adjust, setAdjust] = useState<{ row: InventoryRow; mode: Mode } | null>(null);
+  const [value, setValue] = useState('');
+  const [reason, setReason] = useState('');
+  const [notes, setNotes] = useState('');
+  const [historyOf, setHistoryOf] = useState<InventoryRow | null>(null);
+  const [receiving, setReceiving] = useState<string | null>(null);
+  const [tab, setTab] = useState('stock');
   const [isSendingAlert, setIsSendingAlert] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
 
-  // Fetch all product variants with product, size, and color info
-  const { data: productVariants, isLoading } = useQuery({
-    queryKey: ['admin-inventory-variants'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('product_variants')
-        .select(`
-          id,
-          product_id,
-          size_id,
-          color_id,
-          stock,
-          products!inner (
-            id,
-            name_en,
-            sku,
-            is_active
-          ),
-          sizes (
-            id,
-            name
-          ),
-          colors (
-            id,
-            name,
-            hex_code
-          )
-        `)
-        .eq('products.is_active', true)
-        .order('stock', { ascending: true });
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin-inventory'],
+    queryFn: () => rpc<{ variants: InventoryRow[]; returns: ReturnRow[] }>('admin_inventory'),
+  });
+  const rows = data?.variants ?? [];
+  const returns = data?.returns ?? [];
+  const sum = totals(rows);
+  const shown = rows.filter((r) => matchesStock(r, stockFilter, search));
 
-      if (error) throw error;
-      return data as ProductVariant[];
-    },
+  const movements = useQuery({
+    queryKey: ['stock-movements', historyOf?.variant_id ?? 'all'],
+    queryFn: () => rpc<Movement[]>('admin_stock_movements', { _variant_id: historyOf?.variant_id ?? null, _limit: 200 }),
+    enabled: !!historyOf || tab === 'history',
   });
 
-  // Units still on the shelf but promised to orders the courier has not picked up yet (stock = what can still be sold).
-  const { data: heldByVariant } = useQuery({
-    queryKey: ['admin-stock-held'],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('admin_stock_held' as never);
-      if (error) throw error;
-      return new Map(((data ?? []) as unknown as { variant_id: string; held: number }[]).map((r) => [r.variant_id, r.held]));
-    },
-  });
-  const heldOf = (variantId?: string) => (variantId && heldByVariant?.get(variantId)) || 0;
-
-  // Fetch stock adjustment history
-  const { data: adjustmentHistory, isLoading: historyLoading } = useQuery({
-    queryKey: ['stock-adjustment-history', selectedVariant?.id],
-    queryFn: async () => {
-      if (!selectedVariant) return [];
-      const { data, error } = await supabase
-        .from('stock_adjustments')
-        .select('id, size, previous_stock, new_stock, adjustment, reason, notes, created_at')
-        .eq('product_size_id', selectedVariant.id)
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (error) throw error;
-      return data as StockAdjustment[];
-    },
-    enabled: !!selectedVariant && historyModalOpen,
-  });
-
-  // Fetch recent adjustments for activity feed
-  const { data: recentAdjustments } = useQuery({
-    queryKey: ['recent-stock-adjustments'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('stock_adjustments')
-        .select('id, size, previous_stock, new_stock, adjustment, reason, notes, created_at')
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      if (error) throw error;
-      return data as StockAdjustment[];
-    },
-  });
-
-  // Stock adjustment mutation
-  const adjustStockMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedVariant || !adjustmentValue || !adjustmentReason) {
-        throw new Error('Missing required fields');
+  const save = useMutation({
+    mutationFn: () => rpc<{ on_hand: number; change: number }>('admin_adjust_stock', {
+      _variant_id: adjust!.row.variant_id, _mode: adjust!.mode, _quantity: Number(value), _reason: reason, _notes: notes.trim() || null,
+    }),
+    onSuccess: (out) => {
+      for (const key of ['admin-inventory', 'stock-movements', 'admin-low-stock', 'inventory-stock-analytics']) {
+        queryClient.invalidateQueries({ queryKey: [key] });
       }
-
-      const value = parseInt(adjustmentValue);
-      if (isNaN(value) || value <= 0) {
-        throw new Error('Invalid adjustment value');
-      }
-
-      let newStock: number;
-      let adjustment: number;
-
-      switch (adjustmentType) {
-        case 'add':
-          newStock = selectedVariant.stock + value;
-          adjustment = value;
-          break;
-        case 'subtract':
-          newStock = Math.max(0, selectedVariant.stock - value);
-          adjustment = -Math.min(value, selectedVariant.stock);
-          break;
-        case 'set':
-          // Staff count what is on the shelf; units waiting for courier pickup are part of that count.
-          newStock = Math.max(0, value - heldOf(selectedVariant.id));
-          adjustment = newStock - selectedVariant.stock;
-          break;
-        default:
-          throw new Error('Invalid adjustment type');
-      }
-
-      // Update stock in product_variants
-      const { error: updateError } = await supabase
-        .from('product_variants')
-        .update({ stock: newStock })
-        .eq('id', selectedVariant.id);
-
-      if (updateError) throw updateError;
-
-      // Build size/color label for adjustment log
-      const sizeLabel = selectedVariant.sizes?.name || 'No Size';
-      const colorLabel = selectedVariant.colors?.name || '';
-      const variantLabel = colorLabel ? `${sizeLabel} / ${colorLabel}` : sizeLabel;
-
-      // Log adjustment
-      const { error: logError } = await supabase
-        .from('stock_adjustments')
-        .insert({
-          variant_id: selectedVariant.id,
-          product_id: selectedVariant.product_id,
-          product_size_id: selectedVariant.id,
-          size: variantLabel,
-          previous_stock: selectedVariant.stock,
-          new_stock: newStock,
-          adjustment,
-          reason: adjustmentReason,
-          notes: adjustmentNotes || null,
-          adjusted_by: user?.id || null,
-        } as any);
-
-      if (logError) throw logError;
-
-      return { newStock, adjustment };
+      toast({ title: 'স্টক আপডেট হয়েছে', description: `গুদামে এখন ${out.on_hand}টি` });
+      setAdjust(null);
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['admin-inventory-variants'] });
-      queryClient.invalidateQueries({ queryKey: ['recent-stock-adjustments'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-stock-held'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-low-stock'] });
-      toast({
-        title: 'Stock updated',
-        description: `Stock ${data.adjustment >= 0 ? 'increased' : 'decreased'} by ${Math.abs(data.adjustment)} units`,
-      });
-      closeAdjustModal();
-    },
-    onError: (error) => {
-      toast({
-        title: 'Error updating stock',
-        description: error.message,
-        variant: 'destructive',
-      });
-    },
+    onError: (error) => toast({ title: 'স্টক আপডেট হয়নি', description: error.message, variant: 'destructive' }),
   });
 
-  const openAdjustModal = (variant: ProductVariant, type: 'add' | 'subtract' | 'set') => {
-    setSelectedVariant(variant);
-    setAdjustmentType(type);
-    setAdjustmentValue('');
-    setAdjustmentReason('');
-    setAdjustmentNotes('');
-    setAdjustModalOpen(true);
+  const open = (row: InventoryRow, mode: Mode) => {
+    setValue('');
+    setNotes('');
+    setReason(REASONS[mode][0]);
+    setAdjust({ row, mode });
   };
 
-  const closeAdjustModal = () => {
-    setAdjustModalOpen(false);
-    setSelectedVariant(null);
-    setAdjustmentValue('');
-    setAdjustmentReason('');
-    setAdjustmentNotes('');
-  };
-
-  const openHistoryModal = (variant: ProductVariant) => {
-    setSelectedVariant(variant);
-    setHistoryModalOpen(true);
-  };
-
-  const filteredProducts = productVariants?.filter((pv) => {
-    const matchesSearch =
-      pv.products.name_en.toLowerCase().includes(search.toLowerCase()) ||
-      (pv.products.sku && pv.products.sku.toLowerCase().includes(search.toLowerCase())) ||
-      (pv.sizes?.name && pv.sizes.name.toLowerCase().includes(search.toLowerCase())) ||
-      (pv.colors?.name && pv.colors.name.toLowerCase().includes(search.toLowerCase()));
-
-    const matchesFilter =
-      stockFilter === 'all' ||
-      (stockFilter === 'low' && pv.stock <= LOW_STOCK_THRESHOLD && pv.stock > 0) ||
-      (stockFilter === 'out' && pv.stock === 0);
-
-    return matchesSearch && matchesFilter;
-  });
-
-  const stockStats = {
-    total: productVariants?.length || 0,
-    outOfStock: productVariants?.filter((pv) => pv.stock === 0).length || 0,
-    lowStock: productVariants?.filter((pv) => pv.stock > 0 && pv.stock <= LOW_STOCK_THRESHOLD).length || 0,
-    critical: productVariants?.filter((pv) => pv.stock > 0 && pv.stock <= CRITICAL_STOCK_THRESHOLD).length || 0,
-  };
-
-  const getStockBadge = (stock: number) => {
-    if (stock === 0) {
-      return <Badge variant="destructive">Out of Stock</Badge>;
-    }
-    if (stock <= CRITICAL_STOCK_THRESHOLD) {
-      return <Badge variant="destructive" className="bg-orange-500">Critical ({stock})</Badge>;
-    }
-    if (stock <= LOW_STOCK_THRESHOLD) {
-      return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Low ({stock})</Badge>;
-    }
-    return <Badge variant="secondary" className="bg-green-100 text-green-800">{stock} in stock</Badge>;
+  const exportCsv = () => {
+    const url = URL.createObjectURL(new Blob(['\ufeff' + toCsv(shown)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSendLowStockAlert = async () => {
@@ -378,97 +177,67 @@ const Inventory = () => {
     }
   };
 
+  const qty = Number(value);
+  const after = adjust ? (adjust.mode === 'add' ? adjust.row.on_hand + qty : adjust.mode === 'subtract' ? adjust.row.on_hand - qty : qty) : 0;
+  const valid = value !== '' && Number.isInteger(qty) && qty >= 0 && (adjust?.mode === 'set' || qty > 0) && after >= 0;
+
+  const stats: [string, string | number, string?][] = [
+    ['গুদামে আছে', sum.onHand, `${rows.length} SKU`],
+    ['অর্ডারে আটকে', sum.reserved, 'এখনো Ship হয়নি'],
+    ['কুরিয়ারে আছে', sum.inCourier, 'Delivery বাকি'],
+    ['রিটার্ন রিসিভ বাকি', sum.returning, `${returns.length}টি অর্ডার`],
+    ['স্টকের ক্রয়মূল্য', `৳${Math.round(sum.value).toLocaleString('en-US')}`, sum.noCost ? `${sum.noCost}টির ক্রয়মূল্য নেই` : 'গুদামের মাল'],
+    ['বিক্রিযোগ্য শেষ', sum.out, `কম (≤${LOW_STOCK}): ${sum.low}`],
+    ['নষ্ট রিটার্ন', sum.damaged, 'স্টকে যোগ হয়নি'],
+  ];
+
   return (
     <AdminLayout>
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Inventory Management</h2>
-            <p className="text-muted-foreground">
-              Manage stock levels and track inventory changes
+            <p className="text-sm text-muted-foreground">
+              অর্ডার Ship হলে তবেই স্টক কমে। রিটার্ন বা ক্যানসেলের মাল রিসিভ করলে তবেই স্টকে ফেরে।
             </p>
           </div>
-          <Button
-            variant="outline"
-            onClick={handleSendLowStockAlert}
-            disabled={isSendingAlert || (stockStats.lowStock === 0 && stockStats.critical === 0)}
-            className="w-full sm:w-auto"
-          >
-            {isSendingAlert ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Bell className="mr-2 h-4 w-4" />
-            )}
-            Send Stock Alert
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={exportCsv} disabled={!shown.length}><Download className="mr-2 h-4 w-4" />CSV</Button>
+            <Button variant="outline" onClick={handleSendLowStockAlert} disabled={isSendingAlert || sum.low + sum.out === 0}>
+              {isSendingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
+              Send Stock Alert
+            </Button>
+          </div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total SKUs</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stockStats.total}</div>
-            </CardContent>
-          </Card>
-          <Card className="border-red-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Out of Stock</CardTitle>
-              <AlertTriangle className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{stockStats.outOfStock}</div>
-            </CardContent>
-          </Card>
-          <Card className="border-yellow-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Low Stock</CardTitle>
-              <AlertTriangle className="h-4 w-4 text-yellow-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-yellow-600">{stockStats.lowStock}</div>
-            </CardContent>
-          </Card>
-          <Card className="border-orange-200">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Critical</CardTitle>
-              <AlertTriangle className="h-4 w-4 text-orange-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">{stockStats.critical}</div>
-            </CardContent>
-          </Card>
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
+          {stats.map(([label, n, hint]) => (
+            <Card key={label}>
+              <CardContent className="p-3">
+                <div className="text-xs text-muted-foreground">{label}</div>
+                <div className="text-xl font-bold">{n}</div>
+                <div className="text-[11px] text-muted-foreground">{hint}</div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
-        <Tabs defaultValue="inventory" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
-            <TabsTrigger value="analytics" className="flex items-center gap-1">
-              <BarChart3 className="h-4 w-4" />
-              Analytics
-            </TabsTrigger>
-            <TabsTrigger value="activity">Recent Activity</TabsTrigger>
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="stock">Stock</TabsTrigger>
+            <TabsTrigger value="returns">রিটার্ন রিসিভ ({returns.length})</TabsTrigger>
+            <TabsTrigger value="history">Stock History</TabsTrigger>
+            <TabsTrigger value="analytics">Analytics</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="inventory" className="space-y-4">
-            {/* Filters */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
+          <TabsContent value="stock" className="space-y-3">
+            <div className="flex gap-2">
               <div className="relative flex-1 max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search products..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-10"
-                />
+                <Input placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
               </div>
-              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as typeof stockFilter)}>
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Stock Status" />
-                </SelectTrigger>
+              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as StockFilter)}>
+                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Stock</SelectItem>
                   <SelectItem value="low">Low Stock</SelectItem>
@@ -477,328 +246,116 @@ const Inventory = () => {
               </Select>
             </div>
 
-            {/* Inventory Table */}
-            <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead className="hidden sm:table-cell">SKU</TableHead>
-                    <TableHead>Variant</TableHead>
-                    <TableHead>Stock Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin mx-auto" />
-                      </TableCell>
-                    </TableRow>
-                  ) : filteredProducts?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                        No products found
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredProducts?.map((pv) => (
-                      <TableRow key={pv.id}>
-                        <TableCell className="font-medium">
-                          {pv.products.name_en}
-                        </TableCell>
-                        <TableCell className="hidden sm:table-cell text-muted-foreground">
-                          {pv.products.sku || '-'}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            {pv.sizes && (
-                              <Badge variant="outline">{pv.sizes.name}</Badge>
-                            )}
-                            {pv.colors && (
-                              <div className="flex items-center gap-1">
-                                <span 
-                                  className="w-4 h-4 rounded-full border border-border" 
-                                  style={{ backgroundColor: pv.colors.hex_code }}
-                                />
-                                <span className="text-xs text-muted-foreground">{pv.colors.name}</span>
-                              </div>
-                            )}
-                            {!pv.sizes && !pv.colors && (
-                              <span className="text-muted-foreground">-</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {getStockBadge(pv.stock)}
-                          {heldOf(pv.id) > 0 && (
-                            <div className="mt-1 text-[11px] leading-tight text-muted-foreground">
-                              অর্ডারে আটকে {heldOf(pv.id)} · গুদামে {pv.stock + heldOf(pv.id)}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openAdjustModal(pv, 'add')}
-                              title="Add Stock"
-                            >
-                              <Plus className="h-4 w-4 text-green-600" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openAdjustModal(pv, 'subtract')}
-                              title="Subtract Stock"
-                              disabled={pv.stock === 0}
-                            >
-                              <Minus className="h-4 w-4 text-red-600" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openAdjustModal(pv, 'set')}
-                              title="Set Stock"
-                            >
-                              <RefreshCw className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openHistoryModal(pv)}
-                              title="View History"
-                            >
-                              <History className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin mx-auto my-8" /> : !shown.length ? (
+              <p className="text-center py-8 text-muted-foreground">No products found</p>
+            ) : shown.map((r) => (
+              <Card key={r.variant_id}>
+                <CardContent className="p-3 flex flex-col lg:flex-row lg:items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium">{r.name}</div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      {r.sku && <span>{r.sku}</span>}
+                      {r.hex && <span className="h-3 w-3 rounded-full border" style={{ backgroundColor: r.hex }} />}
+                      {variantLabel(r) && <span>{variantLabel(r)}</span>}
+                      {r.available <= 0 ? <Badge variant="destructive">বিক্রিযোগ্য শেষ</Badge>
+                        : r.available <= LOW_STOCK ? <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Low</Badge> : null}
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-5 gap-1 text-center lg:w-[26rem]">
+                    {([['গুদামে', r.on_hand], ['আটকে', r.reserved], ['বিক্রিযোগ্য', r.available], ['কুরিয়ারে', r.in_courier], ['ফেরত বাকি', r.returning]] as const).map(([label, n], i) => (
+                      <div key={label} className={`rounded-md p-1.5 ${i === 0 ? 'bg-primary/10' : 'bg-muted'}`}>
+                        <dt className="text-[10px] leading-tight text-muted-foreground">{label}</dt>
+                        <dd className={`text-base font-bold ${n < 0 ? 'text-destructive' : ''}`}>{n}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="flex justify-end gap-1">
+                    <Button variant="outline" size="icon" title="Stock in" onClick={() => open(r, 'add')}><Plus className="h-4 w-4 text-green-600" /></Button>
+                    <Button variant="outline" size="icon" title="Stock out" disabled={r.on_hand <= 0} onClick={() => open(r, 'subtract')}><Minus className="h-4 w-4 text-red-600" /></Button>
+                    <Button variant="outline" size="icon" title="Set counted stock" onClick={() => open(r, 'set')}><RefreshCw className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="icon" title="History" onClick={() => setHistoryOf(r)}><History className="h-4 w-4" /></Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </TabsContent>
+
+          <TabsContent value="returns" className="space-y-3">
+            <p className="text-sm text-muted-foreground">পার্সেল হাতে পাওয়ার পর রিসিভ করুন। ভালো মাল স্টকে যোগ হবে, নষ্ট মাল আলাদা থাকবে।</p>
+            {!returns.length && <p className="text-center py-8 text-muted-foreground">রিসিভ বাকি কোনো রিটার্ন নেই</p>}
+            {returns.map((o) => (
+              <Card key={o.id}>
+                <CardContent className="p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium">
+                      <Link className="underline" to={`/admin/orders?q=${o.order_number}`}>#{o.order_number}</Link> · {o.customer_name} · {o.customer_phone}
+                    </div>
+                    <div className="text-sm text-muted-foreground">{o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</div>
+                    <div className="mt-1 flex gap-1">
+                      <Badge variant="outline">{o.status === 'partial_delivered' ? 'Partial Delivered' : o.status === 'cancelled' ? 'Cancelled' : 'Returned'}</Badge>
+                      {o.return_status === 'expected' && <Badge variant="secondary">কুরিয়ার ফেরত পাঠাচ্ছে/দিয়েছে</Badge>}
+                    </div>
+                  </div>
+                  <Button onClick={() => setReceiving(o.id)}><PackageCheck className="mr-2 h-4 w-4" />রিসিভ করুন</Button>
+                </CardContent>
+              </Card>
+            ))}
+          </TabsContent>
+
+          <TabsContent value="history">
+            <MovementList items={historyOf ? undefined : movements.data} loading={!historyOf && movements.isLoading} />
           </TabsContent>
 
           <TabsContent value="analytics" className="space-y-4">
             <InventoryAnalytics />
           </TabsContent>
-
-          <TabsContent value="activity" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Stock Adjustments</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {recentAdjustments?.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-4">No recent adjustments</p>
-                ) : (
-                  <div className="space-y-4">
-                    {recentAdjustments?.map((adj) => (
-                      <div key={adj.id} className="flex items-start gap-4 p-3 border rounded-lg">
-                        <div className={`p-2 rounded-full ${adj.adjustment >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
-                          {adj.adjustment >= 0 ? (
-                            <ArrowUpCircle className="h-5 w-5 text-green-600" />
-                          ) : (
-                            <ArrowDownCircle className="h-5 w-5 text-red-600" />
-                          )}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">Size {adj.size}</span>
-                            <Badge variant="outline">{adj.reason}</Badge>
-                          </div>
-                          <p className="text-sm text-muted-foreground">
-                            {adj.previous_stock} → {adj.new_stock} ({adj.adjustment >= 0 ? '+' : ''}{adj.adjustment})
-                          </p>
-                          {adj.notes && (
-                            <p className="text-sm text-muted-foreground mt-1">{adj.notes}</p>
-                          )}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          {format(new Date(adj.created_at), 'MMM dd, HH:mm')}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
       </div>
 
-      {/* Adjust Stock Modal */}
-      <Dialog open={adjustModalOpen} onOpenChange={setAdjustModalOpen}>
+      <Dialog open={!!adjust} onOpenChange={(o) => !o && setAdjust(null)}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {adjustmentType === 'add' && 'Add Stock'}
-              {adjustmentType === 'subtract' && 'Subtract Stock'}
-              {adjustmentType === 'set' && 'Set Stock Level'}
-            </DialogTitle>
-          </DialogHeader>
-          {selectedVariant && (
-            <div className="space-y-4">
-              <div className="p-3 bg-muted rounded-lg">
-                <div className="font-medium">{selectedVariant.products.name_en}</div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  {selectedVariant.sizes && <span>Size: {selectedVariant.sizes.name}</span>}
-                  {selectedVariant.colors && (
-                    <div className="flex items-center gap-1">
-                      <span 
-                        className="w-3 h-3 rounded-full border border-border" 
-                        style={{ backgroundColor: selectedVariant.colors.hex_code }}
-                      />
-                      <span>{selectedVariant.colors.name}</span>
-                    </div>
-                  )}
-                  <span>• Current Stock: {selectedVariant.stock}</span>
-                  {heldOf(selectedVariant.id) > 0 && <span>• অর্ডারে আটকে (পিকআপ হয়নি): {heldOf(selectedVariant.id)}</span>}
-                </div>
+          {adjust && (
+            <>
+              <DialogHeader><DialogTitle>{MODE_TITLE[adjust.mode]}</DialogTitle></DialogHeader>
+              <div className="rounded-lg bg-muted p-3 text-sm">
+                <div className="font-medium">{adjust.row.name} {variantLabel(adjust.row)}</div>
+                <div className="text-muted-foreground">গুদামে {adjust.row.on_hand} · অর্ডারে আটকে {adjust.row.reserved} · বিক্রিযোগ্য {adjust.row.available}</div>
               </div>
-
               <div className="space-y-2">
-                <Label>
-                  {adjustmentType === 'set' ? (heldOf(selectedVariant.id) > 0 ? 'গুদামে আসলে কয়টা আছে (গুনে লিখুন)' : 'New Stock Level') : 'Quantity'}
-                </Label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={adjustmentValue}
-                  onChange={(e) => setAdjustmentValue(e.target.value)}
-                  placeholder={adjustmentType === 'set' ? 'Enter new stock level' : 'Enter quantity'}
-                />
-                {adjustmentValue && adjustmentType === 'set' && heldOf(selectedVariant.id) > 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    বিক্রির জন্য থাকবে: <span className="font-medium">{Math.max(0, parseInt(adjustmentValue || '0') - heldOf(selectedVariant.id))}</span>
-                    {' '}(পিকআপের অপেক্ষায় থাকা {heldOf(selectedVariant.id)}টি বাদে)
-                  </p>
-                )}
-                {adjustmentValue && adjustmentType !== 'set' && selectedVariant && (
-                  <p className="text-sm text-muted-foreground">
-                    New stock will be:{' '}
-                    <span className="font-medium">
-                      {adjustmentType === 'add'
-                        ? selectedVariant.stock + parseInt(adjustmentValue || '0')
-                        : Math.max(0, selectedVariant.stock - parseInt(adjustmentValue || '0'))}
-                    </span>
-                  </p>
-                )}
+                <Label>{adjust.mode === 'set' ? 'গুদামে আসলে কয়টা আছে (গুনে লিখুন)' : 'কয়টা'}</Label>
+                <Input type="number" inputMode="numeric" min={0} value={value} onChange={(e) => setValue(e.target.value)} />
+                {value !== '' && <p className="text-sm text-muted-foreground">
+                  {after < 0 ? 'গুদামে এত মাল নেই' : `গুদামে হবে ${after} · বিক্রিযোগ্য ${after - adjust.row.reserved}`}
+                </p>}
               </div>
-
               <div className="space-y-2">
-                <Label>Reason</Label>
-                <Select value={adjustmentReason} onValueChange={setAdjustmentReason}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select reason" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ADJUSTMENT_REASONS.map((reason) => (
-                      <SelectItem key={reason.value} value={reason.value}>
-                        {reason.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
+                <Label>কারণ</Label>
+                <Select value={reason} onValueChange={setReason}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{REASONS[adjust.mode].map((r) => <SelectItem key={r} value={r}>{REASON_LABEL[r]}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-2">
-                <Label>Notes (optional)</Label>
-                <Textarea
-                  value={adjustmentNotes}
-                  onChange={(e) => setAdjustmentNotes(e.target.value)}
-                  placeholder="Add any additional notes..."
-                />
+                <Label>Note (সাপ্লায়ার, চালান ইত্যাদি)</Label>
+                <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={closeAdjustModal}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => adjustStockMutation.mutate()}
-              disabled={!adjustmentValue || !adjustmentReason || adjustStockMutation.isPending}
-            >
-              {adjustStockMutation.isPending ? 'Saving...' : 'Save Changes'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* History Modal */}
-      <Dialog open={historyModalOpen} onOpenChange={setHistoryModalOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Stock Adjustment History</DialogTitle>
-          </DialogHeader>
-          {selectedVariant && (
-            <div className="space-y-4">
-              <div className="p-3 bg-muted rounded-lg">
-                <div className="font-medium">{selectedVariant.products.name_en}</div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  {selectedVariant.sizes && <span>Size: {selectedVariant.sizes.name}</span>}
-                  {selectedVariant.colors && (
-                    <div className="flex items-center gap-1">
-                      <span 
-                        className="w-3 h-3 rounded-full border border-border" 
-                        style={{ backgroundColor: selectedVariant.colors.hex_code }}
-                      />
-                      <span>{selectedVariant.colors.name}</span>
-                    </div>
-                  )}
-                  <span>• Current Stock: {selectedVariant.stock}</span>
-                </div>
-              </div>
-
-              {historyLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                </div>
-              ) : adjustmentHistory?.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
-                  No adjustment history found
-                </p>
-              ) : (
-                <div className="max-h-96 overflow-y-auto space-y-3">
-                  {adjustmentHistory?.map((adj) => (
-                    <div key={adj.id} className="flex items-start gap-3 p-3 border rounded-lg">
-                      <div className={`p-1.5 rounded-full ${adj.adjustment >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
-                        {adj.adjustment >= 0 ? (
-                          <ArrowUpCircle className="h-4 w-4 text-green-600" />
-                        ) : (
-                          <ArrowDownCircle className="h-4 w-4 text-red-600" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className={`font-medium ${adj.adjustment >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {adj.adjustment >= 0 ? '+' : ''}{adj.adjustment}
-                          </span>
-                          <Badge variant="outline" className="text-xs">{adj.reason}</Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {adj.previous_stock} → {adj.new_stock}
-                        </p>
-                        {adj.notes && (
-                          <p className="text-sm text-muted-foreground mt-1">{adj.notes}</p>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {format(new Date(adj.created_at), 'MMM dd, yyyy HH:mm')}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setAdjust(null)}>Cancel</Button>
+                <Button onClick={() => save.mutate()} disabled={!valid || save.isPending}>{save.isPending ? 'Saving...' : 'Save'}</Button>
+              </DialogFooter>
+            </>
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!historyOf} onOpenChange={(o) => !o && setHistoryOf(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Stock History: {historyOf?.name} {historyOf ? variantLabel(historyOf) : ''}</DialogTitle></DialogHeader>
+          <MovementList items={movements.data} loading={movements.isLoading} />
+        </DialogContent>
+      </Dialog>
+
+      {receiving && <ReceiveDialog orderId={receiving} onClose={() => setReceiving(null)} />}
     </AdminLayout>
   );
 };

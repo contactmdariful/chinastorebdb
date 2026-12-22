@@ -221,12 +221,9 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
           });
         if (itemError) throw itemError;
 
-        // Decrement variant stock
-        const newStock = Math.max(0, item.variant.stock - item.quantity);
-        await supabase
-          .from('product_variants')
-          .update({ stock: newStock })
-          .eq('id', item.variant.id);
+        // Reserve the units (one locked step on the server).
+        const { error: stockError } = await supabase.rpc('admin_reserve_stock' as never, { _variant_id: item.variant.id, _quantity: item.quantity } as never);
+        if (stockError) throw stockError;
       }
 
       await supabase

@@ -17,6 +17,7 @@ vi.mock('@/integrations/supabase/client', () => ({
     // Purchase cost is staff-only and arrives through staff_product_costs().
     rpc: async (name: string) => name === 'staff_product_costs'
       ? { data: [{ product_id: 'product-1', cost_price: 50 }], error: null }
+      : name === 'admin_reserve_stock' ? { data: { success: true }, error: null }
       : { data: null, error: new Error(`Unexpected rpc: ${name}`) },
     from: (table: string) => {
       if (table === 'products') return {
@@ -39,7 +40,6 @@ vi.mock('@/integrations/supabase/client', () => ({
         },
       };
       if (table === 'order_items') return { insert: async () => ({ error: null }) };
-      if (table === 'product_variants') return { update: () => ({ eq: async () => ({ error: null }) }) };
       throw new Error(`Unexpected table: ${table}`);
     },
   },

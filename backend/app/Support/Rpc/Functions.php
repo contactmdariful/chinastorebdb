@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_stock', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -885,7 +885,7 @@ final class Functions
             if ($o->return_status === 'inspected') {
                 $this->fail('Return already received for this order');
             }
-            if (! (in_array($o->status, ['partial_delivered', 'returned'], true) || ($o->status === 'cancelled' && $o->consignment_id !== null))) {
+            if (! (in_array($o->status, ['partial_delivered', 'returned'], true) || ($o->status === 'cancelled' && ($o->consignment_id !== null || $o->stock_out_at !== null) && $o->stock_released_at === null))) {
                 $this->fail('Only partial delivered, courier-cancelled or returned orders can be received back');
             }
             // A partial delivery stays Partial Delivered (the cash it collected is still income); only the goods come back.
@@ -933,9 +933,9 @@ final class Functions
                     ->lockForUpdate()->first(['pv.id', 'pv.stock']);
                 if ($v) {
                     $vid = $v->id;
-                    DB::table('stock_adjustments')->insert(['id' => (string) Str::uuid(), 'variant_id' => $v->id, 'product_id' => $oi->product_id,
-                        'previous_stock' => $v->stock, 'new_stock' => $v->stock + $good, 'adjustment' => $good, 'reason' => 'returned',
-                        'notes' => 'Return inspection order '.$orderId, 'adjusted_by' => $this->user->id]);
+                    $onHand = (int) $v->stock + (\App\Support\Orders\OrderStock::heldByVariant()[$v->id] ?? 0);
+                    $number = DB::table('orders')->where('id', $orderId)->value('order_number');
+                    \App\Support\Orders\Inventory::log($v->id, $oi->product_id, $onHand, $onHand + $good, 'returned', $number ? "Order #$number" : null, $this->user->id);
                     DB::table('product_variants')->where('id', $v->id)->increment('stock', $good);
                     $restocked += $good;
                 }
@@ -970,6 +970,51 @@ final class Functions
         }
 
         return $out;
+    }
+
+    public function admin_inventory(array $a): array
+    {
+        $this->requireStaff();
+
+        return \App\Support\Orders\Inventory::overview();
+    }
+
+    public function admin_stock_movements(array $a): array
+    {
+        $this->requireStaff();
+        $variant = is_string($a['_variant_id'] ?? null) && Str::isUuid($a['_variant_id']) ? $a['_variant_id'] : null;
+
+        return \App\Support\Orders\Inventory::movements($variant, (int) ($a['_limit'] ?? 200));
+    }
+
+    public function admin_adjust_stock(array $a): array
+    {
+        $this->requireStaff();
+        $out = \App\Support\Orders\Inventory::adjust((string) ($a['_variant_id'] ?? ''), (string) ($a['_mode'] ?? ''), (int) ($a['_quantity'] ?? -1),
+            (string) ($a['_reason'] ?? ''), isset($a['_notes']) ? (string) $a['_notes'] : null, $this->user->id);
+        if (is_string($out)) {
+            $this->fail($out);
+        }
+
+        return $out;
+    }
+
+    /** An order entered by staff reserves its units, in one locked step. */
+    public function admin_reserve_stock(array $a): array
+    {
+        $this->requireStaff();
+        $qty = (int) ($a['_quantity'] ?? 0);
+
+        return DB::transaction(function () use ($a, $qty) {
+            $v = DB::table('product_variants')->where('id', (string) ($a['_variant_id'] ?? ''))->lockForUpdate()->first(['id', 'stock']);
+            if (! $v || $qty < 1) {
+                $this->fail('Invalid item');
+            }
+            DB::table('product_variants')->where('id', $v->id)->update(['stock' => (int) $v->stock - $qty]);
+            WriteHooks::afterWrite('product_variants');
+
+            return ['success' => true];
+        });
     }
 
     /**
@@ -1010,7 +1055,7 @@ final class Functions
                     return;
                 }
                 $units = \App\Support\Orders\OrderStock::isHeld($row)
-                    ? \App\Support\Orders\OrderStock::release($id, 'order_deleted', $this->user->id) : 0;
+                    ? \App\Support\Orders\OrderStock::release($id) : 0;
                 DB::table('abandoned_checkouts')->where('converted_order_id', $id)->update(['converted_order_id' => null]);
                 DB::table('order_advance_payments')->where('order_id', $id)->delete();
                 DB::table('orders')->where('id', $id)->delete(); // items, events, courier rows cascade
