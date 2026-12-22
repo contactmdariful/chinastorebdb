@@ -66,8 +66,10 @@ final class Pathao extends Driver
             'item_description' => $p['description'],
             'special_instruction' => (string) ($p['special_instruction'] ?? ''),
         ];
+        // Pathao refuses a city without its zone; with neither it reads the place from the address.
+        $placed = self::loc($p, 'city_id') !== '' && self::loc($p, 'zone_id') !== '';
         foreach (['recipient_city' => 'city_id', 'recipient_zone' => 'zone_id', 'recipient_area' => 'area_id'] as $field => $k) {
-            if (self::loc($p, $k) !== '') {
+            if ($placed && self::loc($p, $k) !== '') {
                 $body[$field] = (int) self::loc($p, $k);
             }
         }

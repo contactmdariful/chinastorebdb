@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
-import { fetchCourierLocations, type CourierProvider, type LocationLevel } from '@/lib/couriers';
+import { fetchCourierLocations, isLocationRequired, type CourierProvider, type LocationLevel } from '@/lib/couriers';
 
 interface Props {
   provider: CourierProvider;
@@ -49,7 +49,7 @@ const Level = ({ provider, level, value, onChange }: Props & { level: LocationLe
     <div className="space-y-1">
       <label className="text-sm font-medium">
         {level.label}
-        {level.required ? ' *' : ' (ঐচ্ছিক)'}
+        {isLocationRequired(level, value) ? ' *' : ' (ঐচ্ছিক)'}
       </label>
       {all.length > 15 && (
         <Input placeholder={`${level.label} খুঁজুন`} value={search} onChange={(e) => setSearch(e.target.value)} className="h-9" />

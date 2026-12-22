@@ -108,6 +108,19 @@ class CourierTest extends TestCase
         $this->assertSame('80.00', (string) DB::table('orders')->where('id', $this->order)->value('courier_charge'));
     }
 
+    public function test_pathao_gets_a_city_only_together_with_its_zone(): void
+    {
+        Http::fake([
+            'api-hermes.pathao.com/aladdin/api/v1/issue-token' => Http::response(['access_token' => 'PT']),
+            'api-hermes.pathao.com/aladdin/api/v1/orders' => Http::response(['data' => ['consignment_id' => 'DL1']]),
+        ]);
+        $h = $this->user('admin');
+        $this->book(['courier_code' => 'pathao', 'location' => ['city_id' => '1']], $h)->assertOk();
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/orders') && ! isset($r['recipient_city']));
+        $this->book(['courier_code' => 'pathao', 'location' => ['city_id' => '1', 'zone_id' => '298']], $h)->assertOk();
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/orders') && ($r['recipient_city'] ?? null) === 1 && ($r['recipient_zone'] ?? null) === 298);
+    }
+
     public function test_pathao_without_the_merchant_login_says_what_is_missing(): void
     {
         DB::table('couriers')->where('code', 'pathao')->update(['settings' => null]);
