@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import CallButton from '@/components/landing/v2/CallButton';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, Phone, Truck } from 'lucide-react';
@@ -186,6 +187,7 @@ function LandingView({ slug }: { slug: string }) {
             // With several packages one price would mislead: the buyer compares them in the order form.
             <div className="mx-auto flex max-w-md items-center gap-2.5">
               {freeDelivery && <div className="lp-sheen flex shrink-0 items-center gap-1.5 rounded-full bg-green-700 px-3 py-2.5 text-base font-bold leading-none text-white" data-testid="lp-bar-free-delivery"><Truck className="h-5 w-5" aria-hidden="true" />ফ্রি ডেলিভারি</div>}
+              <span className="contents" style={{ ['--lp-accent' as any]: theme.accent }}><CallButton compact /></span>
               <button type="button" onClick={goOrder} className="lp-cta flex flex-1 items-center justify-center rounded-full px-4 py-3 text-xl font-extrabold" style={{ background: theme.accent, color: theme.accentText }}>
                 {settings?.stickyBar?.label || 'অর্ডার করুন'}
               </button>
@@ -197,6 +199,7 @@ function LandingView({ slug }: { slug: string }) {
               {chosen.compare_price > chosen.price && <div className="text-xs text-gray-500">নিয়মিত <s className="decoration-red-400">{money(chosen.compare_price)}</s></div>}
               <div className="text-xl font-extrabold" style={{ color: theme.accent }}>{money(chosen.price)}</div>
             </div>
+            <span className="contents" style={{ ['--lp-accent' as any]: theme.accent }}><CallButton compact /></span>
             <button type="button" onClick={goOrder} className={`lp-cta ml-auto flex flex-1 items-center justify-center rounded-full px-5 py-3.5 text-base font-extrabold`} style={{ background: theme.accent, color: theme.accentText }}>
               {settings?.stickyBar?.label || 'অর্ডার করুন'}
             </button>

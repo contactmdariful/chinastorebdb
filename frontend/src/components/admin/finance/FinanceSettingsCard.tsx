@@ -44,7 +44,7 @@ export default function FinanceSettingsCard() {
         <CardDescription>The real charge from Steadfast always wins; estimates fill the gap until it arrives.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {FIELDS.map((f) => (
             <div key={f.key} className="space-y-1.5">
               <Label htmlFor={`fin-${f.key}`}>{f.label}</Label>

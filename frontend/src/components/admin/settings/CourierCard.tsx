@@ -163,7 +163,7 @@ const CourierCard = ({ provider, row }: { provider: CourierProvider; row?: Couri
 
       {open && (
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor={id('key')}>{provider.keyLabel}</Label>
               <SecretInput id={id('key')} hidden value={form.api_key} onChange={(v) => setForm((f) => ({ ...f, api_key: v }))} />

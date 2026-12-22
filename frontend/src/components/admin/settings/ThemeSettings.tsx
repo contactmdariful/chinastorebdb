@@ -438,7 +438,7 @@ const ThemeSettings = () => {
             <Label className="text-base">Typography</Label>
           </div>
           
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {/* Body Font */}
             <div className="space-y-2">
               <Label>Body Font</Label>
@@ -504,7 +504,7 @@ const ThemeSettings = () => {
         </div>
 
         {/* Color Pickers */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {colorFields.map((field) => (
             <div key={field.key} className="space-y-2">
               <Label htmlFor={field.key}>{field.label}</Label>

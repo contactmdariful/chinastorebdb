@@ -63,7 +63,7 @@ const MetaEvents = () => {
           <p className="text-destructive">Could not load: {(error as Error).message}</p>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Product page: ViewContent ÷ PageView</p><p className="text-2xl font-bold" data-product-vc-ratio>{pct(vc, productPv)}</p><p className="text-xs text-muted-foreground">{vc} / {productPv} · target 90%+</p></CardContent></Card>
               <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Events with fbc (ad click)</p><p className="text-2xl font-bold">{pct(sum((e) => e.with_fbc ?? 0), checked)}</p></CardContent></Card>
               <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Events with IPv6</p><p className="text-2xl font-bold">{pct(sum((e) => e.with_ipv6 ?? 0), checked)}</p></CardContent></Card>

@@ -193,7 +193,7 @@ const CustomerDetails = ({ customer, onBlock }: CustomerDetailsProps) => {
   return (
     <div className="space-y-6">
       {/* Customer Info */}
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-4">
           <div>
             <h3 className="text-lg font-semibold">{customer.name}</h3>

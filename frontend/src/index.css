@@ -803,3 +803,22 @@ body:has([data-cart-panel][data-state="open"]) .product-sticky-bar {
 .rich-description div[data-spacer="sm"] { height: 1rem; }
 .rich-description div[data-spacer="md"] { height: 2rem; }
 .rich-description div[data-spacer="lg"] { height: 3.5rem; }
+
+/* Phones: data tables become one card per row (column names come from components/ui/table.tsx). */
+@media (max-width: 767px) {
+  table.rtable, table.rtable > tbody, table.rtable > tfoot, table.rtable > tbody > tr, table.rtable > tfoot > tr { display: block; width: 100%; }
+  table.rtable > thead { display: none; }
+  table.rtable > tbody > tr, table.rtable > tfoot > tr { padding: 0.5rem 0.75rem; border-bottom: 1px solid hsl(var(--border)); }
+  table.rtable > tbody > tr:last-child { border-bottom: 0; }
+  table.rtable > tbody > tr > td, table.rtable > tfoot > tr > td {
+    display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-items: center;
+    width: auto; min-width: 0; max-width: none; padding: 0.25rem 0; text-align: left; overflow-wrap: anywhere; white-space: normal;
+  }
+  table.rtable td:empty { display: none; }
+  table.rtable td[data-label] { grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 0.75rem; }
+  table.rtable td[data-label]::before {
+    content: attr(data-label); grid-column: 1; grid-row: 1 / span 20; align-self: start;
+    font-size: 0.75rem; line-height: 1.25rem; color: hsl(var(--muted-foreground));
+  }
+  table.rtable td[data-label] > * { grid-column: 2; max-width: 100%; }
+}

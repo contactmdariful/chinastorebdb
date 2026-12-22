@@ -61,7 +61,7 @@ export default function CallWorkflowPanel({ order }: { order: LifecycleOrder & {
         <h3 className="font-medium flex items-center gap-2"><PhoneCall className="h-4 w-4" />Customer call · {lifecycleLabel(order)}</h3>
         <Button size="sm" variant="outline" onClick={() => start.mutate()} disabled={start.isPending || order.call_status === 'calling'}>Start call</Button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Select value={outcome} onValueChange={setOutcome}>
           <SelectTrigger aria-label="Call outcome"><SelectValue placeholder="Call outcome" /></SelectTrigger>
           <SelectContent>{CALL_OUTCOMES.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>

@@ -52,7 +52,7 @@ const StockReportTab = () => {
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input placeholder="Search product..." value={search} onChange={e => setSearch(e.target.value)} className="h-8 text-xs pl-8 w-[180px]" />

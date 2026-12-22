@@ -416,12 +416,12 @@ const Dashboard = () => {
         </div>
 
         {/* ⑤ Revenue / orders chart and status donut */}
-        <Suspense fallback={<div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-[300px] lg:col-span-2" /><Skeleton className="h-[300px]" /></div>}>
+        <Suspense fallback={<div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><Skeleton className="h-[300px] lg:col-span-2" /><Skeleton className="h-[300px]" /></div>}>
           <OverviewCharts data={analytics} loading={analyticsLoading} periodLabel={periodLabel} />
         </Suspense>
 
         {/* ⑥ Stock  +  ⑧ Recent orders */}
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 p-4 pb-2">
               <CardTitle className="text-base">Stock</CardTitle>
@@ -534,7 +534,7 @@ const Dashboard = () => {
               </CardContent>
             </Card>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <Card>
                 <CardHeader className="flex-row items-center justify-between space-y-0 p-4 pb-2">
                   <CardTitle className="flex items-center gap-2 text-base"><CreditCard className="h-4 w-4" />Advance payments</CardTitle>

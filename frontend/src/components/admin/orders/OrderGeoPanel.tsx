@@ -70,7 +70,7 @@ export default function OrderGeoPanel({ order }: { order: GeoOrder }) {
             <div><dt className="text-muted-foreground">Postcode</dt><dd>{order.geo_postcode || '—'}</dd></div>
           </dl>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
             <select aria-label="District" className="h-10 rounded-md border bg-background px-2 text-sm" value={district} onChange={(e) => setDistrict(e.target.value)}>
               <option value="">District…</option>
               {DISTRICTS.map((x) => <option key={x.d} value={x.d}>{cap(x.d)}</option>)}

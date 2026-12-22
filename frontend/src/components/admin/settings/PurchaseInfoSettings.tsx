@@ -38,7 +38,7 @@ export default function PurchaseInfoSettings() {
             <Switch checked={form[k]} onCheckedChange={(v) => set(k, v)} aria-label={label} />
           </div>
         ))}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="pi-dhaka">ডেলিভারি সময় — ঢাকার ভিতরে</Label>
             <Input id="pi-dhaka" value={form.delivery_days_dhaka} maxLength={40} onChange={(e) => set('delivery_days_dhaka', e.target.value)} placeholder="১–২ দিন" />

@@ -139,7 +139,7 @@ export default function CourierOperationsPanel({ orderId, orderTotal, orderStatu
             </div>
             {p.last_sync_error && <p className="text-xs text-destructive">Last sync failed ({p.last_sync_error}) at {when(p.last_sync_error_at)}</p>}
 
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <AssignedRiderDetails parcel={p} />
               <div className="space-y-1">
                 <p className="font-medium">COD collection (courier)</p>
@@ -215,7 +215,7 @@ export default function CourierOperationsPanel({ orderId, orderTotal, orderStatu
       {parcels.length > 0 && ['confirmed', 'shipped', 'partial_delivered'].includes(orderStatus) && (
         <details className="rounded-md border p-3 text-sm">
           <summary className="cursor-pointer font-medium">Link another parcel booked in the courier panel</summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Input placeholder="Consignment ID" value={link.cn} onChange={(e) => setLink({ ...link, cn: e.target.value })} maxLength={100} />
             <Input placeholder="Tracking code (optional)" value={link.tracking} onChange={(e) => setLink({ ...link, tracking: e.target.value })} maxLength={100} />
             <Input placeholder="COD amount (optional)" inputMode="decimal" value={link.cod} onChange={(e) => setLink({ ...link, cod: e.target.value })} />

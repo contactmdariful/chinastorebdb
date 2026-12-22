@@ -87,7 +87,7 @@ export default function FooterDesignCard() {
             </div>
             <p className="mt-2 text-center text-[11px] text-white/50">Preview at desktop height</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">
               <Label>Payment image (one picture with all the logos)</Label>
               <div className="flex flex-wrap items-center gap-2">
@@ -112,7 +112,7 @@ export default function FooterDesignCard() {
 
         <div className="space-y-4">
           <h3 className="font-medium">Colours</h3>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {COLORS.map(([k, label]) => (
               <div key={k} className="space-y-1.5"><Label className="text-xs">{label}</Label><ColorInput value={d[k] as string} onChange={(v) => set(k, v as never)} /></div>
             ))}
@@ -121,7 +121,7 @@ export default function FooterDesignCard() {
 
         <div className="space-y-4">
           <h3 className="font-medium">Show / hide</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {TOGGLES.map(([k, label]) => (
               <label key={k} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
                 <span>{label}</span><Switch checked={d[k] as boolean} onCheckedChange={(v) => set(k, v as never)} />

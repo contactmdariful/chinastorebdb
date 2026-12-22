@@ -33,7 +33,7 @@ export default function LandingTemplates() {
       </div>
       <Dialog open={!!full} onOpenChange={(o) => !o && setFull(null)}>
         <DialogContent className="flex max-h-[94vh] max-w-5xl flex-col">
-          <DialogHeader><DialogTitle className="flex items-center gap-3">Preview
+          <DialogHeader><DialogTitle className="flex flex-wrap items-center gap-2 pr-6 sm:gap-3">Preview
             <span className="flex gap-1"><Button size="sm" variant={mobile ? 'outline' : 'default'} onClick={() => setMobile(false)}>Desktop</Button><Button size="sm" variant={mobile ? 'default' : 'outline'} onClick={() => setMobile(true)}>Mobile</Button></span>
             <Button size="sm" className="ml-auto" onClick={() => full && use(full)}>Use this template</Button></DialogTitle></DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border bg-muted/40 p-2">

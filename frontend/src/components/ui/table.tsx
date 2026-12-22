@@ -2,12 +2,34 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** Wide grids (more columns than this) keep sideways scrolling: cards would be too long. */
+const MAX_CARD_COLUMNS = 8;
+
+function labelCells(table: HTMLTableElement | null) {
+  if (!table) return;
+  const heads = Array.from(table.querySelectorAll(":scope > thead > tr:last-child > th"), (th) => th.textContent?.trim() ?? "");
+  table.classList.toggle("rtable", heads.length > 1 && heads.length <= MAX_CARD_COLUMNS);
+  table.querySelectorAll(":scope > tbody > tr, :scope > tfoot > tr").forEach((row) => {
+    Array.from(row.children).forEach((cell, i) => {
+      const label = (cell as HTMLTableCellElement).colSpan > 1 ? "" : heads[i] ?? "";
+      if (label) cell.setAttribute("data-label", label);
+      else cell.removeAttribute("data-label");
+    });
+  });
+}
+
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
-    </div>
-  ),
+  ({ className, ...props }, ref) => {
+    const inner = React.useRef<HTMLTableElement>(null);
+    React.useImperativeHandle(ref, () => inner.current as HTMLTableElement);
+    // Phones show each row as a card (index.css), so every cell carries its column name.
+    React.useEffect(() => labelCells(inner.current));
+    return (
+      <div className="relative w-full overflow-auto">
+        <table ref={inner} className={cn("w-full caption-bottom text-sm", className)} {...props} />
+      </div>
+    );
+  },
 );
 Table.displayName = "Table";
 

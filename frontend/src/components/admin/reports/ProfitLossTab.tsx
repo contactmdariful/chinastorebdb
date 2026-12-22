@@ -87,7 +87,7 @@ const ProfitLossTab = ({ dateRange, onDateChange }: Props) => {
 
       <ProfitWaterfall report={f} />
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
           <CardContent className="p-4">
             <h3 className="font-semibold text-sm mb-3">Other Income ({d.incomes.length})</h3>

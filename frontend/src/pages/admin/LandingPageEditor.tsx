@@ -281,16 +281,16 @@ export default function LandingPageEditor() {
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setLeftOpen(true)} title="Tools"><PanelLeft className="h-4 w-4" /></Button>
         <span className="hidden max-w-[220px] truncate text-sm font-semibold sm:block">{meta.title}</span>
         <div className="mx-auto flex items-center gap-1">
-          {(Object.keys(DEVICES) as (keyof typeof DEVICES)[]).map((k) => { const I = DEVICES[k].icon; return <Button key={k} size="icon" variant={device === k ? 'default' : 'ghost'} className="h-8 w-8" title={DEVICES[k].label} onClick={() => setDevice(k)}><I className="h-4 w-4" /></Button>; })}
-          <span className="mx-1 h-5 w-px bg-border" />
+          {(Object.keys(DEVICES) as (keyof typeof DEVICES)[]).map((k) => { const I = DEVICES[k].icon; return <Button key={k} size="icon" variant={device === k ? 'default' : 'ghost'} className={k === 'tablet' ? 'hidden h-8 w-8 sm:inline-flex' : 'h-8 w-8'} title={DEVICES[k].label} onClick={() => setDevice(k)}><I className="h-4 w-4" /></Button>; })}
+          <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
           <Button size="icon" variant="ghost" className="h-8 w-8" onClick={undo} disabled={!h.past.length} title="Undo (Ctrl+Z)"><Undo2 className="h-4 w-4" /></Button>
           <Button size="icon" variant="ghost" className="h-8 w-8" onClick={redo} disabled={!h.future.length} title="Redo"><Redo2 className="h-4 w-4" /></Button>
         </div>
         <Button size="sm" variant="outline" asChild className="hidden sm:inline-flex"><a href={`${getPublicOrigin()}/lp/${meta.slug}`} target="_blank" rel="noreferrer"><Eye className="mr-1 h-4 w-4" />View</a></Button>
-        <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate(undefined)}>{save.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Save{dirty ? ' •' : ''}</Button>
+        <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate(undefined)}>{save.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="h-4 w-4 sm:mr-1" />}<span className="sr-only sm:not-sr-only">Save</span>{dirty ? ' •' : ''}</Button>
         <Button size="icon" variant="ghost" className="h-8 w-8" title="Version history" onClick={() => setHistoryOpen(true)}><HistoryIcon className="h-4 w-4" /></Button>
         {canManage && (meta.status === 'published' || meta.status === 'scheduled'
-          ? <Button size="sm" disabled={save.isPending} variant="secondary" onClick={() => save.mutate({ status: 'draft', publish_at: null })}><EyeOff className="mr-1 h-4 w-4" />{meta.status === 'scheduled' ? 'Cancel schedule' : 'Unpublish'}</Button>
+          ? <Button size="sm" disabled={save.isPending} variant="secondary" onClick={() => save.mutate({ status: 'draft', publish_at: null })}><EyeOff className="h-4 w-4 sm:mr-1" /><span className="sr-only sm:not-sr-only">{meta.status === 'scheduled' ? 'Cancel schedule' : 'Unpublish'}</span></Button>
           : <Button size="sm" disabled={save.isPending} onClick={() => setPublishOpen(true)}>Publish</Button>)}
       </div>
 

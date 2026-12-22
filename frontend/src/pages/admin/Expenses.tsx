@@ -92,7 +92,7 @@ const ExpenseForm = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="expense_date">Date *</Label>
           <Input
@@ -183,7 +183,7 @@ const ExpenseForm = ({
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="reference">Reference / Receipt #</Label>
           <Input
@@ -315,7 +315,7 @@ const ExpensesPage = () => {
       </AdminPageHeader>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3 mb-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 mb-6">
         <Card className="bg-gradient-to-r from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900 border-orange-200">
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">

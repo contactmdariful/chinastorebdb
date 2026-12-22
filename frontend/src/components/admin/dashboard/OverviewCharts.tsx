@@ -125,7 +125,7 @@ export function OrdersOverviewDonut({ data, loading, periodLabel }: Props) {
 
 export default function OverviewCharts(props: Props) {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <SalesRevenueChart {...props} />
       <OrdersOverviewDonut {...props} />
     </div>

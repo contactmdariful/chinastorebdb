@@ -371,7 +371,7 @@ const Inventory = () => {
                 </Card>
 
                 {/* Phones and narrow screens: one card per product. */}
-                <div className="grid gap-3 md:grid-cols-2 min-[1180px]:hidden">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[1180px]:hidden">
                   {shown.map((r) => (
                     <Card key={r.variant_id}>
                       <CardContent className="flex h-full flex-col gap-2 p-3">

@@ -125,7 +125,7 @@ export default function PaymentGatewaySettings() {
                 </div>
                 <Switch checked={s.sandbox !== false} onCheckedChange={(v) => set(p.id, 'sandbox', v)} />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {p.fields.map((f) => (
                   <div key={f.key} className="space-y-1">
                     <Label htmlFor={`${p.id}-${f.key}`}>{f.label}</Label>
