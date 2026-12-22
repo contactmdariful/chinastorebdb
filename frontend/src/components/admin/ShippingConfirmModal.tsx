@@ -22,7 +22,7 @@ import { Order } from '@/types/database';
 import { courierOpsActive } from '@/lib/lifecycleFeature';
 import { fetchCodBreakdown } from '@/lib/courierOps';
 import CourierLocationPicker from '@/components/admin/CourierLocationPicker';
-import { courierProvider } from '@/lib/couriers';
+import { courierProvider, isLocationRequired } from '@/lib/couriers';
 
 interface ShippingConfirmModalProps {
   open: boolean;
@@ -86,9 +86,9 @@ const ShippingConfirmModal = ({
   const handleConfirm = async () => {
     if (!order || busy) return;
     const courier = couriers?.find(c => c.id === selectedCourier);
-    const missing = provider?.locations.find((l) => l.required && !location[l.key]);
+    const missing = provider?.locations.find((l) => isLocationRequired(l, location) && !location[l.key]);
     if (missing) {
-      setSendError(`${missing.label} বাছাই করুন`);
+      setSendError(missing.requiredWith ? `${missing.label} বাছাই করুন, অথবা City খালি রাখুন` : `${missing.label} বাছাই করুন`);
       return;
     }
     setSending(true);

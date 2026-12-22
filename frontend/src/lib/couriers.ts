@@ -12,6 +12,8 @@ export interface LocationLevel {
   key: string;
   label: string;
   required: boolean;
+  /** becomes required once this other level is chosen */
+  requiredWith?: string;
 }
 
 export interface CourierProvider {
@@ -54,7 +56,7 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
     hasStore: true,
     locations: [
       { key: 'city_id', label: 'City', required: false },
-      { key: 'zone_id', label: 'Zone', required: false },
+      { key: 'zone_id', label: 'Zone', required: false, requiredWith: 'city_id' },
       { key: 'area_id', label: 'Area', required: false },
     ],
     webhook: true,
@@ -79,7 +81,7 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
     hasStore: true,
     locations: [
       { key: 'city_id', label: 'City', required: false },
-      { key: 'zone_id', label: 'Zone', required: false },
+      { key: 'zone_id', label: 'Zone', required: false, requiredWith: 'city_id' },
       { key: 'area_id', label: 'Area', required: false },
     ],
     webhook: true,
@@ -116,6 +118,9 @@ export const COURIER_PROVIDERS: CourierProvider[] = [
     guide: 'eCourier থেকে API Key, API Secret, User ID নিন। এদের webhook নেই; স্ট্যাটাস প্রতি ৩০ মিনিটে নিজে থেকে আপডেট হয়।',
   },
 ];
+
+export const isLocationRequired = (level: LocationLevel, chosen: Record<string, string>) =>
+  level.required || (!!level.requiredWith && !!chosen[level.requiredWith]);
 
 export const courierProvider = (code?: string | null) =>
   COURIER_PROVIDERS.find((p) => p.code === (code ?? '').toLowerCase());

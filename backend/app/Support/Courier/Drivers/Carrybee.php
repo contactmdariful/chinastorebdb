@@ -38,8 +38,10 @@ final class Carrybee extends Driver
             'product_description' => mb_substr((string) $p['description'], 0, 254),
             'special_instruction' => mb_substr((string) ($p['special_instruction'] ?? ''), 0, 254),
         ];
+        // A city goes only with its zone; with neither Carrybee reads the place from the address.
+        $placed = self::loc($p, 'city_id') !== '' && self::loc($p, 'zone_id') !== '';
         foreach (['city_id', 'zone_id', 'area_id'] as $k) {
-            if (self::loc($p, $k) !== '') {
+            if ($placed && self::loc($p, $k) !== '') {
                 $body[$k] = (int) self::loc($p, $k);
             }
         }
