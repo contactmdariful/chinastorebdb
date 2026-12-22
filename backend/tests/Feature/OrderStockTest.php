@@ -73,7 +73,8 @@ class OrderStockTest extends TestCase
         $this->patchJson("/rest/v1/orders?id=eq.$b", ['status' => 'cancelled'], $h)->assertNoContent();
         $this->assertSame(9, $this->stock());
         $this->assertNotNull(DB::table('orders')->where('id', $b)->value('stock_released_at'));
-        $this->assertSame('order_cancelled', DB::table('stock_adjustments')->where('variant_id', $this->variant)->value('reason'));
+        // the warehouse count never changed, so there is no history row
+        $this->assertSame(0, DB::table('stock_adjustments')->count());
 
         // courier pickup: nothing changes in stock (already off the sellable count), the unit is no longer held
         $this->patchJson("/rest/v1/orders?id=eq.$a", ['status' => 'shipped'], $h)->assertNoContent();
@@ -84,6 +85,48 @@ class OrderStockTest extends TestCase
         // cancelled after pickup: no stock back here (receive-return does that)
         $this->patchJson("/rest/v1/orders?id=eq.$a", ['status' => 'cancelled'], $h)->assertNoContent();
         $this->assertSame(9, $this->stock());
+    }
+
+    public function test_shipping_is_the_only_thing_that_lowers_warehouse_stock(): void
+    {
+        $h = $this->staff('staff');
+        $a = $this->order(['status' => 'pending'], 2); // 8 to sell + 2 reserved = 10 in the warehouse
+        $row = fn () => $this->postJson('/rest/v1/rpc/admin_inventory', [], $h)->assertOk()->json('variants.0');
+
+        foreach (['pending', 'confirmed'] as $status) {
+            DB::table('orders')->where('id', $a)->update(['status' => $status]);
+            $this->assertSame([10, 2, 8], [$row()['on_hand'], $row()['reserved'], $row()['available']]);
+        }
+        $this->patchJson("/rest/v1/orders?id=eq.$a", ['status' => 'shipped'], $h)->assertNoContent();
+        $this->assertSame([8, 0, 8, 2], [$row()['on_hand'], $row()['reserved'], $row()['available'], $row()['in_courier']]);
+
+        // returned: nothing moves until the parcel is received
+        $this->patchJson("/rest/v1/orders?id=eq.$a", ['status' => 'returned'], $h)->assertNoContent();
+        $this->assertSame([8, 2], [$row()['on_hand'], $row()['returning']]);
+        $item = DB::table('order_items')->where('order_id', $a)->value('id');
+        $this->postJson('/rest/v1/rpc/staff_receive_return', ['_order_id' => $a, '_items' => [['order_item_id' => $item, 'good_qty' => 1, 'damaged_qty' => 1]]], $h)->assertOk();
+        $this->assertSame([9, 0, 1], [$row()['on_hand'], $row()['returning'], $row()['damaged']]);
+        $moves = $this->postJson('/rest/v1/rpc/admin_stock_movements', ['_variant_id' => $this->variant], $h)->assertOk()->json();
+        $this->assertEqualsCanonicalizing([['shipped', -2], ['returned', 1]], array_map(fn ($m) => [$m['reason'], $m['adjustment']], $moves));
+    }
+
+    public function test_adjust_counts_warehouse_units_and_trash_frees_the_reservation(): void
+    {
+        $h = $this->staff('staff');
+        $a = $this->order(['status' => 'confirmed'], 2);
+        $adjust = fn (string $mode, int $qty) => $this->postJson('/rest/v1/rpc/admin_adjust_stock',
+            ['_variant_id' => $this->variant, '_mode' => $mode, '_quantity' => $qty, '_reason' => 'correction'], $h);
+
+        $adjust('set', 20)->assertOk()->assertJson(['on_hand' => 20, 'change' => 10]);
+        $this->assertSame(18, $this->stock());
+        $adjust('subtract', 21)->assertStatus(400);
+        $adjust('add', 5)->assertOk()->assertJson(['on_hand' => 25]);
+
+        $this->patchJson("/rest/v1/orders?id=eq.$a", ['is_deleted' => true], $h)->assertNoContent();
+        $this->assertSame(25, $this->stock());
+        $this->patchJson("/rest/v1/orders?id=eq.$a", ['is_deleted' => false], $h)->assertNoContent();
+        $this->assertSame(23, $this->stock());
+        $this->assertNull(DB::table('orders')->where('id', $a)->value('stock_released_at'));
     }
 
     public function test_incomplete_order_cancel_changes_no_stock(): void

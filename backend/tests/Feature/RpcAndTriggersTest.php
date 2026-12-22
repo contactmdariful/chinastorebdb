@@ -264,15 +264,10 @@ class RpcAndTriggersTest extends TestCase
         $b = $this->order(['status' => 'partial_delivered', 'consignment_id' => '778', 'cod_collected' => 200]);
         DB::table('order_items')->insert(['id' => (string) Str::uuid(), 'order_id' => $b, 'product_id' => $this->prod, 'product_name' => 'Rack', 'product_price' => 2999, 'quantity' => 1, 'total' => 2999]);
         $r = \App\Support\Courier\CourierDb::returnSignal($b, 'received', 'polling', 'x');
-        $this->assertSame(['applied', 'partial_delivered', 1], [$r['result'], $r['status'], $r['restocked']]);
-        $this->assertSame(12, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
+        // the courier's word is not a receipt: nothing is restocked until staff receive it
+        $this->assertSame(['applied', 'partial_delivered', 0], [$r['result'], $r['status'], $r['restocked']]);
+        $this->assertSame(11, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
+        $this->assertSame('expected', DB::table('orders')->where('id', $b)->value('return_status'));
         $this->assertSame('partial_delivered', DB::table('orders')->where('id', $b)->value('status'));
-
-        // Cash larger than a unit: the courier data cannot tell which units came back, so nothing is touched.
-        $c = $this->order(['status' => 'partial_delivered', 'consignment_id' => '779', 'cod_collected' => 4000]);
-        DB::table('order_items')->insert(['id' => (string) Str::uuid(), 'order_id' => $c, 'product_id' => $this->prod, 'product_name' => 'Rack', 'product_price' => 3000, 'quantity' => 3, 'total' => 9000]);
-        $r = \App\Support\Courier\CourierDb::returnSignal($c, 'received', 'polling', 'x');
-        $this->assertSame(['ignored', 'needs_item_choice'], [$r['result'], $r['reason']]);
-        $this->assertSame(12, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
     }
 }

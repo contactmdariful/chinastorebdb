@@ -70,9 +70,9 @@ export interface ActionContext { lifecycle: boolean; courierOps: boolean; canEdi
  * Cancelled after courier handover (has a consignment), or Returned but not yet inspected.
  * staff_receive_return restocks the good items once; a Partial Delivered order stays Partial Delivered (its cash is income), others become Returned.
  */
-export function canReceiveReturn(o: { status: string; consignment_id?: string | null; return_status?: string | null }): boolean {
+export function canReceiveReturn(o: { status: string; consignment_id?: string | null; return_status?: string | null; stock_out_at?: string | null; stock_released_at?: string | null }): boolean {
   if (o.return_status === 'inspected') return false;
-  return o.status === 'partial_delivered' || o.status === 'returned' || (o.status === 'cancelled' && !!o.consignment_id);
+  return o.status === 'partial_delivered' || o.status === 'returned' || (o.status === 'cancelled' && !o.stock_released_at && (!!o.consignment_id || !!o.stock_out_at));
 }
 
 /** Only actions valid for the order's current state. Empty for closed orders or read-only staff. */

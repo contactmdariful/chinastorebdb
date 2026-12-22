@@ -68,6 +68,8 @@ const ReturnInspectionCard = ({ orderId, items, status, total = 0, collected = n
     qc.invalidateQueries({ queryKey: ['order', orderId] });
     qc.invalidateQueries({ queryKey: ['admin-orders'] });
     qc.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
+    qc.invalidateQueries({ queryKey: ['admin-inventory'] });
+    qc.invalidateQueries({ queryKey: ['stock-movements'] });
   };
 
   return (

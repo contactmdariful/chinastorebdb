@@ -2,7 +2,6 @@
 
 namespace App\Support\Courier;
 
-use App\Support\Orders\OrderStock;
 use App\Support\Db\Rows;
 use App\Support\Rest\Hooks\OrderTriggers;
 use App\Support\Rest\Hooks\WriteHooks;
@@ -180,8 +179,8 @@ final class CourierDb
     }
 
     /**
-     * courier_return_signal(): "expected" marks the return as on its way; "received" sets Returned and
-     * restocks every item as good, once (return_status 'inspected' blocks repeats).
+     * courier_return_signal(): "expected" marks the return as on its way; "received" sets Returned (stock
+     * waits for staff to receive the parcel; return_status 'inspected' blocks repeats).
      */
     public static function returnSignal(string $orderId, string $signal, string $source, ?string $note): array
     {
@@ -213,52 +212,21 @@ final class CourierDb
                     return ['result' => 'applied', 'signal' => 'expected', 'status' => $o->status];
                 }
 
-                if ($o->status === 'partial_delivered') {
-                    // Which units stayed with the customer is not in the courier's data: restock only when the cash proves nothing was sold.
-                    if (! OrderStock::partialAllBack($o, DB::table('order_items')->where('order_id', $orderId)->get(['quantity', 'total']))) {
-                        return ['result' => 'ignored', 'reason' => 'needs_item_choice', 'status' => $o->status];
-                    }
-                } elseif ($o->status !== 'returned') {
+                // The courier saying "returned to merchant" is not our receipt: stock comes back only when staff press
+                // Return Received. The order is marked Returned and waits in that queue.
+                if ($o->status === 'cancelled') {
                     Rows::updateOne('orders', (array) $o, ['status' => 'returned']);
                 }
-                $restocked = 0;
-                foreach (DB::table('order_items')->where('order_id', $orderId)->orderBy('created_at')->orderBy('id')->get() as $oi) {
-                    if (DB::table('return_inspections')->where('order_item_id', $oi->id)->exists()) {
-                        continue;
-                    }
-                    $vid = null;
-                    if ($oi->quantity > 0) {
-                        $v = DB::table('product_variants as pv')->leftJoin('colors as c', 'c.id', '=', 'pv.color_id')->leftJoin('sizes as s', 's.id', '=', 'pv.size_id')
-                            ->where('pv.product_id', $oi->product_id)
-                            ->where(fn ($q) => $q->where(fn ($x) => $x->whereNull('pv.color_id')->whereRaw('? is null', [$oi->color]))
-                                ->orWhereRaw('lower(c.name) = lower(?)', [$oi->color])->orWhereNull('pv.color_id'))
-                            ->where(fn ($q) => $q->whereRaw("coalesce(?, '') = ''", [$oi->size])->orWhere('s.name', $oi->size)->orWhereNull('pv.size_id'))
-                            ->orderByRaw('(lower(c.name) = lower(?)) is null, (lower(c.name) = lower(?)) desc', [$oi->color, $oi->color])->orderBy('pv.created_at')
-                            ->lockForUpdate()->first(['pv.id', 'pv.stock']);
-                        if ($v) {
-                            $vid = $v->id;
-                            DB::table('stock_adjustments')->insert(['id' => (string) Str::uuid(), 'variant_id' => $v->id, 'product_id' => $oi->product_id,
-                                'previous_stock' => $v->stock, 'new_stock' => $v->stock + $oi->quantity, 'adjustment' => $oi->quantity, 'reason' => 'returned',
-                                'notes' => 'Courier confirmed return, order '.$orderId, 'adjusted_by' => null]);
-                            DB::table('product_variants')->where('id', $v->id)->increment('stock', $oi->quantity);
-                            $restocked += $oi->quantity;
-                        }
-                    }
-                    DB::table('return_inspections')->insert(['id' => (string) Str::uuid(), 'order_id' => $orderId, 'order_item_id' => $oi->id,
-                        'good_qty' => $oi->quantity, 'damaged_qty' => 0, 'note' => 'Auto: courier confirmed return received',
-                        'restocked' => (int) ($vid !== null), 'inspected_by' => null]);
+                if ($o->return_status !== 'expected') {
+                    Rows::updateOne('orders', (array) DB::table('orders')->where('id', $orderId)->first(), ['return_status' => 'expected']);
+                } elseif ($o->status !== 'cancelled') {
+                    return ['result' => 'duplicate', 'status' => $o->status];
                 }
-                if ($restocked > 0) {
-                    WriteHooks::afterUpdate('product_variants', [], []); // stock changed: bump the storefront revision
-                    WriteHooks::afterWrite('product_variants');
-                }
-                $now = (array) DB::table('orders')->where('id', $orderId)->first();
-                Rows::updateOne('orders', $now, ['return_status' => 'inspected']);
                 WriteHooks::afterWrite('orders');
-                OrderTriggers::event($orderId, 'return_received', null, null, null, 'courier', null,
-                    ['via' => $source, 'previous_status' => $o->status, 'restocked' => $restocked, 'note' => $note300]);
+                OrderTriggers::event($orderId, 'return_expected', null, null, null, 'courier', null,
+                    ['via' => $source, 'arrived' => true, 'note' => $note300]);
 
-                return ['result' => 'applied', 'signal' => 'received', 'status' => $o->status === 'partial_delivered' ? 'partial_delivered' : 'returned', 'previous_status' => $o->status, 'restocked' => $restocked];
+                return ['result' => 'applied', 'signal' => 'received', 'status' => $o->status === 'cancelled' ? 'returned' : $o->status, 'previous_status' => $o->status, 'restocked' => 0];
             });
         } catch (\Throwable $e) {
             Log::error('COURIER_RETURN_SIGNAL', ['error' => $e->getMessage()]);

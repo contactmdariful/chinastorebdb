@@ -176,12 +176,13 @@ class CourierSyncTest extends TestCase
         $r = $this->postJson('/functions/v1/sync-courier-status', ['order_ids' => [$partial, $cancelled]])->assertOk();
         $this->assertSame(['checked' => 2, 'expected' => 1, 'received' => 1, 'errors' => 0], $r->json('returns'));
         $this->assertSame(['partial_delivered', 'expected'], array_values((array) DB::table('orders')->where('id', $partial)->first(['status', 'return_status'])));
-        $this->assertSame(['returned', 'inspected'], array_values((array) DB::table('orders')->where('id', $cancelled)->first(['status', 'return_status'])));
-        $this->assertSame(5, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock')); // 2 restocked once
-        $this->assertSame(1, DB::table('return_inspections')->where('order_id', $cancelled)->count());
+        // back at the merchant per the courier: Returned, but stock waits until staff receive the parcel
+        $this->assertSame(['returned', 'expected'], array_values((array) DB::table('orders')->where('id', $cancelled)->first(['status', 'return_status'])));
+        $this->assertSame(3, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
+        $this->assertSame(0, DB::table('return_inspections')->where('order_id', $cancelled)->count());
         $this->assertSame('duplicate', CourierDb::returnSignal($cancelled, 'received', 'polling', 'again')['result']);
-        $this->assertSame(5, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
-        $this->assertTrue(DB::table('order_events')->where('order_id', $cancelled)->where('event_type', 'return_received')->exists());
+        $this->assertSame(3, (int) DB::table('product_variants')->where('id', $this->variant)->value('stock'));
+        $this->assertTrue(DB::table('order_events')->where('order_id', $cancelled)->where('event_type', 'return_expected')->exists());
     }
 
     public function test_steadfast_webhook_auth_status_and_tracking_updates(): void

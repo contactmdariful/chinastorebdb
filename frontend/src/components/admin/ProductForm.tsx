@@ -788,7 +788,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         {variants.length === 0 ? (
           <div className="border rounded-lg p-4 space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="simple_stock">Stock Quantity (স্টক সংখ্যা)</Label>
+              <Label htmlFor="simple_stock">বিক্রিযোগ্য স্টক (অপেক্ষমাণ অর্ডার বাদে)</Label>
               <Input
                 id="simple_stock"
                 type="number"

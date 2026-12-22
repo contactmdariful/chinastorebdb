@@ -362,25 +362,7 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
     refetchOrderItems();
   };
 
-  // Helper: find matching variant by product_id + size name + optional color
-  const findVariant = async (productId: string, sizeName: string, colorName?: string | null) => {
-    let query = supabase
-      .from('product_variants')
-      .select('id, stock, size:sizes(name), color:colors(name)')
-      .eq('product_id', productId);
-
-    const { data: variants } = await query;
-    if (!variants || variants.length === 0) return null;
-
-    // Match by size name and optionally color name
-    return (variants as any[]).find((v: any) => {
-      const sizeMatch = v.size?.name === sizeName;
-      if (colorName) return sizeMatch && v.color?.name === colorName;
-      return sizeMatch;
-    }) || null;
-  };
-
-  // Remove order item with stock restoration
+  // Remove an item: the server frees its stock and recalculates the totals.
   const handleRemoveItem = async (item: OrderItemWithImage) => {
     if (!orderItems || orderItems.length <= 1) {
       toast({
@@ -394,37 +376,8 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
     setRemovingItemId(item.id);
 
     try {
-      // 1. Restore stock in product_variants
-      const variant = await findVariant(item.product_id, item.size, (item as any).color);
-      if (variant) {
-        await supabase
-          .from('product_variants')
-          .update({ stock: variant.stock + item.quantity })
-          .eq('id', variant.id);
-      }
-
-      // 2. Delete the order item
-      const { error: deleteError } = await supabase
-        .from('order_items')
-        .delete()
-        .eq('id', item.id);
-
-      if (deleteError) throw deleteError;
-
-      // 3. Recalculate order totals
-      const remainingItems = orderItems.filter(i => i.id !== item.id);
-      const newSubtotal = remainingItems.reduce((sum, i) => sum + Number(i.total), 0);
-      const newTotal = newSubtotal + Number(order.shipping_cost) - Number(order.discount_amount || 0);
-
-      const { error: updateError } = await supabase
-        .from('orders')
-        .update({
-          subtotal: newSubtotal,
-          total: Math.max(0, newTotal),
-        })
-        .eq('id', order.id);
-
-      if (updateError) throw updateError;
+      const { error } = await supabase.rpc('admin_remove_order_item' as never, { _item_id: item.id } as never);
+      if (error) throw error;
 
       toast({
         title: 'Item removed',
