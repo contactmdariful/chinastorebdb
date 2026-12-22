@@ -61,6 +61,14 @@ describe('browser WebP preparation', () => {
     expect(revoke).toHaveBeenCalledWith('blob:new-upload');
   });
 
+  it('keeps a GIF as it is when animation is wanted, so it still moves', async () => {
+    const { draw } = mockBrowserImage();
+    const gif = new File(['GIF89a'], 'move.gif', { type: 'image/gif' });
+    expect(await prepareImageUpload(gif, { keepAnimation: true })).toBe(gif);
+    expect(draw).not.toHaveBeenCalled();
+    expect((await prepareImageUpload(gif)).type).toBe('image/webp');
+  });
+
   it('rejects undecodable files instead of uploading uncompressed originals', async () => {
     const { encode, revoke } = mockBrowserImage({ decodeFails: true });
     await expect(prepareImageUpload(new File(['broken'], 'broken.png', { type: 'image/png' }))).rejects.toThrow('Unable to read image');

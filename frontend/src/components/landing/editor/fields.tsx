@@ -26,9 +26,9 @@ export function ImageField({ value, onChange, compact }: { value: string; onChan
     if (!file) return;
     setBusy(true);
     try {
-      const img = await prepareImageUpload(file);
-      const name = `landing/${Date.now()}-${Math.random().toString(36).slice(2)}.webp`;
-      const { error } = await supabase.storage.from('product-images').upload(name, img, { cacheControl: PUBLIC_IMAGE_CACHE_CONTROL, contentType: 'image/webp' });
+      const img = await prepareImageUpload(file, { keepAnimation: true });
+      const name = `landing/${Date.now()}-${Math.random().toString(36).slice(2)}.${img.type.split('/')[1]}`;
+      const { error } = await supabase.storage.from('product-images').upload(name, img, { cacheControl: PUBLIC_IMAGE_CACHE_CONTROL, contentType: img.type });
       if (error) throw error;
       onChange(supabase.storage.from('product-images').getPublicUrl(name).data.publicUrl);
     } catch (e: any) { toast.error(e.message || 'Upload failed'); } finally { setBusy(false); if (input.current) input.current.value = ''; }

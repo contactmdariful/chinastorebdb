@@ -129,12 +129,12 @@ const MediaLibraryModal = ({
           continue;
         }
 
-        const uploadImage = await prepareImageUpload(file);
-        const name = `${Date.now()}-${Math.random().toString(36).substring(2)}.webp`;
+        const uploadImage = await prepareImageUpload(file, { keepAnimation: true });
+        const name = `${Date.now()}-${Math.random().toString(36).substring(2)}.${uploadImage.type.split('/')[1]}`;
 
         const { error } = await supabase.storage.from(activeBucket).upload(name, uploadImage, {
           cacheControl: PUBLIC_IMAGE_CACHE_CONTROL,
-          contentType: 'image/webp',
+          contentType: uploadImage.type,
         });
         if (error) {
           toast.error(`Failed: ${file.name}`);
