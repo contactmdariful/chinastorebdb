@@ -1,7 +1,7 @@
 /** Inventory page numbers. "on_hand" is what is in the warehouse; it drops only when a parcel is shipped. */
 export interface InventoryRow {
   variant_id: string; product_id: string; name: string; sku: string | null; size: string | null; color: string | null; hex: string | null;
-  cost: number | null; available: number; reserved: number; on_hand: number; in_courier: number; returning: number; damaged: number;
+  cost: number | null; available: number; reserved: number; pending: number; confirmed: number; on_hand: number; in_courier: number; returning: number; damaged: number;
 }
 
 export interface ReturnRow {
@@ -30,7 +30,7 @@ export function matchesStock(r: InventoryRow, filter: StockFilter, search: strin
 export function totals(rows: InventoryRow[]) {
   const sum = (f: (r: InventoryRow) => number) => rows.reduce((n, r) => n + f(r), 0);
   return {
-    onHand: sum((r) => r.on_hand), reserved: sum((r) => r.reserved), inCourier: sum((r) => r.in_courier), returning: sum((r) => r.returning),
+    onHand: sum((r) => r.on_hand), reserved: sum((r) => r.reserved), pending: sum((r) => r.pending), confirmed: sum((r) => r.confirmed), inCourier: sum((r) => r.in_courier), returning: sum((r) => r.returning),
     value: sum((r) => Math.max(0, r.on_hand) * (r.cost ?? 0)), noCost: rows.filter((r) => r.cost === null).length,
     out: rows.filter((r) => r.available <= 0).length, low: rows.filter((r) => r.available > 0 && r.available <= LOW_STOCK).length,
     // damaged is counted per product, so take it once per product

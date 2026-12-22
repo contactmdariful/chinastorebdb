@@ -175,10 +175,18 @@ const Customers = () => {
     },
   });
 
+  // Orders are never deleted for good from here (their items hold stock and money records).
+  const assertNoOrders = async (customerIds: string[]) => {
+    const { data, error } = await supabase.from('orders').select('id').in('customer_id', customerIds).limit(1);
+    if (error) throw error;
+    if (data?.length) throw new Error('এই কাস্টমারের অর্ডার আছে, তাই স্থায়ীভাবে মোছা যাবে না');
+  };
+
   const [permanentDeleteId, setPermanentDeleteId] = useState<string | null>(null);
 
   const permanentDeleteMutation = useMutation({
     mutationFn: async (customerId: string) => {
+      await assertNoOrders([customerId]);
       // First permanently delete related order items
       const { data: orders } = await supabase
         .from('orders')
@@ -249,6 +257,7 @@ const Customers = () => {
 
   const bulkPermanentDeleteMutation = useMutation({
     mutationFn: async (customerIds: string[]) => {
+      await assertNoOrders(customerIds);
       if (customerIds.length === 0) return;
 
       // Fetch every order tied to these customers in ONE call

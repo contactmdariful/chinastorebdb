@@ -62,7 +62,7 @@ return [
     'couriers' => $staffAll,
     // Orders are never removed: "delete" in the admin moves them to Trash (is_deleted). Items stay with them.
     'orders' => $staffAll + ['no_delete' => true],
-    'order_items' => $staffAll,
+    'order_items' => $staffAll + ['no_delete' => true],
     'order_events' => ['read' => 'staff', 'write' => 'none'],
     'order_advance_payments' => $staffAll,
     'payments' => $staffAll,

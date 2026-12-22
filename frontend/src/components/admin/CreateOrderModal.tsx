@@ -195,6 +195,8 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
           discount_note: discountNote.trim() || null,
           notes: notes.trim() || null,
           status: 'pending',
+          // Nothing reserved yet: admin_reserve_order_stock reserves every line at once and clears this.
+          stock_released_at: new Date().toISOString(),
           fb_click_id: fbClickId.trim() || null,
           fb_source: fbSource || null,
           fbp: fbp.trim() || null,
@@ -220,10 +222,13 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
             cost_price: item.product.cost_price || null,
           });
         if (itemError) throw itemError;
+      }
 
-        // Reserve the units (one locked step on the server).
-        const { error: stockError } = await supabase.rpc('admin_reserve_stock' as never, { _variant_id: item.variant.id, _quantity: item.quantity } as never);
-        if (stockError) throw stockError;
+      const { error: stockError } = await supabase.rpc('admin_reserve_order_stock' as never, { _order_id: order.id } as never);
+      if (stockError) {
+        // Not enough stock: the half-made order goes to Trash (it reserves nothing).
+        await supabase.from('orders').update({ is_deleted: true }).eq('id', order.id);
+        throw stockError;
       }
 
       await supabase
