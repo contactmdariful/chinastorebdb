@@ -321,6 +321,41 @@ final class CourierWebhook extends EdgeFunction
         return is_scalar($v) ? trim((string) $v) : '';
     }
 
+    /** @return array{0: string, 1: string, 2: string} bearer, X-Api-Key, ?token= */
+    private function steadfastTokens(Request $request): array
+    {
+        $bearer = trim(preg_replace('/^Bearer\s+/i', '', (string) $request->header('authorization')));
+        $q = $request->query('token');
+
+        return [$bearer, trim((string) $request->header('x-api-key')), is_string($q) ? trim($q) : ''];
+    }
+
+    /** Where a rejected Steadfast token came from and what it matched — never the token itself. */
+    private function authHint(Request $request, ?string $apiKey, ?string $secret): string
+    {
+        if (! $secret) {
+            return 'no_secret_saved';
+        }
+        [$bearer, $header, $query] = $this->steadfastTokens($request);
+        $token = $bearer ?: ($header ?: $query);
+        if ($token === '') {
+            return 'no_token';
+        }
+        if ($apiKey && self::safeEqual($token, $apiKey)) {
+            return 'token_is_api_key';
+        }
+        if (str_starts_with($token, 'eyJ') || str_starts_with($token, 'sb_publishable_')) {
+            return 'token_is_site_key';
+        }
+
+        return 'token_mismatch';
+    }
+
+    private static function safeEqual(string $a, string $b): bool
+    {
+        return $a !== '' && $b !== '' && strlen($a) === strlen($b) && hash_equals($a, $b);
+    }
+
     /**
      * The charge the courier actually took and the cash it collected, when its message carries them.
      * Kept on the order for profit; a payment statement or a staff entry is never overwritten.
