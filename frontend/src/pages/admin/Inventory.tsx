@@ -116,6 +116,31 @@ const OrdersDialog = ({ row, kind, onClose }: { row: InventoryRow; kind: ListKin
   );
 };
 
+const SHORT: Record<ListKind, string> = { confirmed: 'কনফার্ম বাকি', pending: 'পেন্ডিং বাকি', in_courier: 'ইন ট্রানজিট', returning: 'রিটার্ন আসছে' };
+
+const See = ({ n, onClick, label }: { n: number; onClick: () => void; label: string }) => (
+  <button type="button" disabled={!n} onClick={onClick} aria-label={`${label} দেখুন`}
+    className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 disabled:text-muted-foreground/40 disabled:hover:bg-transparent">
+    দেখুন
+  </button>
+);
+
+const StockBadge = ({ available }: { available: number }) =>
+  available <= 0 ? <Badge variant="destructive">বিক্রিযোগ্য শেষ</Badge>
+    : available <= LOW_STOCK ? <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Low</Badge> : null;
+
+const ProductName = ({ r }: { r: InventoryRow }) => (
+  <div className="min-w-0">
+    <div className="font-medium leading-snug break-words">{r.name}</div>
+    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground empty:hidden">
+      {r.sku && <span>{r.sku}</span>}
+      {r.hex && <span className="h-3 w-3 rounded-full border" style={{ backgroundColor: r.hex }} />}
+      {variantLabel(r) && <span>{variantLabel(r)}</span>}
+      <StockBadge available={r.available} />
+    </div>
+  </div>
+);
+
 const Inventory = () => {
   const [viewing, setViewing] = useState<{ row: InventoryRow; kind: ListKind } | null>(null);
   const [search, setSearch] = useState('');
@@ -158,7 +183,7 @@ const Inventory = () => {
       for (const key of ['admin-inventory', 'stock-movements', 'admin-low-stock', 'inventory-stock-analytics']) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
-      toast({ title: 'স্টক আপডেট হয়েছে', description: `গুদামে এখন ${out.on_hand}টি` });
+      toast({ title: 'স্টক আপডেট হয়েছে', description: `স্টকে এখন ${out.on_hand}টি` });
       setAdjust(null);
     },
     onError: (error) => toast({ title: 'স্টক আপডেট হয়নি', description: error.message, variant: 'destructive' }),
@@ -215,64 +240,87 @@ const Inventory = () => {
   const after = adjust ? (adjust.mode === 'add' ? adjust.row.on_hand + qty : adjust.mode === 'subtract' ? adjust.row.on_hand - qty : qty) : 0;
   const valid = value !== '' && Number.isInteger(qty) && qty >= 0 && (adjust?.mode === 'set' || qty > 0) && after >= 0;
 
-  const stats: [string, string | number, string?][] = [
-    ['স্টকে আছে', sum.onHand, `${rows.length} SKU`],
-    ['কনফার্ম, শিপ বাকি', sum.confirmed, 'স্টকের ভেতরেই'],
-    ['পেন্ডিং, শিপ বাকি', sum.pending, 'স্টকের ভেতরেই'],
-    ['ইন ট্রানজিট', sum.inCourier, 'Delivery বাকি'],
-    ['রিটার্ন রিসিভ বাকি', sum.returning, `${returns.length}টি অর্ডার`],
-    ['স্টকের ক্রয়মূল্য', `৳${Math.round(sum.value).toLocaleString('en-US')}`, sum.noCost ? `${sum.noCost}টির ক্রয়মূল্য নেই` : 'গুদামের মাল'],
-    ['বিক্রিযোগ্য শেষ', sum.out, `কম (≤${LOW_STOCK}): ${sum.low}`],
-    ['নষ্ট রিটার্ন', sum.damaged, 'স্টকে যোগ হয়নি'],
+  const pipeline: [string, number, string][] = [
+    [SHORT.confirmed, sum.confirmed, 'স্টকের ভেতরেই'],
+    [SHORT.pending, sum.pending, 'স্টকের ভেতরেই'],
+    [SHORT.in_courier, sum.inCourier, 'ডেলিভারি বাকি'],
+    [SHORT.returning, sum.returning, 'রিসিভ বাকি'],
+  ];
+  const facts: [string, string | number, string?][] = [
+    ['ক্রয়মূল্য', `৳${Math.round(sum.value).toLocaleString('en-US')}`, sum.noCost ? `${sum.noCost}টির দাম নেই` : undefined],
+    ['বিক্রিযোগ্য শেষ', sum.out],
+    [`কম (≤${LOW_STOCK})`, sum.low],
+    ['নষ্ট রিটার্ন', sum.damaged],
+  ];
+
+  const actions = (r: InventoryRow) => [
+    { label: 'স্টক ইন', title: 'Stock in', icon: <Plus className="h-4 w-4 text-green-600" />, run: () => open(r, 'add'), off: false },
+    { label: 'স্টক আউট', title: 'Stock out', icon: <Minus className="h-4 w-4 text-red-600" />, run: () => open(r, 'subtract'), off: r.on_hand <= 0 },
+    { label: 'গুনে ঠিক', title: 'Set counted stock', icon: <RefreshCw className="h-4 w-4" />, run: () => open(r, 'set'), off: false },
+    { label: 'হিস্ট্রি', title: 'History', icon: <History className="h-4 w-4" />, run: () => setHistoryOf(r), off: false },
   ];
 
   return (
     <AdminLayout>
-      <div className="space-y-5">
+      <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Inventory Management</h2>
-            <p className="text-sm text-muted-foreground">
-              অর্ডার Ship হলে তবেই স্টক কমে। রিটার্ন বা ক্যানসেলের মাল রিসিভ করলে তবেই স্টকে ফেরে।
-            </p>
+          <div className="min-w-0">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Inventory</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground">Ship হলে স্টক কমে, মাল রিসিভ করলে ফেরে।</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={exportCsv} disabled={!shown.length}><Download className="mr-2 h-4 w-4" />CSV</Button>
-            <Button variant="outline" onClick={handleSendLowStockAlert} disabled={isSendingAlert || sum.low + sum.out === 0}>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}><Download className="mr-2 h-4 w-4" />CSV</Button>
+            <Button variant="outline" size="sm" onClick={handleSendLowStockAlert} disabled={isSendingAlert || sum.low + sum.out === 0}>
               {isSendingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
-              Send Stock Alert
+              Stock Alert
             </Button>
           </div>
         </div>
 
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
-          {stats.map(([label, n, hint]) => (
-            <Card key={label}>
-              <CardContent className="p-3">
-                <div className="text-xs text-muted-foreground">{label}</div>
-                <div className="text-xl font-bold break-words">{n}</div>
-                <div className="text-[11px] text-muted-foreground">{hint}</div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-t-lg bg-border md:grid-cols-5">
+              <div className="col-span-2 flex items-center justify-between gap-2 bg-orange-50 px-4 py-3 md:col-span-1 md:block dark:bg-orange-950/30">
+                <div className="text-sm md:text-xs text-muted-foreground">স্টকে আছে</div>
+                <div className="text-2xl font-bold tabular-nums">{sum.onHand.toLocaleString('en-US')}</div>
+                <div className="text-[11px] text-muted-foreground">{rows.length} SKU</div>
+              </div>
+              {pipeline.map(([label, n, hint]) => (
+                <div key={label} className="bg-card px-4 py-3">
+                  <div className="text-xs text-muted-foreground">{label}</div>
+                  <div className="text-2xl font-bold tabular-nums">{n.toLocaleString('en-US')}</div>
+                  <div className="text-[11px] text-muted-foreground">{hint}</div>
+                </div>
+              ))}
+            </div>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-1 border-t px-4 py-2 text-sm sm:flex sm:flex-wrap">
+              {facts.map(([label, n, hint]) => (
+                <div key={label} className="flex items-baseline gap-1.5">
+                  <dt className="text-xs text-muted-foreground">{label}:</dt>
+                  <dd className="font-semibold tabular-nums">{n}</dd>
+                  {hint && <dd className="text-[11px] text-muted-foreground">({hint})</dd>}
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
 
-        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-          <TabsList className="h-auto flex-wrap justify-start">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-3">
+          <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto sm:w-auto sm:inline-flex">
             <TabsTrigger value="stock">Stock</TabsTrigger>
             <TabsTrigger value="returns">রিটার্ন রিসিভ ({returns.length})</TabsTrigger>
-            <TabsTrigger value="history">Stock History</TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
           </TabsList>
 
           <TabsContent value="stock" className="space-y-3">
             <div className="flex gap-2">
-              <div className="relative flex-1 max-w-sm">
+              <div className="relative min-w-0 flex-1 sm:max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
               </div>
               <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as StockFilter)}>
-                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-32 shrink-0 sm:w-40"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Stock</SelectItem>
                   <SelectItem value="low">Low Stock</SelectItem>
@@ -283,43 +331,82 @@ const Inventory = () => {
 
             {isLoading ? <Loader2 className="h-6 w-6 animate-spin mx-auto my-8" /> : !shown.length ? (
               <p className="text-center py-8 text-muted-foreground">No products found</p>
-            ) : shown.map((r) => (
-              <Card key={r.variant_id}>
-                <CardContent className="p-3 flex flex-col lg:flex-row lg:items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium">{r.name}</div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      {r.sku && <span>{r.sku}</span>}
-                      {r.hex && <span className="h-3 w-3 rounded-full border" style={{ backgroundColor: r.hex }} />}
-                      {variantLabel(r) && <span>{variantLabel(r)}</span>}
-                      {r.available <= 0 ? <Badge variant="destructive">বিক্রিযোগ্য শেষ</Badge>
-                        : r.available <= LOW_STOCK ? <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Low</Badge> : null}
-                    </div>
-                  </div>
-                  <div className="space-y-1 lg:w-[24rem]">
-                    <div className="flex items-baseline justify-between rounded-md bg-primary/10 px-2 py-1.5">
-                      <span className="text-sm">স্টকে আছে</span>
-                      <span className={`text-lg font-bold ${r.on_hand < 0 ? 'text-destructive' : ''}`}>{r.on_hand}</span>
-                    </div>
-                    {LISTS.map(([kind, label]) => (
-                      <div key={kind} className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-sm">
-                        <span className="flex-1">{label}</span>
-                        <span className="font-bold">{r[kind]}</span>
-                        <button type="button" className="text-primary underline disabled:opacity-40" disabled={!r[kind]}
-                          onClick={() => setViewing({ row: r, kind })}>দেখুন</button>
-                      </div>
-                    ))}
-                    <div className={`px-2 text-xs ${r.available < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>নতুন অর্ডারের জন্য খালি: {r.available}</div>
-                  </div>
-                  <div className="flex justify-end gap-1">
-                    <Button variant="outline" size="icon" title="Stock in" onClick={() => open(r, 'add')}><Plus className="h-4 w-4 text-green-600" /></Button>
-                    <Button variant="outline" size="icon" title="Stock out" disabled={r.on_hand <= 0} onClick={() => open(r, 'subtract')}><Minus className="h-4 w-4 text-red-600" /></Button>
-                    <Button variant="outline" size="icon" title="Set counted stock" onClick={() => open(r, 'set')}><RefreshCw className="h-4 w-4" /></Button>
-                    <Button variant="outline" size="icon" title="History" onClick={() => setHistoryOf(r)}><History className="h-4 w-4" /></Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+            ) : (
+              <>
+                {/* Wide screens: one row per product, numbers in columns. */}
+                <Card className="hidden overflow-x-auto min-[1180px]:block">
+                  <table className="w-full text-sm">
+                    <thead className="border-b bg-muted/60 text-xs text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-2 text-left font-medium">প্রোডাক্ট</th>
+                        <th className="px-2 py-2 text-center font-medium">স্টকে আছে</th>
+                        {LISTS.map(([kind]) => <th key={kind} className="px-2 py-2 text-center font-medium">{SHORT[kind]}</th>)}
+                        <th className="px-2 py-2 text-center font-medium">নতুন অর্ডারে খালি</th>
+                        <th className="px-3 py-2 text-right font-medium">অ্যাকশন</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {shown.map((r) => (
+                        <tr key={r.variant_id} className="hover:bg-muted/30">
+                          <td className="px-4 py-3"><ProductName r={r} /></td>
+                          <td className={`px-2 py-3 text-center text-lg font-bold tabular-nums ${r.on_hand < 0 ? 'text-destructive' : ''}`}>{r.on_hand}</td>
+                          {LISTS.map(([kind]) => (
+                            <td key={kind} className="px-2 py-2 text-center">
+                              <div className={`text-base tabular-nums ${r[kind] ? 'font-bold' : 'text-muted-foreground'}`}>{r[kind]}</div>
+                              <See n={r[kind]} label={SHORT[kind]} onClick={() => setViewing({ row: r, kind })} />
+                            </td>
+                          ))}
+                          <td className={`px-2 py-3 text-center tabular-nums ${r.available < 0 ? 'text-destructive' : ''}`}>{r.available}</td>
+                          <td className="px-3 py-3">
+                            <div className="flex justify-end gap-1">
+                              {actions(r).map((x) => (
+                                <Button key={x.title} variant="outline" size="icon" className="h-8 w-8" title={x.title} aria-label={x.title} disabled={x.off} onClick={x.run}>{x.icon}</Button>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </Card>
+
+                {/* Phones and narrow screens: one card per product. */}
+                <div className="grid gap-3 md:grid-cols-2 min-[1180px]:hidden">
+                  {shown.map((r) => (
+                    <Card key={r.variant_id}>
+                      <CardContent className="flex h-full flex-col gap-2 p-3">
+                        <ProductName r={r} />
+                        <div className="mt-auto flex items-center justify-between rounded-md bg-orange-50 px-3 py-2 dark:bg-orange-950/30">
+                          <div>
+                            <div className="text-sm">স্টকে আছে</div>
+                            <div className={`text-[11px] ${r.available < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>নতুন অর্ডারে খালি: {r.available}</div>
+                          </div>
+                          <span className={`text-2xl font-bold tabular-nums ${r.on_hand < 0 ? 'text-destructive' : ''}`}>{r.on_hand}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {LISTS.map(([kind]) => (
+                            <div key={kind} className="rounded-md border px-2.5 py-1.5">
+                              <div className="text-[11px] text-muted-foreground">{SHORT[kind]}</div>
+                              <div className="flex items-center justify-between">
+                                <span className={`text-lg tabular-nums ${r[kind] ? 'font-bold' : 'text-muted-foreground'}`}>{r[kind]}</span>
+                                <See n={r[kind]} label={SHORT[kind]} onClick={() => setViewing({ row: r, kind })} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {actions(r).map((x) => (
+                            <Button key={x.title} variant="outline" className="h-auto flex-col gap-1 px-1 py-2 text-[11px] font-normal" title={x.title} disabled={x.off} onClick={x.run}>
+                              {x.icon}{x.label}
+                            </Button>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="returns" className="space-y-3">
@@ -361,13 +448,13 @@ const Inventory = () => {
               <DialogHeader><DialogTitle>{MODE_TITLE[adjust.mode]}</DialogTitle></DialogHeader>
               <div className="rounded-lg bg-muted p-3 text-sm">
                 <div className="font-medium">{adjust.row.name} {variantLabel(adjust.row)}</div>
-                <div className="text-muted-foreground">গুদামে {adjust.row.on_hand} · অর্ডারে আটকে {adjust.row.reserved} · বিক্রিযোগ্য {adjust.row.available}</div>
+                <div className="text-muted-foreground">স্টকে আছে {adjust.row.on_hand} · অর্ডারে আটকে {adjust.row.reserved} · খালি {adjust.row.available}</div>
               </div>
               <div className="space-y-2">
-                <Label>{adjust.mode === 'set' ? 'গুদামে আসলে কয়টা আছে (গুনে লিখুন)' : 'কয়টা'}</Label>
+                <Label>{adjust.mode === 'set' ? 'স্টকে আসলে কয়টা আছে (গুনে লিখুন)' : 'কয়টা'}</Label>
                 <Input type="number" inputMode="numeric" min={0} value={value} onChange={(e) => setValue(e.target.value)} />
                 {value !== '' && <p className="text-sm text-muted-foreground">
-                  {after < 0 ? 'গুদামে এত মাল নেই' : `গুদামে হবে ${after} · বিক্রিযোগ্য ${after - adjust.row.reserved}`}
+                  {after < 0 ? 'স্টকে এত মাল নেই' : `স্টকে হবে ${after} · খালি ${after - adjust.row.reserved}`}
                 </p>}
               </div>
               <div className="space-y-2">
@@ -381,7 +468,7 @@ const Inventory = () => {
                 <Label>Note (সাপ্লায়ার, চালান ইত্যাদি)</Label>
                 <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
-              <DialogFooter>
+              <DialogFooter className="gap-2">
                 <Button variant="outline" onClick={() => setAdjust(null)}>Cancel</Button>
                 <Button onClick={() => save.mutate()} disabled={!valid || save.isPending}>{save.isPending ? 'Saving...' : 'Save'}</Button>
               </DialogFooter>
