@@ -91,7 +91,8 @@ class CourierHistoryTest extends TestCase
 
     public function test_courier_apis_then_internal_orders(): void
     {
-        DB::table('couriers')->insert(['id' => (string) Str::uuid(), 'name' => 'Pathao', 'code' => 'pathao', 'api_key' => 'P', 'api_secret' => 'S', 'is_active' => 1]);
+        DB::table('couriers')->insert(['id' => (string) Str::uuid(), 'name' => 'Pathao', 'code' => 'pathao', 'api_key' => 'P', 'api_secret' => 'S', 'is_active' => 1,
+            'settings' => json_encode(['username' => 'm@example.com', 'password' => 'pw'])]);
         DB::table('couriers')->insert(['id' => (string) Str::uuid(), 'name' => 'RedX', 'code' => 'redx', 'api_key' => 'R', 'is_active' => 1]);
         $this->replies = [
             'issue-token' => Http::response(['access_token' => 'T']),

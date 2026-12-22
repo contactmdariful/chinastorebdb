@@ -6,6 +6,7 @@ use App\Support\Courier\CourierApi;
 use App\Support\Courier\CourierDb;
 use App\Support\Courier\CourierReturn;
 use App\Support\Courier\CourierStatus;
+use App\Support\Courier\Drivers\Driver;
 use App\Support\Sms\OrderNotifier;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -15,10 +16,11 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Port of supabase/functions/courier-webhook: status pushes from Steadfast (shared secret),
- * Pathao and RedX (HMAC-SHA256). Same rules as polling (CourierDb::apply); Steadfast
- * "tracking_update" messages are stored and can move a return forward. webhook_logs never get the
- * body, headers, IP, provider text or the token — only fixed labels.
+ * Status pushes from the couriers. Each courier posts to its own address,
+ * /functions/v1/courier-webhook/{code}/{private token}; Steadfast may instead send the API Secret as a
+ * Bearer token (as before). Pathao and Carrybee also expect their secret echoed back with HTTP 202.
+ * Same rules as polling (CourierDb::apply). webhook_logs never get the body, headers, IP, provider text
+ * or a token — only fixed labels.
  */
 final class CourierWebhook extends EdgeFunction
 {
@@ -35,6 +37,11 @@ final class CourierWebhook extends EdgeFunction
 
     private const INTERNAL_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled', 'abandoned'];
 
+    /** @var array<string, string> headers the verified courier expects on every answer */
+    private array $echo = [];
+
+    private int $okStatus = 200;
+
     /** @var array{source: string, auth: string} */
     private array $log = ['source' => 'unknown', 'auth' => 'not_established'];
 
@@ -45,6 +52,18 @@ final class CourierWebhook extends EdgeFunction
     }
 
     public function handle(Request $request, string $subpath): Response
+    {
+        $this->echo = [];
+        $this->okStatus = 200;
+        $response = $this->receive($request, $subpath);
+        foreach ($this->echo as $name => $value) {
+            $response->headers->set($name, $value);
+        }
+
+        return $response;
+    }
+
+    private function receive(Request $request, string $subpath): Response
     {
         if (! $request->isMethod('POST')) {
             return $this->json(['error' => 'Method not allowed'], 405);
@@ -67,14 +86,15 @@ final class CourierWebhook extends EdgeFunction
                 return $this->json(['success' => true, 'message' => 'Webhook endpoint reachable']);
             }
 
-            $courier = $this->courier($request, $body, $subpath);
+            [$courier, $urlToken] = $this->courier($request, $body, $subpath);
             if ($courier === null) {
                 $this->writeLog(['processing_result' => 'error', 'error_message' => 'Unable to determine courier source', 'response_success' => false]);
 
                 return $this->json(['error' => 'Unable to determine courier source'], 400);
             }
-            $config = DB::table('couriers')->where('code', $courier)->where('is_active', 1)->first(['api_key', 'api_secret']);
-            $valid = $this->verify($request, $text, $courier, $config->api_secret ?? null);
+            $config = DB::table('couriers')->where('code', $courier)->where('is_active', 1)->first();
+            $driver = $config ? Driver::for($courier, $config) : null;
+            $valid = $config !== null && $this->verify($request, $courier, $config, $urlToken);
             $this->log = $valid && CourierStatus::isProvider($courier)
                 ? ['source' => $courier, 'auth' => 'verified']
                 : ['source' => 'unknown', 'auth' => $valid ? 'not_established' : 'failed'];
@@ -86,24 +106,25 @@ final class CourierWebhook extends EdgeFunction
 
                 return $this->json(['error' => 'Invalid signature'], 401);
             }
-
-            $payload = match ($courier) {
-                'pathao' => $this->pathao($body),
-                'steadfast' => $this->steadfast($body),
-                'redx' => $this->redx($body),
-                default => null,
-            };
-            if ($payload === null) {
+            if ($driver === null) {
                 $this->writeLog(['processing_result' => 'error', 'error_message' => 'Unknown courier type', 'response_success' => false]);
 
                 return $this->json(['error' => 'Unknown courier'], 400);
             }
+            $this->prepareAnswer($request, $courier, $config);
+            // Address checks the courier sends when the webhook is saved.
+            if (in_array($body['event'] ?? ($body['type'] ?? null), ['webhook_integration', 'handshake'], true)) {
+                return $this->json(['success' => true, 'message' => 'Webhook connected'], $this->okStatus);
+            }
+
+            $payload = $driver->parseWebhook($body);
 
             // Find the order by consignment id or tracking code (plain tokens only).
             $cid = self::safeRef($payload['consignment_id']);
             $tcode = self::safeRef($payload['tracking_code']);
             $order = null;
-            if ($cid !== null || $tcode !== null) {
+            $reference = self::safeRef($payload['reference']);
+            if ($cid !== null || $tcode !== null || $reference !== null) {
                 try {
                     $found = DB::table('orders')->where(function ($q) use ($cid, $tcode) {
                         if ($cid !== null) {
@@ -112,7 +133,13 @@ final class CourierWebhook extends EdgeFunction
                         if ($tcode !== null) {
                             $q->orWhere('tracking_code', $tcode);
                         }
-                    })->limit(2)->get(['id', 'status', 'order_number', 'consignment_id', 'courier_id']);
+                    })->when($cid === null && $tcode === null, fn ($q) => $q->whereRaw('1 = 0'))
+                        ->limit(2)->get(['id', 'status', 'order_number', 'consignment_id', 'courier_id']);
+                    // Our order id travels with the parcel as the courier's invoice / merchant order id.
+                    if ($found->isEmpty() && $reference !== null) {
+                        $found = DB::table('orders')->where('id', $reference)->where('courier_id', $config->id)
+                            ->limit(2)->get(['id', 'status', 'order_number', 'consignment_id', 'courier_id']);
+                    }
                 } catch (\Throwable) {
                     Log::error('COURIER_WEBHOOK_E09');
                     $this->writeLog(['status_received' => $payload['status'], 'processing_result' => 'error', 'error_message' => 'Database error', 'response_success' => false]);
@@ -124,7 +151,7 @@ final class CourierWebhook extends EdgeFunction
             if (! $order) {
                 $this->writeLog(['status_received' => $payload['status'], 'processing_result' => 'order_not_found', 'error_message' => 'Order not found', 'response_success' => true]);
 
-                return $this->json(['success' => true, 'message' => 'Order not found, webhook acknowledged', 'consignment_id' => $payload['consignment_id']]);
+                return $this->json(['success' => true, 'message' => 'Order not found, webhook acknowledged', 'consignment_id' => $payload['consignment_id']], $this->okStatus);
             }
 
             // Steadfast "tracking_update": store the message only; it never changes the order status.
@@ -148,25 +175,27 @@ final class CourierWebhook extends EdgeFunction
                     }
                 }
 
-                if ($courier === 'steadfast') {
-                    self::recordCharges($order->id, $body);
-                }
+                self::recordCharges($order->id, $payload);
 
                 return $this->json(['status' => 'success', 'message' => 'Tracking update received']);
             }
 
-            $decision = CourierStatus::applyWebhook($order->id, CourierStatus::classify($courier, $payload['status']));
+            $classified = CourierStatus::classify($courier, $payload['status']);
+            $decision = CourierStatus::applyWebhook($order->id, $classified);
             if ($decision['result'] === 'failed') {
                 Log::error('COURIER_WEBHOOK_E11');
-                $this->writeLog(['order_id' => $order->id, 'order_number' => $order->order_number, 'status_received' => $payload['status'],
+                $this->writeLog(['order_id' => $order->id, 'order_number' => $order->order_number, 'status_received' => $classified['knownStatus'],
                     'processing_result' => 'error', 'error_message' => 'Failed to update order', 'response_success' => false]);
 
                 return $this->json(['error' => 'Failed to update order', 'details' => 'Status could not be applied'], 500);
             }
             $newStatus = $decision['status'] ?? $order->status;
             $applied = $decision['result'] === 'applied';
-            if ($courier === 'steadfast') {
-                self::recordCharges($order->id, $body);
+            self::recordCharges($order->id, $payload);
+            if ($signal = CourierStatus::returnSignal($classified['rawStatus'])) {
+                if (CourierDb::returnSignal($order->id, $signal, 'webhook', $courier.': '.$classified['rawStatus'])['result'] === 'failed') {
+                    Log::error('COURIER_WEBHOOK_E14');
+                }
             }
 
             // Only a status the database actually applied is announced; duplicates/stale/ignored never notify.
@@ -177,13 +206,13 @@ final class CourierWebhook extends EdgeFunction
                     Log::error('COURIER_WEBHOOK_E12');
                 }
             }
-            $this->writeLog(['order_id' => $order->id, 'order_number' => $order->order_number, 'status_received' => $payload['status'],
+            $this->writeLog(['order_id' => $order->id, 'order_number' => $order->order_number, 'status_received' => $classified['knownStatus'],
                 'status_mapped' => $newStatus, 'processing_result' => $applied ? 'success' : 'no_change', 'response_success' => true,
-                'delivery_charge' => is_numeric($body['delivery_charge'] ?? null) ? round((float) $body['delivery_charge'], 2) : null]);
+                'delivery_charge' => $payload['charge']]);
 
             return $this->json(['success' => true, 'order_id' => $order->id, 'order_number' => $order->order_number,
                 'previous_status' => $order->status, 'new_status' => $newStatus, 'courier_status' => $payload['status'],
-                'status_result' => $decision['result']]);
+                'status_result' => $decision['result']], $this->okStatus);
         } catch (\Throwable $e) {
             Log::error('COURIER_WEBHOOK_E13', ['error' => $e->getMessage()]);
             $this->writeLog(['processing_result' => 'error', 'error_message' => 'Internal server error', 'response_success' => false]);
@@ -194,66 +223,72 @@ final class CourierWebhook extends EdgeFunction
 
     // --- which courier, and is it really them -------------------------------------------------------
 
-    private function courier(Request $request, array $body, string $subpath): ?string
+    /** @return array{0: ?string, 1: string} courier code and the token from the address */
+    private function courier(Request $request, array $body, string $subpath): array
     {
-        foreach (['pathao', 'steadfast', 'redx'] as $c) {
-            if ($request->header("x-$c-signature")) {
-                return $c;
+        $q = $request->query('token');
+        $parts = array_values(array_filter(explode('/', $subpath), fn ($p) => $p !== ''));
+        foreach ($parts as $i => $part) {
+            if (CourierStatus::isProvider(strtolower($part))) {
+                return [strtolower($part), (string) ($parts[$i + 1] ?? (is_string($q) ? $q : ''))];
             }
         }
-        $parts = explode('/', $subpath === '' ? 'courier-webhook' : $subpath);
-        $last = end($parts);
-        if (in_array($last, ['pathao', 'steadfast', 'redx'], true)) {
-            return $last;
-        }
+        $token = is_string($q) ? $q : '';
         if (! empty($body['courier'])) {
-            return mb_strtolower(CourierApi::js($body['courier']));
+            return [mb_strtolower(CourierApi::js($body['courier'])), $token];
         }
-        if (! empty($body['source'])) {
-            return mb_strtolower(CourierApi::js($body['source']));
-        }
-        if (! empty($body['consignment_id']) && ! empty($body['merchant_order_id'])) {
-            return 'pathao';
-        }
-        if (! empty($body['cn_id']) || ! empty($body['consignment_id'])) {
-            return 'steadfast';
-        }
-        if (! empty($body['parcel']) || ! empty($body['tracking_id'])) {
-            return 'redx';
+        // The address without a courier name is the Steadfast one set up earlier.
+        if (! empty($body['notification_type']) || ! empty($body['cn_id']) || ! empty($body['consignment_id'])) {
+            return ['steadfast', $token];
         }
 
-        return null;
+        return [null, $token];
     }
 
-    private function verify(Request $request, string $body, string $courier, ?string $secret): bool
+    private function verify(Request $request, string $courier, object $config, string $urlToken): bool
     {
-        if (! $secret) {
-            Log::error('COURIER_WEBHOOK_E01');
-
-            return false;
+        if (self::safeEqual($urlToken, (string) ($config->webhook_token ?? ''))) {
+            return true;
         }
-        // Steadfast webhooks are unsigned: a shared secret via Bearer, X-Api-Key or ?token=.
-        if ($courier === 'steadfast') {
-            foreach ($this->steadfastTokens($request) as $t) {
-                if (self::safeEqual($t, $secret)) {
-                    return true;
-                }
-            }
-            Log::error('COURIER_WEBHOOK_E02');
-
-            return false;
-        }
-        // Pathao / RedX: HMAC-SHA256 of the raw body.
-        $sig = $request->header("x-$courier-signature") ?: $request->header('x-webhook-signature');
-        if (! $sig) {
+        if ($courier !== 'steadfast') {
             Log::error('COURIER_WEBHOOK_E03');
 
             return false;
         }
-        $pos = strpos($sig, 'sha256=');
-        $given = $pos === false ? $sig : substr_replace($sig, '', $pos, 7);
+        // Steadfast webhooks are unsigned: a shared secret via Bearer, X-Api-Key or ?token=.
+        $secret = (string) ($config->api_secret ?? '');
+        if ($secret === '') {
+            Log::error('COURIER_WEBHOOK_E01');
 
-        return self::safeEqual(hash_hmac('sha256', $body, $secret), $given);
+            return false;
+        }
+        foreach ($this->steadfastTokens($request) as $t) {
+            if (self::safeEqual($t, $secret)) {
+                return true;
+            }
+        }
+        Log::error('COURIER_WEBHOOK_E02');
+
+        return false;
+    }
+
+    /** Pathao and Carrybee accept an answer only with their secret echoed back and status 202. */
+    private function prepareAnswer(Request $request, string $courier, object $config): void
+    {
+        [$incoming, $answer] = match ($courier) {
+            'pathao' => ['X-Pathao-Signature', 'X-Pathao-Merchant-Webhook-Integration-Secret'],
+            'carrybee' => ['X-CB-Webhook-Integration-Header', 'X-CB-Webhook-Integration-Header'],
+            default => [null, null],
+        };
+        if ($incoming === null) {
+            return;
+        }
+        $this->okStatus = 202;
+        $settings = json_decode((string) ($config->settings ?? ''), true);
+        $secret = trim((string) (($settings['webhook_secret'] ?? '') ?: $request->header($incoming)));
+        if ($secret !== '' && preg_match('/^[\x21-\x7E]{1,200}$/', $secret)) {
+            $this->echo[$answer] = $secret;
+        }
     }
 
     /** @return array{0: string, 1: string, 2: string} bearer, X-Api-Key, ?token= */
@@ -292,14 +327,13 @@ final class CourierWebhook extends EdgeFunction
     }
 
     /**
-     * Steadfast's delivery message carries the charge it actually took (after weighing) and the cash it
-     * collected. Kept on the order for profit; a payment statement or a staff entry is never overwritten.
+     * The charge the courier actually took and the cash it collected, when its message carries them.
+     * Kept on the order for profit; a payment statement or a staff entry is never overwritten.
      */
-    private static function recordCharges(string $orderId, array $b): void
+    private static function recordCharges(string $orderId, array $payload): void
     {
-        $num = fn ($v) => is_numeric($v) && (float) $v >= 0 && (float) $v < 1000000 ? round((float) $v, 2) : null;
-        $charge = $num($b['delivery_charge'] ?? null);
-        $cod = $num($b['cod_amount'] ?? null);
+        $charge = $payload['charge'];
+        $cod = $payload['cod'];
         if ($charge === null && $cod === null) {
             return;
         }
@@ -319,43 +353,6 @@ final class CourierWebhook extends EdgeFunction
         } catch (\Throwable) {
             Log::error('COURIER_WEBHOOK_E15');
         }
-    }
-
-    // --- payloads ----------------------------------------------------------------------------------
-
-    /** JavaScript String(a || b || …). */
-    private static function first(mixed ...$v): string
-    {
-        foreach ($v as $x) {
-            if (! ($x === null || $x === false || $x === '' || $x === 0 || $x === 0.0 || (is_float($x) && is_nan($x)))) {
-                return CourierApi::js($x);
-            }
-        }
-
-        return '';
-    }
-
-    private function pathao(array $b): array
-    {
-        return ['consignment_id' => self::first($b['consignment_id'] ?? null, $b['order_id'] ?? null),
-            'tracking_code' => self::first($b['tracking_code'] ?? null, $b['invoice'] ?? null),
-            'status' => self::first($b['status'] ?? null, $b['delivery_status'] ?? null)];
-    }
-
-    private function steadfast(array $b): array
-    {
-        return ['consignment_id' => self::first($b['consignment_id'] ?? null, $b['cn_id'] ?? null),
-            'tracking_code' => self::first($b['tracking_code'] ?? null, $b['invoice'] ?? null),
-            'status' => self::first($b['status'] ?? null, $b['delivery_status'] ?? null)];
-    }
-
-    private function redx(array $b): array
-    {
-        $p = ! empty($b['parcel']) && is_array($b['parcel']) ? $b['parcel'] : $b;
-
-        return ['consignment_id' => self::first($p['tracking_id'] ?? null, $p['parcel_id'] ?? null, $b['tracking_id'] ?? null),
-            'tracking_code' => self::first($p['tracking_id'] ?? null, $b['tracking_id'] ?? null),
-            'status' => self::first($p['status'] ?? null, $b['status'] ?? null, $p['parcel_status'] ?? null)];
     }
 
     private static function safeRef(string $v): ?string

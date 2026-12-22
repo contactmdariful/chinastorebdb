@@ -426,7 +426,9 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
+          settings: Json | null
           updated_at: string
+          webhook_token: string | null
         }
         Insert: {
           api_key?: string | null
@@ -436,7 +438,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
+          settings?: Json | null
           updated_at?: string
+          webhook_token?: string | null
         }
         Update: {
           api_key?: string | null
@@ -446,7 +450,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
+          settings?: Json | null
           updated_at?: string
+          webhook_token?: string | null
         }
         Relationships: []
       }

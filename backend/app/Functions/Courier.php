@@ -2,7 +2,7 @@
 
 namespace App\Functions;
 
-use App\Support\Courier\CourierApi;
+use App\Support\Courier\Drivers\Driver;
 use App\Support\Db\Rows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,16 +49,10 @@ final class Courier extends EdgeFunction
                 return $this->track($this->body($request));
             }
             if ($action === 'get-areas' && $request->isMethod('GET')) {
-                $code = $request->query('courier');
-                if (! $code) {
-                    return $this->json(['error' => 'Courier code required'], 400);
-                }
-                $courier = DB::table('couriers')->where('code', strtolower((string) $code))->where('is_active', 1)->first();
-                if (! $courier) {
-                    return $this->json(['error' => "Courier $code not found or inactive"], 404);
-                }
-
-                return $this->json(['success' => true, 'areas' => [], 'message' => 'Area fetching for specific courier not yet implemented']);
+                return $this->areas($request);
+            }
+            if ($action === 'test' && $request->isMethod('POST')) {
+                return $this->test($this->body($request));
             }
 
             return $this->json(['error' => 'Invalid action'], 400);
@@ -98,20 +92,29 @@ final class Courier extends EdgeFunction
         if (! $courier) {
             return $this->json(['error' => "Courier $code not found or inactive"], 404);
         }
-        $config = ['api_key' => $courier->api_key, 'api_secret' => $courier->api_secret];
-        $result = match (strtolower($code)) {
-            'pathao' => CourierApi::createPathao($config, $body),
-            'steadfast' => CourierApi::createSteadfast($config, $body),
-            'redx' => CourierApi::createRedx($config, $body),
-            default => null,
-        };
-        if ($result === null) {
+        $driver = Driver::for($code, $courier);
+        if ($driver === null) {
             return $this->json(['error' => "Unsupported courier: $code"], 400);
         }
+        $items = is_string($orderId) ? DB::table('order_items')->where('order_id', $orderId)->get(['product_name', 'quantity']) : collect();
+        $body['order_number'] = is_string($orderId) ? DB::table('orders')->where('id', $orderId)->value('order_number') : null;
+        $body['quantity'] = max(1, (int) $items->sum('quantity'));
+        $body['description'] = mb_substr($items->map(fn ($i) => $i->product_name.' x'.$i->quantity)->implode(', '), 0, 250) ?: 'ChinaStoreBD Items';
+        $body['location'] = is_array($body['location'] ?? null) ? $body['location'] : [];
+        $body['order_id'] = $orderId;
+        foreach (['recipient_name', 'recipient_phone', 'recipient_address', 'amount_to_collect'] as $k) {
+            $body[$k] ??= null;
+        }
+        $result = $driver->create($body);
 
         try {
-            Rows::update('orders', ['id' => $orderId], ['courier_id' => $courier->id, 'consignment_id' => $result['consignment_id'],
-                'tracking_code' => $result['tracking_code'], 'status' => 'shipped']);
+            $changes = ['courier_id' => $courier->id, 'consignment_id' => $result['consignment_id'],
+                'tracking_code' => $result['tracking_code'], 'status' => 'shipped'];
+            if (isset($result['delivery_fee'])) {
+                $changes['courier_charge'] = $result['delivery_fee'];
+                $changes['courier_charge_source'] = 'webhook';
+            }
+            Rows::update('orders', ['id' => $orderId], $changes);
         } catch (\Throwable $e) {
             Log::error('COURIER_E02', ['error' => $e->getMessage()]); // the parcel is booked; report it anyway
         }
@@ -127,21 +130,54 @@ final class Courier extends EdgeFunction
         if (! $courier) {
             return $this->json(['error' => "Courier $code not found"], 404);
         }
-        $config = ['api_key' => $courier->api_key, 'api_secret' => $courier->api_secret];
-        $consignmentId = $body['consignment_id'] ?? null;
-        $trackingCode = $body['tracking_code'] ?? null;
-        $id = (string) ($consignmentId ?: ($trackingCode ?: ''));
-        $result = match (strtolower($code)) {
-            'pathao' => CourierApi::trackPathao($config, $id),
-            'steadfast' => CourierApi::trackSteadfast($config, $id, $trackingCode ?: null),
-            'redx' => CourierApi::trackRedx($config, $id),
-            default => null,
-        };
-        if ($result === null) {
+        $driver = Driver::for($code, $courier);
+        if ($driver === null) {
             return $this->json(['error' => "Unsupported courier: $code"], 400);
         }
+        $consignmentId = (string) (($body['consignment_id'] ?? null) ?: (($body['tracking_code'] ?? null) ?: ''));
+        $tracking = (string) ($body['tracking_code'] ?? '');
+        $order = DB::table('orders')->where('courier_id', $courier->id)->where('consignment_id', $consignmentId)->first(['id', 'order_number']);
+        $result = $driver->status(['id' => $order->id ?? $consignmentId, 'order_number' => $order->order_number ?? null,
+            'consignment_id' => $consignmentId, 'tracking_code' => $tracking ?: null]);
 
         return $this->json(['success' => true, 'status' => $result['status'], 'details' => $result['details'], 'courier' => $code]);
+    }
+
+    /** Delivery places for the booking screen (?courier=&level=&city_id=…). */
+    private function areas(Request $request): Response
+    {
+        $code = $request->query('courier');
+        if (! is_string($code) || $code === '') {
+            return $this->json(['error' => 'Courier code required'], 400);
+        }
+        $courier = DB::table('couriers')->where('code', strtolower($code))->where('is_active', 1)->first();
+        if (! $courier) {
+            return $this->json(['error' => "Courier $code not found or inactive"], 404);
+        }
+        $params = array_filter($request->query(), 'is_string');
+        $areas = Driver::for($code, $courier)?->locations((string) ($params['level'] ?? ''), $params) ?? [];
+
+        return $this->json(['success' => true, 'areas' => $areas]);
+    }
+
+    /** Checks credentials typed in the settings form (saved or not) and returns the pickup stores. */
+    private function test(array $body): Response
+    {
+        $driver = Driver::for($this->code($body), (object) [
+            'api_key' => is_string($body['api_key'] ?? null) ? $body['api_key'] : null,
+            'api_secret' => is_string($body['api_secret'] ?? null) ? $body['api_secret'] : null,
+            'settings' => is_array($body['settings'] ?? null) ? $body['settings'] : [],
+        ]);
+        if ($driver === null) {
+            return $this->json(['success' => false, 'error' => 'Unsupported courier'], 400);
+        }
+        try {
+            $driver->ready();
+
+            return $this->json(['success' => true, 'stores' => $driver->test()]);
+        } catch (\Throwable $e) {
+            return $this->json(['success' => false, 'error' => $e->getMessage()]);
+        }
     }
 
     private function body(Request $request): array

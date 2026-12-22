@@ -1832,7 +1832,7 @@ const Orders = () => {
         onOpenChange={(open) => !open && setShippingConfirmOrder(null)}
         order={shippingConfirmOrder}
         isLoading={updateStatusMutation.isPending}
-        onConfirm={async (orderId, courierId, courierCode, trackingCode) => {
+        onConfirm={async (orderId, courierId, courierCode, trackingCode, location) => {
           try {
             // If courier is selected with a code, call the courier edge function to create consignment
             if (courierId && courierCode) {
@@ -1861,6 +1861,7 @@ const Orders = () => {
                     recipient_phone: order.customer_phone,
                     recipient_address: order.customer_address,
                     amount_to_collect: order.total,
+                    ...(location ? { location } : {}),
                   }),
                 }
               );
