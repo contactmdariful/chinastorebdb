@@ -181,7 +181,7 @@ function LandingView({ slug }: { slug: string }) {
       ) : (
         <p className="p-8 text-center">This page uses an old format. Open it in the editor and re-create it from a template.</p>
       )}
-      {chosen && barVisible && theme && (settings?.stickyBar?.enabled ?? true) && (
+      {chosen && barVisible && theme && (settings?.stickyBar?.enabled ?? false) && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 p-3 shadow-[0_-4px_20px_rgba(0,0,0,.12)] backdrop-blur md:hidden" style={theme.font === 'lalsalu' ? { fontFamily: "'Lal Salu','Hind Siliguri',sans-serif" } : undefined}>
           {simpleBar ? (
             // With several packages one price would mislead: the buyer compares them in the order form.
@@ -208,7 +208,7 @@ function LandingView({ slug }: { slug: string }) {
         </div>
       )}
       {!(settings?.floating && (settings.floating.whatsapp || settings.floating.call)) && <Suspense fallback={null}><SiteChatButton /></Suspense>}
-      <FloatingContact settings={settings} lift={!!(chosen && barVisible && theme && (settings?.stickyBar?.enabled ?? true))} />
+      <FloatingContact settings={settings} lift={!!(chosen && barVisible && theme && (settings?.stickyBar?.enabled ?? false))} />
     </div>
   );
 }
