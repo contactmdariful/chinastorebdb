@@ -12,6 +12,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -146,6 +147,7 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
   const [draftRestored, setDraftRestored] = useState(false);
   const [payMethod, setPayMethod] = useState('cod');
   const [district, setDistrict] = useState<string | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [orderBlockError, setOrderBlockError] = useState<{ code: string; message: string; earliest_retry_at?: string; time_window_hours?: number; max_orders?: number } | null>(null);
   const [showOrderLimitModal, setShowOrderLimitModal] = useState(false);
   const [initiateCheckoutFired, setInitiateCheckoutFired] = useState(false);
@@ -464,13 +466,20 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
                           </FormItem>
                         )} />
 
-                        <FormField control={form.control} name="notes" render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel>নোট (যদি থাকে)</FormLabel>
-                            <FormControl><Textarea rows={2} maxLength={250} className="min-h-[64px] text-base" placeholder="যেমন: অমুক তারিখের মধ্যে ডেলিভারি দিলে ভালো হয়" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )} />
+                        {/* Optional note: closed until the customer switches it on; switching off clears it. */}
+                        <FormField control={form.control} name="notes" render={({ field }) => {
+                          const open = noteOpen || !!field.value;
+                          return (
+                            <FormItem className="space-y-2">
+                              <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 text-sm text-muted-foreground">
+                                <span>নোট দিতে চান? (ঐচ্ছিক)</span>
+                                <Switch checked={open} onCheckedChange={(v) => { setNoteOpen(v); if (!v) field.onChange(''); }} aria-label="নোট দিতে চান" />
+                              </label>
+                              {open && <FormControl><Textarea rows={2} maxLength={250} className="min-h-[64px] text-base" placeholder="যেমন: অমুক তারিখের মধ্যে ডেলিভারি দিলে ভালো হয়" {...field} /></FormControl>}
+                              <FormMessage />
+                            </FormItem>
+                          );
+                        }} />
 
                         <DistrictPicker value={district} disabled={submitting} onChange={(d) => { setDistrict(d); setShippingZone(zoneForDistrict(d)); setShippingZoneError(false); }} />
 
