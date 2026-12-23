@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import AbTests from '@/components/landing/editor/AbTests';
 import { Loader2 } from 'lucide-react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
@@ -42,6 +43,7 @@ export default function LandingPerformance() {
               </table>
             </CardContent></Card>
           )}
+          <AbTests rows={rows} />
           <p className="mt-3 text-xs text-muted-foreground">The 7, 30 and 90 day views use the daily visit log; “All time” also includes older visits.</p>
         </>
       )}

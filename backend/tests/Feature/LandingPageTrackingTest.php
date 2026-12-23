@@ -98,6 +98,25 @@ class LandingPageTrackingTest extends TestCase
         $this->assertStringNotContainsString('rel="canonical" href="https://zabely.com/" ', $html);
     }
 
+    public function test_ab_test_sends_its_share_of_visitors_to_page_b_and_keeps_them_there(): void
+    {
+        $id = (string) DB::table('products')->where('slug', 'shoe-rack')->value('id');
+        $this->page('rack', 'published', $id);
+        $this->page('rack-b', 'published', $id);
+        DB::table('landing_pages')->where('slug', 'rack')->update(['ab_slug' => 'rack-b', 'ab_share' => 100, 'ab_started_at' => '2026-12-24 00:00:00']);
+        $r = $this->get('/lp/rack?fbclid=abc&utm_source=fb');
+        $r->assertRedirect('/lp/rack-b?fbclid=abc&utm_source=fb');
+        $cookie = collect($r->headers->getCookies())->first(fn ($c) => str_starts_with($c->getName(), 'zb_ab_'));
+        $this->assertSame('b', $cookie->getValue());
+        // a visitor already on side A stays on A, even at 100%
+        $this->withUnencryptedCookie($cookie->getName(), 'a')->get('/lp/rack')->assertOk();
+        // the owner can look at page A itself
+        $this->get('/lp/rack?ab=off')->assertOk();
+        // page B not live: nobody is sent there
+        DB::table('landing_pages')->where('slug', 'rack-b')->update(['status' => 'draft']);
+        $this->get('/lp/rack')->assertOk();
+    }
+
     public function test_draft_landing_page_data_is_not_written_into_the_html(): void
     {
         $this->page('draft', 'draft', null);

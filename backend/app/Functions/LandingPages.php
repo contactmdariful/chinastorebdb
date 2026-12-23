@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  *  - public:  get (live page by slug, plus its product and the public settings), home (the page chosen for "/"),
  *             view (count a visit)
  *  - landing.view:   list, load, revisions, revision, blocks_list, stats, settings_get
- *  - landing.manage: save, home_set, delete (to trash), restore, purge, duplicate, block_save, block_delete, settings_save
+ *  - landing.manage: save, home_set, delete (to trash), restore, purge, duplicate, block_save, block_delete, settings_save, ab_save
  * A page is live when it is published, or scheduled and its time has come. Trashed pages are never live.
  * A page is a list of blocks (content JSON) or pasted HTML. Nothing here touches orders, tracking or the product itself.
  */
@@ -47,7 +47,7 @@ final class LandingPages extends EdgeFunction
             if ($deny = $this->denyUnlessStaff($request)) {
                 return $deny;
             }
-            $manage = ['save', 'delete', 'restore', 'purge', 'duplicate', 'home_set', 'block_save', 'block_delete', 'settings_save'];
+            $manage = ['save', 'delete', 'restore', 'purge', 'duplicate', 'home_set', 'block_save', 'block_delete', 'settings_save', 'ab_save'];
             $need = in_array($action, $manage, true) ? 'landing.manage' : 'landing.view';
             if (! $request->user()->access()->can($need)) {
                 return $this->json(['error' => 'You do not have permission for this'], 403);
@@ -71,6 +71,7 @@ final class LandingPages extends EdgeFunction
                 'stats' => $this->stats((int) ($b['days'] ?? 30)),
                 'settings_get' => $this->json(['settings' => $this->settings()]),
                 'settings_save' => $this->settingsSave($b),
+                'ab_save' => $this->abSave((string) ($b['id'] ?? ''), (string) ($b['ab_slug'] ?? ''), (int) ($b['ab_share'] ?? 50)),
                 default => $this->json(['error' => 'Invalid action'], 400),
             };
         } catch (\Throwable $e) {
@@ -234,6 +235,10 @@ final class LandingPages extends EdgeFunction
             'publish_at' => $p->publish_at ? str_replace(' ', 'T', $p->publish_at).'Z' : null,
             'deleted_at' => $p->deleted_at ?? null, 'live' => self::isLive($p),
         ];
+        if (! $full) {
+            $out['ab_slug'] = $p->ab_slug ?? null;
+            $out['ab_share'] = (int) ($p->ab_share ?? 50);
+        }
         if ($full) {
             $c = $p->content;
             $out['content'] = is_string($c) ? (json_decode($c, true) ?: new \stdClass) : ($c ?? new \stdClass);
@@ -426,6 +431,50 @@ final class LandingPages extends EdgeFunction
      * Per page: visits and orders in the last N days (0 = all time).
      * An order belongs to a page when it was placed on it (orders.landing_slug) or, for older orders, the address it came from is that page's /lp/<slug>.
      */
+    /**
+     * Starts, changes or stops (empty slug) an A/B test on page `id`: `share` % of its new visitors see page `slug`.
+     * The other page must exist, not be in the trash, not be this page, and not run a test of its own.
+     */
+    private function abSave(string $id, string $slug, int $share): Response
+    {
+        $p = DB::table('landing_pages')->where('id', $id)->whereNull('deleted_at')->first();
+        if (! $p) {
+            return $this->json(['error' => 'Page not found'], 404);
+        }
+        if ($slug === '') {
+            DB::table('landing_pages')->where('id', $id)->update(['ab_slug' => null, 'ab_started_at' => null]);
+
+            return $this->json(['ok' => true]);
+        }
+        $b = DB::table('landing_pages')->where('slug', $slug)->whereNull('deleted_at')->first();
+        if (! $b || $b->id === $p->id) {
+            return $this->json(['error' => 'Choose another page to test against'], 422);
+        }
+        if (! empty($b->ab_slug)) {
+            return $this->json(['error' => 'That page runs its own test; stop it first'], 422);
+        }
+        if (DB::table('landing_pages')->where('ab_slug', $p->slug)->whereNull('deleted_at')->exists()) {
+            return $this->json(['error' => 'This page is already the second page of another test'], 422);
+        }
+        $share = max(10, min(90, $share));
+        $restart = ($p->ab_slug ?? null) !== $slug;
+        DB::table('landing_pages')->where('id', $id)->update(['ab_slug' => $slug, 'ab_share' => $share]
+            + ($restart ? ['ab_started_at' => now('UTC')->format('Y-m-d H:i:s')] : []));
+
+        return $this->json(['ok' => true]);
+    }
+
+    /** For /lp/{slug}: the page this visitor is sent to by a running test, or null to show the page itself. */
+    public static function abTarget(object $page): ?string
+    {
+        if (empty($page->ab_slug) || ! self::isLive($page)) {
+            return null;
+        }
+        $b = DB::table('landing_pages')->where('slug', $page->ab_slug)->whereNull('deleted_at')->first();
+
+        return $b && self::isLive($b) ? (string) $b->slug : null;
+    }
+
     private function stats(int $days): Response
     {
         $days = max(0, min(365, $days));
@@ -450,6 +499,7 @@ final class LandingPages extends EdgeFunction
                 'id' => $p->id, 'title' => $p->title, 'slug' => $p->slug, 'live' => self::isLive($p), 'views' => $views,
                 'orders' => $all, 'cancelled' => $cancelled, 'delivered' => $delivered, 'revenue' => round($revenue, 2),
                 'conversion' => $views > 0 ? round($all / $views * 100, 2) : null,
+                'ab_slug' => $p->ab_slug ?? null, 'ab_share' => (int) ($p->ab_share ?? 50), 'ab_started_at' => $p->ab_started_at ?? null,
             ];
         }
 

@@ -18,7 +18,7 @@ export interface LandingSettings {
 }
 export interface LandingRevision { id: string; title: string; status: string; created_at: string; by: string | null }
 export interface LandingBlock { id: string; name: string; section: any; created_at: string }
-export interface LandingStat { id: string; title: string; slug: string; live: boolean; views: number; orders: number; cancelled: number; delivered: number; revenue: number; conversion: number | null }
+export interface LandingStat { id: string; title: string; slug: string; live: boolean; views: number; orders: number; cancelled: number; delivered: number; revenue: number; conversion: number | null; ab_slug?: string | null; ab_share?: number; ab_started_at?: string | null }
 
 export interface LandingProduct {
   id: string; slug: string | null; name_en: string; price: number; compare_price: number | null;
@@ -55,6 +55,8 @@ export const landingApi = {
   saveBlock: (name: string, section: unknown) => call<{ blocks: LandingBlock[] }>({ action: 'block_save', name, section }),
   deleteBlock: (id: string) => call<{ blocks: LandingBlock[] }>({ action: 'block_delete', id }),
   stats: (days: number) => call<{ days: number; pages: LandingStat[] }>({ action: 'stats', days }),
+  /** Start / change an A/B test (`ab_share` % of visitors see `ab_slug`), or stop it with an empty slug. */
+  abSave: (id: string, ab_slug: string, ab_share: number) => call<{ ok: boolean }>({ action: 'ab_save', id, ab_slug, ab_share }),
   settings: () => call<{ settings: LandingSettings }>({ action: 'settings_get' }),
   saveSettings: (settings: LandingSettings) => call<{ settings: LandingSettings }>({ action: 'settings_save', settings }),
 };

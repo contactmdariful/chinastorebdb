@@ -40,8 +40,26 @@ class LandingPageController extends Controller
             abort(404);
         }
         $html = $shell;
+        $abCookie = null;
         try {
             $page = $slug !== null ? DB::table('landing_pages')->where('slug', $slug)->first() : null;
+            // A/B test: each visitor is put on one side once (cookie) and stays there. ?ab=off shows this page itself.
+            if ($page && request()->query('ab') !== 'off' && ($target = LandingPages::abTarget($page))) {
+                $name = 'zb_ab_'.substr(md5($slug.'|'.$target.'|'.($page->ab_started_at ?? '')), 0, 10);
+                $side = request()->cookie($name);
+                if ($side !== 'a' && $side !== 'b') {
+                    $side = random_int(1, 100) <= (int) ($page->ab_share ?? 50) ? 'b' : 'a';
+                }
+                $abCookie = \Symfony\Component\HttpFoundation\Cookie::create($name, $side, time() + 60 * 86400, '/', null, request()->isSecure(), true, false, 'lax');
+                if ($side === 'b') {
+                    $qs = request()->getQueryString();
+                    $to = '/lp/'.rawurlencode($target).($qs ? '?'.$qs : '');
+                    $r = redirect($to, 302)->withHeaders(['Cache-Control' => 'no-store']);
+                    $r->headers->setCookie($abCookie);
+
+                    return $this->withClickCookie($r);
+                }
+            }
             $view = null;
             if ($page && LandingPages::isLive($page) && $page->product_id) {
                 $p = DB::table('products')->where('id', $page->product_id)->first(['id', 'name_en', 'price']);
@@ -58,7 +76,12 @@ class LandingPageController extends Controller
             $html = $shell;
         }
 
-        return $this->withClickCookie(response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache']));
+        $res = response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => $abCookie ? 'no-store' : 'no-cache']);
+        if ($abCookie) {
+            $res->headers->setCookie($abCookie);
+        }
+
+        return $this->withClickCookie($res);
     }
 
     /**
@@ -104,8 +127,9 @@ class LandingPageController extends Controller
     {
         $page = $data['page'] ?? [];
         $e = fn (string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $origin = rtrim((string) config('app.url', 'https://zabely.com'), '/');
-        $url = $origin.'/lp/'.rawurlencode($slug);
+        $origin = rtrim((string) config('app.url'), '/');
+        // The page shown on "/" keeps the bare domain as its own address.
+        $url = empty($data['home']) ? $origin.'/lp/'.rawurlencode($slug) : $origin.'/';
         $title = trim((string) ($page['seo_title'] ?: ($page['title'] ?? '')));
         $desc = mb_substr(trim(preg_replace('/\s+/', ' ', (string) ($page['seo_description'] ?? ''))), 0, 300);
         $img = (string) (($page['og_image'] ?? '') ?: ($data['settings']['defaultOg'] ?? ''));
