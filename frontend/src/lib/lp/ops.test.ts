@@ -70,7 +70,7 @@ describe('landing ops', () => {
     c = patchStyleFor(c, id, { size: undefined }, 'tablet'); expect(effectiveStyle(st(), 'tablet').size).toBe(50);
   });
   it('every widget type can be created and has the data its renderer needs', () => {
-    for (const t of ['heading','text','image','video','button','icon-box','icon-list','gallery','review','faq','price','countdown','badge','spacer','divider','compare','checkout','html','slider','reviews','marquee','stockbar','table','pricetiles','cards','matrix'] as const) {
+    for (const t of ['heading','text','image','video','button','icon-box','icon-list','gallery','review','faq','price','countdown','badge','spacer','divider','compare','checkout','html','slider','reviews','marquee','stockbar','table','pricetiles','cards','matrix','counter','steps','tabs','popup','vreviews'] as const) {
       const w = newWidget(t); expect(w.type).toBe(t); expect(w.id).toBeTruthy();
     }
     const sl = newWidget('slider'); expect(sl.style.cols).toBe(3); expect(sl.style.m?.cols).toBe(1);

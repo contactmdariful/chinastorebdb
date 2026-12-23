@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+import { FONT_OPTIONS } from '@/lib/lp/fonts';
 import { useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, Plus, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -55,6 +57,7 @@ function WidgetContent({ w, theme, setProp }: { w: Widget; theme: LandingTheme; 
       {p.hl && <div className="flex items-center justify-between"><span className="text-xs">Keep on one line on phones</span><Switch checked={!!p.nowrapM} onCheckedChange={(v) => setProp('nowrapM', v)} /></div>}</>;
     case 'text': return <Row label="Text (use **stars** for bold)"><Text v={p.text} on={(v) => setProp('text', v)} long /></Row>;
     case 'image': return <><Row label="Image"><ImageField value={p.src || ''} onChange={(v) => setProp('src', v)} /></Row>{p.hint && <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{p.hint}</p>}<Row label="Alt text"><Text v={p.alt} on={(v) => setProp('alt', v)} /></Row>
+      <div className="flex items-center justify-between"><span className="text-xs">Tap to view full screen</span><Switch checked={!!p.zoom} onCheckedChange={(v) => setProp('zoom', v)} /></div>
       <Row label="Fit"><Seg value={p.fit || (p.frame ? 'contain' : 'cover')} onChange={(v) => setProp('fit', v || 'cover')} options={[{ v: 'cover', label: 'Fill' }, { v: 'contain', label: 'Whole photo' }]} /></Row>
       <div className="flex items-center justify-between"><span className="text-xs">Soft frame with caption</span><Switch checked={!!p.frame} onCheckedChange={(v) => setProp('frame', v)} /></div>
       {p.frame && <><Row label="Caption"><Text v={p.caption} on={(v) => setProp('caption', v)} /></Row>
@@ -89,7 +92,7 @@ function WidgetContent({ w, theme, setProp }: { w: Widget; theme: LandingTheme; 
       <div className="flex items-center justify-between"><span className="text-xs">Round icon background</span><Switch checked={p.round !== false} onCheckedChange={(v) => setProp('round', v)} /></div></>;
     case 'icon-list': return <><Row label="Default icon"><IconField value={p.icon} onChange={(v) => setProp('icon', v)} /></Row><Row label="Icon colour"><ColorField value={p.iconColor} onChange={(v) => setProp('iconColor', v)} theme={theme} /></Row>
       <Row label="Points"><List label="Point" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ text: 'New point' }} render={(it, set) => <><Text v={it.text} on={(v) => set({ text: v })} /><IconField value={it.icon || p.icon} onChange={(v) => set({ icon: v })} /></>} /></Row></>;
-    case 'gallery': return <Row label="Images"><List label="Image" items={(p.images || []).map((x: string) => ({ s: x }))} onChange={(a) => setProp('images', a.map((x) => x.s))} blank={{ s: '{img0}' }} render={(it, set) => <ImageField compact value={it.s} onChange={(v) => set({ s: v })} />} /></Row>;
+    case 'gallery': return <><div className="flex items-center justify-between"><span className="text-xs">Tap a photo to view full screen</span><Switch checked={p.zoom !== false} onCheckedChange={(v) => setProp('zoom', v)} /></div><Row label="Images"><List label="Image" items={(p.images || []).map((x: string) => ({ s: x }))} onChange={(a) => setProp('images', a.map((x) => x.s))} blank={{ s: '{img0}' }} render={(it, set) => <ImageField compact value={it.s} onChange={(v) => set({ s: v })} />} /></Row></>;
     case 'slider': return <>
       <Row label="Slides"><List label="Slide" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ image: '{img0}', caption: '' }} render={(it, set) => <><ImageField value={it.image || ''} onChange={(v) => set({ image: v })} /><Text v={it.caption} on={(v) => set({ caption: v })} ph="Caption (optional)" /><Text v={it.link} on={(v) => set({ link: v })} ph="Link when tapped (optional)" /></>} /></Row>
       <div className="flex items-center justify-between"><span className="text-xs">Autoplay</span><Switch checked={!!p.autoplay} onCheckedChange={(v) => setProp('autoplay', v)} /></div>
@@ -112,6 +115,35 @@ function WidgetContent({ w, theme, setProp }: { w: Widget; theme: LandingTheme; 
       <p className="text-xs text-muted-foreground">Cards per row: Style tab, per device.</p></>;
     case 'marquee': return <><Row label="Items"><List label="Item" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ text: 'New text' }} render={(it, set) => <Text v={it.text} on={(v) => set({ text: v })} />} /></Row>
       <Row label="Separator"><Text v={p.sep ?? '✦'} on={(v) => setProp('sep', v)} /></Row><Row label="Seconds for one loop (smaller = faster)"><NumField value={p.speed} onChange={(v) => setProp('speed', v ?? 24)} min={4} max={120} placeholder="24" /></Row></>;
+    case 'counter': return <>
+      <Row label="Numbers"><List label="Number" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ value: 100, suffix: '+', label: 'Label' }} render={(it, set) => <>
+        <Row label="Number"><NumField value={it.value} onChange={(v) => set({ value: v ?? 0 })} min={0} max={100000000} placeholder="5000" /></Row>
+        <div className="grid grid-cols-2 gap-1"><Text v={it.prefix ?? ''} on={(v) => set({ prefix: v })} ph="Before (৳)" /><Text v={it.suffix ?? ''} on={(v) => set({ suffix: v })} ph="After (+, %)" /></div>
+        <Text v={it.label} on={(v) => set({ label: v })} ph="Label" /></>} /></Row>
+      <div className="flex items-center justify-between"><span className="text-xs">English digits (1,2,3)</span><Switch checked={!!p.en} onCheckedChange={(v) => setProp('en', v)} /></div>
+      <p className="text-xs text-muted-foreground">Counts up once when it scrolls into view on the live page.</p></>;
+    case 'steps': return <>
+      <Row label="Direction"><Seg value={p.dir || 'row'} onChange={(v) => setProp('dir', v || 'row')} options={[{ v: 'row', label: 'Side by side' }, { v: 'stack', label: 'Vertical timeline' }]} /></Row>
+      <Row label="Steps"><List label="Step" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ icon: '', title: 'Step title', text: 'Short description.' }} render={(it, set) => <>
+        <Text v={it.title} on={(v) => set({ title: v })} ph="Title" /><Text v={it.text} on={(v) => set({ text: v })} long ph="Description" /><Row label="Icon (empty = number)"><IconField value={it.icon} onChange={(v) => set({ icon: v })} /></Row></>} /></Row></>;
+    case 'tabs': return <Row label="Tabs"><List label="Tab" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ label: 'Tab', title: 'Title', text: 'Text', image: '' }} render={(it, set) => <>
+      <Text v={it.label} on={(v) => set({ label: v })} ph="Tab name" /><Text v={it.title} on={(v) => set({ title: v })} ph="Title" /><Text v={it.text} on={(v) => set({ text: v })} long ph="Text" />
+      <Row label="Picture (optional)"><ImageField value={it.image || ''} onChange={(v) => set({ image: v })} /></Row></>} /></Row>;
+    case 'popup': return <>
+      <Row label="Shows"><SEL value={p.trigger || 'time'} onChange={(v) => setProp('trigger', v)} options={[['time', 'After a few seconds'], ['scroll', 'When the visitor scrolled 60%'], ['exit', 'When the mouse leaves the page (phones: after the delay)']]} /></Row>
+      {(p.trigger || 'time') === 'time' && <Row label="Seconds"><NumField value={p.delay} onChange={(v) => setProp('delay', v ?? 12)} min={1} max={300} placeholder="12" /></Row>}
+      <Row label="Title"><Text v={p.title} on={(v) => setProp('title', v)} /></Row><Row label="Text"><Text v={p.text} on={(v) => setProp('text', v)} long /></Row>
+      <Row label="Button label (goes to the order form)"><Text v={p.button} on={(v) => setProp('button', v)} /></Row>
+      <Row label="Picture (optional)"><ImageField value={p.image || ''} onChange={(v) => setProp('image', v)} /></Row>
+      <div className="flex items-center justify-between"><span className="text-xs">Show only once per visit</span><Switch checked={p.once !== false} onCheckedChange={(v) => setProp('once', v)} /></div>
+      <p className="text-xs text-muted-foreground">Shows on the live page only. Closes with × , Esc, or the dark area.</p></>;
+    case 'vreviews': return <>
+      <Row label="Layout"><Seg value={p.layout || 'slider'} onChange={(v) => setProp('layout', v || 'slider')} options={[{ v: 'slider', label: 'Slider' }, { v: 'grid', label: 'Grid' }]} /></Row>
+      <Row label="Video shape"><SEL value={p.shape || '9/16'} onChange={(v) => setProp('shape', v)} options={[['9/16', 'Tall 9:16 (Reels / Shorts)'], ['4/5', 'Portrait 4:5'], ['1/1', 'Square'], ['16/9', 'Wide 16:9']]} /></Row>
+      <Row label="Videos"><List label="Video" items={p.items || []} onChange={(a) => setProp('items', a)} blank={{ url: '', name: 'Customer', text: '', poster: '' }} render={(it, set) => <>
+        <Text v={it.url} on={(v) => set({ url: v })} ph="YouTube / Facebook / .mp4 link" /><Text v={it.name} on={(v) => set({ name: v })} ph="Customer name" /><Text v={it.text} on={(v) => set({ text: v })} long ph="What they said (optional)" />
+        <Row label="Cover picture (optional; YouTube adds one itself)"><ImageField value={it.poster || ''} onChange={(v) => set({ poster: v })} /></Row></>} /></Row>
+      <p className="text-xs text-muted-foreground">The video loads only when a visitor taps play, so the page stays fast. Use real customer videos only.</p></>;
     case 'stockbar': return <><Row label="Text"><Text v={p.text} on={(v) => setProp('text', v)} /></Row><div className="flex items-center justify-between"><span className="text-xs">Animated gauge with end labels</span><Switch checked={p.variant === 'gauge'} onCheckedChange={(v) => setProp('variant', v ? 'gauge' : undefined)} /></div>{p.variant === 'gauge' && <><Row label="Left label"><Text v={p.left ?? ''} on={(v) => setProp('left', v)} /></Row><Row label="Right label"><Text v={p.right ?? ''} on={(v) => setProp('right', v)} /></Row></>}<Row label="Bar fill (%)"><NumField value={p.percent} onChange={(v) => setProp('percent', v ?? 70)} min={3} max={100} placeholder="70" /></Row></>;
     case 'table': return <Row label="Rows"><List label="Row" items={p.rows || []} onChange={(a) => setProp('rows', a)} blank={{ a: 'Label', b: 'Value' }} render={(it, set) => <><Text v={it.a} on={(v) => set({ a: v })} ph="Label" /><Text v={it.b} on={(v) => set({ b: v })} ph="Value" /></>} /></Row>;
     case 'review': return <><Row label="Review"><Text v={p.text} on={(v) => setProp('text', v)} long /></Row><Row label="Name"><Text v={p.name} on={(v) => setProp('name', v)} /></Row><Row label="Place"><Text v={p.place} on={(v) => setProp('place', v)} /></Row>
@@ -179,7 +211,7 @@ function WidgetContent({ w, theme, setProp }: { w: Widget; theme: LandingTheme; 
   }
 }
 
-const TEXTY = new Set(['heading', 'text', 'button', 'badge', 'icon-box', 'icon-list', 'review', 'reviews', 'faq', 'price', 'pricetiles', 'cards', 'matrix', 'countdown', 'marquee', 'stockbar', 'table']);
+const TEXTY = new Set(['heading', 'text', 'button', 'badge', 'icon-box', 'icon-list', 'review', 'reviews', 'faq', 'price', 'pricetiles', 'cards', 'matrix', 'countdown', 'marquee', 'stockbar', 'table', 'counter', 'steps', 'tabs', 'vreviews']);
 
 function BoxStyle({ s, theme, setStyle, layout }: { s: Style; theme: LandingTheme; setStyle: (p: Partial<Style>) => void; layout?: 'section' | 'column' | 'widget' }) {
   const [link, setLink] = useState(true);
@@ -188,7 +220,8 @@ function BoxStyle({ s, theme, setStyle, layout }: { s: Style; theme: LandingThem
     <div className="space-y-3">
       <Row label="Background colour"><ColorField value={s.bg} onChange={(v) => setStyle({ bg: v })} theme={theme} /></Row>
       {layout !== 'widget' && <><Row label="Background image"><ImageField value={s.bgImage || ''} onChange={(v) => setStyle({ bgImage: v || undefined })} /></Row>
-        {s.bgImage && <Row label={`Dark overlay ${s.overlay ?? 0}%`}><input type="range" min={0} max={90} value={s.overlay ?? 0} onChange={(e) => setStyle({ overlay: +e.target.value })} className="w-full" /></Row>}</>}
+        {s.bgImage && <Row label={`Dark overlay ${s.overlay ?? 0}%`}><input type="range" min={0} max={90} value={s.overlay ?? 0} onChange={(e) => setStyle({ overlay: +e.target.value })} className="w-full" /></Row>}
+        {s.bgImage && <div className="flex items-center justify-between"><span className="text-xs">Parallax (image stays still while scrolling, desktop)</span><Switch checked={!!s.parallax} onCheckedChange={(v) => setStyle({ parallax: v || undefined })} /></div>}</>}
       <div className="grid grid-cols-2 gap-2">
         <Row label="Padding top"><NumField value={s.padT} onChange={(v) => pad('padT', v)} max={300} /></Row><Row label="Padding bottom"><NumField value={s.padB} onChange={(v) => pad('padB', v)} max={300} /></Row>
         <Row label="Padding left"><NumField value={s.padL} onChange={(v) => pad('padL', v)} max={300} /></Row><Row label="Padding right"><NumField value={s.padR} onChange={(v) => pad('padR', v)} max={300} /></Row>
@@ -215,7 +248,7 @@ function TextStyle({ s, theme, setStyle, widget }: { s: Style; theme: LandingThe
       {widget && <Row label="Weight"><Seg value={s.weight} onChange={(v) => setStyle({ weight: v as number })} options={[{ v: 400, label: 'Regular' }, { v: 600, label: 'Semi' }, { v: 800, label: 'Bold' }]} /></Row>}
       <Row label="Align"><Seg value={s.align} onChange={(v) => setStyle({ align: v as any })} options={[{ v: 'left', label: <AlignLeft className="mx-auto h-3.5 w-3.5" />, title: 'Left' }, { v: 'center', label: <AlignCenter className="mx-auto h-3.5 w-3.5" />, title: 'Centre' }, { v: 'right', label: <AlignRight className="mx-auto h-3.5 w-3.5" />, title: 'Right' }]} /></Row>
       <div className="grid grid-cols-2 gap-2"><Row label="Line height"><NumField value={s.lineHeight} onChange={(v) => setStyle({ lineHeight: v })} min={1} max={3} step={0.1} /></Row><Row label="Letter spacing"><NumField value={s.letterSpacing} onChange={(v) => setStyle({ letterSpacing: v })} min={-2} max={12} step={0.5} /></Row></div>
-      <Row label="Font"><Seg value={s.font} onChange={(v) => setStyle({ font: v as any })} options={[{ v: 'hind', label: 'Hind' }, { v: 'serif', label: 'Serif' }, { v: 'sans', label: 'Sans' }, { v: 'display', label: 'Display' }, { v: 'lalsalu', label: 'লাল শালু' }]} /></Row>
+      <Row label="Font"><SEL value={s.font || 'inherit'} onChange={(v) => setStyle({ font: v === 'inherit' ? undefined : (v as any) })} options={[['inherit', 'Page font'], ...FONT_OPTIONS]} /></Row>
       <div className="flex items-center justify-between"><span className="text-xs">Italic</span><Switch checked={!!s.italic} onCheckedChange={(v) => setStyle({ italic: v || undefined })} /></div>
     </div>
   );
@@ -260,11 +293,12 @@ function Effects({ s, setStyle, id }: { s: Style; setStyle: (p: Partial<Style>) 
   return (
     <div className="space-y-2 rounded-lg border p-2">
       <p className="text-xs font-semibold">Motion effects</p>
-      <Row label="Entrance animation (when it scrolls into view)"><SEL value={s.anim || 'none'} onChange={(v) => setStyle({ anim: v === 'none' ? undefined : (v as Style['anim']) })} options={[['none', 'None'], ['fade', 'Fade in'], ['up', 'Slide up'], ['down', 'Slide down'], ['left', 'Slide from left'], ['right', 'Slide from right'], ['zoom', 'Zoom in'], ['flip', 'Flip in'], ['bounce', 'Bounce in']]} /></Row>
+      <Row label="Entrance animation (when it scrolls into view)"><SEL value={s.anim || 'none'} onChange={(v) => setStyle({ anim: v === 'none' ? undefined : (v as Style['anim']) })} options={[['none', 'None'], ['fade', 'Fade in'], ['up', 'Slide up'], ['down', 'Slide down'], ['left', 'Slide from left'], ['right', 'Slide from right'], ['zoom', 'Zoom in'], ['flip', 'Flip in'], ['bounce', 'Bounce in'], ['blur', 'Blur in'], ['rise', 'Rise and grow'], ['rotate', 'Rotate in']]} /></Row>
       {s.anim && <><div className="grid grid-cols-2 gap-2"><Row label="Duration (s)"><NumField value={s.animDur} onChange={(v) => setStyle({ animDur: v })} min={0.2} max={5} step={0.1} placeholder="0.7" /></Row><Row label="Delay (s)"><NumField value={s.animDelay} onChange={(v) => setStyle({ animDelay: v })} min={0} max={5} step={0.1} placeholder="0" /></Row></div>
         <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" onClick={() => setTimeout(() => replayAnim(id), 50)}>▶ Play animation</Button></>}
-      <Row label="Endless effect"><SEL value={s.loop || 'none'} onChange={(v) => setStyle({ loop: v === 'none' ? undefined : (v as Style['loop']) })} options={[['none', 'None'], ['pulse', 'Pulse (good for buttons)'], ['float', 'Float'], ['shake', 'Attention shake'], ['glow', 'Glow'], ['swing', 'Swing'], ['spin', 'Spin'], ['cta', 'Button attention (pulse, ring and shine)']]} /></Row>
-      <Row label="Hover effect (desktop)"><SEL value={s.hover || 'none'} onChange={(v) => setStyle({ hover: v === 'none' ? undefined : (v as Style['hover']) })} options={[['none', 'None'], ['lift', 'Lift up'], ['scale', 'Grow'], ['glow', 'Glow outline'], ['tilt', 'Tilt']]} /></Row>
+      <Row label="Endless effect"><SEL value={s.loop || 'none'} onChange={(v) => setStyle({ loop: v === 'none' ? undefined : (v as Style['loop']) })} options={[['none', 'None'], ['pulse', 'Pulse (good for buttons)'], ['float', 'Float'], ['shake', 'Attention shake'], ['glow', 'Glow'], ['swing', 'Swing'], ['spin', 'Spin'], ['cta', 'Button attention (pulse, ring and shine)'], ['heartbeat', 'Heartbeat'], ['wobble', 'Wobble']]} /></Row>
+      <div className="flex items-center justify-between"><span className="text-xs">Items come in one by one (lists, cards, gallery, steps)</span><Switch checked={!!s.stagger} onCheckedChange={(v) => setStyle({ stagger: v || undefined })} /></div>
+      <Row label="Hover effect (desktop)"><SEL value={s.hover || 'none'} onChange={(v) => setStyle({ hover: v === 'none' ? undefined : (v as Style['hover']) })} options={[['none', 'None'], ['lift', 'Lift up'], ['scale', 'Grow'], ['glow', 'Glow outline'], ['tilt', 'Tilt'], ['shine', 'Shine sweep']]} /></Row>
     </div>
   );
 }
@@ -274,11 +308,15 @@ const LAYOUTS: { label: string; spans: number[] }[] = [
   { label: '7 · 5', spans: [7, 5] }, { label: '5 · 7', spans: [5, 7] }, { label: '3 columns', spans: [4, 4, 4] }, { label: '4 columns', spans: [3, 3, 3, 3] },
 ];
 
+const STYLE_CLIP = 'zb:lp-style-clip';
+
 export default function Inspector({ node, style: st, device, hasOverride, onReset, theme, setProp, setStyle, setNode, setSpans }: InspectorProps) {
   const title = node.kind === 'widget' ? WIDGET_LABELS[node.n.type] : node.kind === 'column' ? 'Column' : (node.n.name || 'Section');
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b px-3 py-2 text-sm font-semibold">{title}<span className="ml-2 text-xs font-normal text-muted-foreground capitalize">{node.kind}</span></div>
+      <div className="flex items-center gap-2 border-b px-3 py-2 text-sm font-semibold"><span className="min-w-0 flex-1 truncate">{title}<span className="ml-2 text-xs font-normal text-muted-foreground capitalize">{node.kind}</span></span>
+        <button type="button" className="text-[11px] font-normal text-primary underline" title="Copy this item's style (all devices)" onClick={() => { try { localStorage.setItem(STYLE_CLIP, JSON.stringify(node.n.style || {})); toast.success('Style copied'); } catch { /* storage blocked */ } }}>Copy style</button>
+        <button type="button" className="text-[11px] font-normal text-primary underline" title="Paste the copied style here" onClick={() => { try { const v = localStorage.getItem(STYLE_CLIP); if (!v) { toast.error('Copy a style first'); return; } setNode({ style: JSON.parse(v) }); toast.success('Style pasted'); } catch { toast.error('Could not paste'); } }}>Paste</button></div>
       {device !== 'desktop' && (
         <div className="flex items-center justify-between gap-2 border-b bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
           <span>Style changes here apply to <b>{device}</b> only.</span>
@@ -302,7 +340,7 @@ export default function Inspector({ node, style: st, device, hasOverride, onRese
         <TabsContent value="style" className="space-y-3 px-3 pb-6">
           {(node.kind === 'section' || (node.kind === 'widget' && TEXTY.has(node.n.type))) && <TextStyle s={st} theme={theme} setStyle={setStyle} widget={node.kind === 'widget'} />}
           {node.kind === 'widget' && ['image', 'video', 'gallery', 'slider', 'reviews', 'cards', 'compare'].includes(node.n.type) && <Row label={`Image shape on ${device}`}><SEL value={st.ratio || ''} onChange={(v) => setStyle({ ratio: v || undefined })} options={RATIOS} /></Row>}
-          {node.kind === 'widget' && ['gallery', 'slider', 'reviews', 'cards'].includes(node.n.type) && <Row label={`Items per row on ${device}`}><Seg value={st.cols ?? (device === 'mobile' ? 1 : 3)} onChange={(v) => setStyle({ cols: v as number })} options={[1, 2, 3, 4, 5].map((n) => ({ v: n, label: String(n) }))} /></Row>}
+          {node.kind === 'widget' && ['gallery', 'slider', 'reviews', 'cards', 'vreviews'].includes(node.n.type) && <Row label={`Items per row on ${device}`}><Seg value={st.cols ?? (device === 'mobile' ? 1 : 3)} onChange={(v) => setStyle({ cols: v as number })} options={[1, 2, 3, 4, 5].map((n) => ({ v: n, label: String(n) }))} /></Row>}
           {node.kind === 'widget' && node.n.type === 'icon-box' && <Row label={`Icon position on ${device}`}><Seg value={st.layout ?? node.n.props.layout} onChange={(v) => setStyle({ layout: v as any })} options={[{ v: 'stack', label: 'On top' }, { v: 'row', label: 'Beside' }]} /></Row>}
           <ColourOverrides s={st} theme={theme} setStyle={setStyle} kind={node.kind} />
           <div className="border-t pt-3"><BoxStyle s={st} theme={theme} setStyle={setStyle} layout={node.kind} /></div>

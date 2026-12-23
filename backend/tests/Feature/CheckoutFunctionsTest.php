@@ -216,7 +216,7 @@ class CheckoutFunctionsTest extends TestCase
             'shipping_zone' => 'inside_dhaka', 'status' => $status, 'subtotal' => 1000, 'shipping_cost' => 60, 'total' => 1060,
             'tracking_code' => 'SF1', 'ip_address' => '192.0.2.10', 'notes' => 'private note'], $over));
         DB::table('order_items')->insert(['id' => (string) Str::uuid(), 'order_id' => $id, 'product_id' => $this->rack, 'product_name' => 'Rack',
-            'product_price' => 500, 'cost_price' => 333, 'quantity' => 2, 'total' => 1000, 'size' => 'L']);
+            'product_price' => 500, 'cost_price' => 333.77, 'quantity' => 2, 'total' => 1000, 'size' => 'L']);
 
         return $id;
     }
@@ -236,7 +236,8 @@ class CheckoutFunctionsTest extends TestCase
         $this->assertEquals(['product_name' => 'Rack', 'quantity' => 2, 'size' => 'L', 'image_url' => 'https://chinastorebdb.com/storage/v1/object/public/p/a.webp'],
             array_intersect_key($o['items'][0], array_flip(['product_name', 'quantity', 'size', 'image_url'])));
         $text = $r->getContent();
-        foreach (['8801712345678', '192.0.2.10', 'private note', 'House 12', 'Uddin', '333'] as $secret) {
+        $this->assertArrayNotHasKey('cost_price', $o['items'][0]);
+        foreach (['8801712345678', '192.0.2.10', 'private note', 'House 12', 'Uddin', '333.77'] as $secret) {
             $this->assertStringNotContainsString($secret, $text);
         }
 

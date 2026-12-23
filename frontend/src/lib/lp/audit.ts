@@ -20,6 +20,8 @@ export function auditPage(c: PageContent, meta: AuditMeta): AuditItem[] {
     if (noAlt) out.push({ level: 'warn', text: `${noAlt} image${noAlt > 1 ? 's have' : ' has'} no description (alt text).` });
     const empty = ws.filter((w) => (w.type === 'heading' || w.type === 'text' || w.type === 'button') && !String(w.props.text || '').trim()).length;
     if (empty) out.push({ level: 'warn', text: `${empty} text, heading or button ${empty > 1 ? 'items are' : 'item is'} empty.` });
+    const noVid = ws.filter((w) => w.type === 'vreviews' && (w.props.items || []).some((it: any) => !String(it.url || '').trim())).length;
+    if (noVid) out.push({ level: 'warn', text: 'A video review block has a card without a video link.' });
     const sample = ws.filter((w) => w.type === 'review' || w.type === 'reviews').length;
     if (sample) out.push({ level: 'warn', text: 'The page has review blocks. Make sure they hold real customer reviews, not the sample ones.' });
   }

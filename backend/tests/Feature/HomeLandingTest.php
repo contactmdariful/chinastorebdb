@@ -120,6 +120,19 @@ class HomeLandingTest extends TestCase
         $this->assertStringEndsWith('.IwAR_Ab-1', (string) $cookie->getValue());
     }
 
+    public function test_home_keeps_the_bare_domain_as_its_canonical_and_can_be_ab_tested(): void
+    {
+        $id = $this->page('one');
+        $this->page('two');
+        DB::table('landing_settings')->insert(['key' => 'home', 'value' => json_encode(['page_id' => $id]), 'updated_at' => now()]);
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<link rel="canonical" href="https?://[^"/]+/" />#', $html);
+
+        DB::table('landing_pages')->where('id', $id)->update(['ab_slug' => 'two', 'ab_share' => 100, 'ab_started_at' => now()]);
+        $this->get('/?fbclid=abc')->assertRedirect('/lp/two?fbclid=abc');
+    }
+
     public function test_a_page_offers_its_chosen_products_as_packages(): void
     {
         $product = function (string $slug, bool $active = true): string {
