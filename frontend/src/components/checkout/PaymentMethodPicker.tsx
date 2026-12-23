@@ -15,6 +15,8 @@ export default function PaymentMethodPicker({ value, onChange, disabled }: { val
       <span className="text-xs text-muted-foreground">{hint}</span>
     </label>
   );
+  // Only one way to pay: nothing to choose.
+  if (providers.length === 0) return null;
   return (
     <div className="space-y-2" data-testid="payment-method-picker">
       <p className="text-sm font-medium">পেমেন্ট পদ্ধতি</p>

@@ -1,6 +1,4 @@
 import { bnTaka } from '@/lib/bnNumber';
-import DistrictPicker from '@/components/checkout/DistrictPicker';
-import { withDistrict, zoneForDistrict } from '@/lib/bdDistricts';
 import { useCheckoutDraftCapture } from '@/hooks/useCheckoutDraftCapture';
 import { useQuery } from '@tanstack/react-query';
 import { clearCoupon, getCoupon } from '@/lib/coupon';
@@ -12,7 +10,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -146,8 +143,6 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
   const [payMethod, setPayMethod] = useState('cod');
-  const [district, setDistrict] = useState<string | null>(null);
-  const [noteOpen, setNoteOpen] = useState(false);
   const [orderBlockError, setOrderBlockError] = useState<{ code: string; message: string; earliest_retry_at?: string; time_window_hours?: number; max_orders?: number } | null>(null);
   const [showOrderLimitModal, setShowOrderLimitModal] = useState(false);
   const [initiateCheckoutFired, setInitiateCheckoutFired] = useState(false);
@@ -283,8 +278,9 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
     return submitStorefrontOrder({
       name: data.name,
       phone: normalizeCheckoutPhone(data.phone),
-      address: withDistrict(data.address, district),
-      notes: data.notes,
+      address: data.address,
+      // Notes are written by staff in the admin panel (they become the courier note).
+      notes: undefined,
       shippingZone: resolveShippingZone(shippingZone),
       items,
       deviceId: getDeviceId(),
@@ -409,7 +405,7 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
   const content = (
     <>
           <div className={inline ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
-            <div className="p-4 space-y-3">
+            <div className={inline ? "space-y-3 py-1" : "space-y-3 p-4"}>
                   {/* Order Block Error */}
                   {orderBlockError && (
                     <div className="rounded-xl border-2 border-destructive bg-destructive/5 p-4 space-y-3">
@@ -441,50 +437,35 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
                       {/* Personal Info */}
                       <fieldset disabled={submitting} className="m-0 min-w-0 space-y-2.5 border-0 p-0 font-bangla">
 
+                        {inline && <h3 className="text-xl font-bold">বিলিং ডিটেলস</h3>}
+
                         <FormField control={form.control} name="name" render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel>আপনার নাম *</FormLabel>
-                            <FormControl><Input autoComplete="name" className="h-11 text-base" placeholder="আপনার নাম লিখুন" {...field} /></FormControl>
+                          <FormItem className="space-y-1.5">
+                            <FormLabel className="text-[17px] font-bold text-foreground">আপনার নাম লিখুন *</FormLabel>
+                            <FormControl><Input autoComplete="name" className="h-14 rounded-xl border-2 text-lg" placeholder="আপনার পুরো নাম" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+
+                        <FormField control={form.control} name="address" render={({ field }) => (
+                          <FormItem className="space-y-1.5">
+                            <FormLabel className="text-[17px] font-bold text-foreground">সম্পূর্ণ ঠিকানা *</FormLabel>
+                            <FormControl><Textarea rows={2} autoComplete="street-address" className="min-h-[88px] rounded-xl border-2 text-lg" placeholder="বাসা, রোড, এলাকা, থানা, জেলা" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
 
                         <FormField control={form.control} name="phone" render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel>মোবাইল নম্বর *</FormLabel>
-                            <FormControl><Input type="tel" inputMode="numeric" autoComplete="tel" className="h-11 text-base" placeholder="01XXXXXXXXX" {...field} /></FormControl>
+                          <FormItem className="space-y-1.5">
+                            <FormLabel className="text-[17px] font-bold text-foreground">আপনার মোবাইল নাম্বার লিখুন *</FormLabel>
+                            <FormControl><Input type="tel" inputMode="numeric" autoComplete="tel" className="h-14 rounded-xl border-2 text-lg" placeholder="01XXXXXXXXX" {...field} /></FormControl>
                             <FormMessage />
                             <DuplicateOrderWarning duplicateProducts={duplicateProducts} />
                           </FormItem>
                         )} />
 
-                        <FormField control={form.control} name="address" render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel>সম্পূর্ণ ঠিকানা *</FormLabel>
-                            <FormControl><Input autoComplete="street-address" className="h-11 text-base" placeholder="বাসা, রোড, এলাকা, জেলা" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )} />
-
-                        {/* Optional note: closed until the customer switches it on; switching off clears it. */}
-                        <FormField control={form.control} name="notes" render={({ field }) => {
-                          const open = noteOpen || !!field.value;
-                          return (
-                            <FormItem className="space-y-2">
-                              <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 text-sm text-muted-foreground">
-                                <span>নোট দিতে চান? (ঐচ্ছিক)</span>
-                                <Switch checked={open} onCheckedChange={(v) => { setNoteOpen(v); if (!v) field.onChange(''); }} aria-label="নোট দিতে চান" />
-                              </label>
-                              {open && <FormControl><Textarea rows={2} maxLength={250} className="min-h-[64px] text-base" placeholder="যেমন: অমুক তারিখের মধ্যে ডেলিভারি দিলে ভালো হয়" {...field} /></FormControl>}
-                              <FormMessage />
-                            </FormItem>
-                          );
-                        }} />
-
-                        <DistrictPicker value={district} disabled={submitting} onChange={(d) => { setDistrict(d); setShippingZone(zoneForDistrict(d)); setShippingZoneError(false); }} />
-
                         {/* Shipping Zone — always pre-selected so it can never block an order */}
-                          <div className="space-y-1">
+                          {!freeShipping && <div className="space-y-1">
                             <Label id="shipping-zone-label" className="text-sm font-medium">ডেলিভারি এলাকা *</Label>
                             <div id="shipping-zone" role="radiogroup" aria-labelledby="shipping-zone-label" tabIndex={-1} className="grid grid-cols-2 gap-2">
                               {(['inside_dhaka', 'outside_dhaka'] as const).map((zone) => {
@@ -511,47 +492,20 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
                             {shippingZoneError && (
                               <p className="text-destructive text-sm font-medium" role="alert">⚠️ ঢাকার ভিতরে না বাহিরে — একটি সিলেক্ট করুন</p>
                             )}
-                          </div>
+                          </div>}
                       </fieldset>
                     </form>
                   </Form>
             </div>
           </div>
 
-          <div className="shrink-0 border-t border-border bg-background p-3 space-y-2">
-                        {/* Compact summary (owner, Dec 2026): small rows, only the total stands out. */}
-                        <div className="space-y-0.5 rounded-lg bg-muted/30 px-3 py-2 text-[13px] leading-snug" data-order-summary>
-                          {offerSaving > 0 && (
-                            <>
-                              <div className="flex justify-between">
-                                <span className="text-muted-foreground">রেগুলার মূল্য</span>
-                                <span className="text-muted-foreground line-through">{bnTaka(regularTotal)}</span>
-                              </div>
-                              <div className="flex justify-between" data-offer-discount>
-                                <span className="text-muted-foreground">অফার ডিসকাউন্ট</span>
-                                <span className="font-semibold text-emerald-700">−{bnTaka(offerSaving)}</span>
-                              </div>
-                            </>
-                          )}
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">{offerSaving > 0 ? 'অফার মূল্য' : 'সাবটোটাল'}</span>
-                            <span className="font-semibold">{bnTaka(subtotal)}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">ডেলিভারি চার্জ</span>
-                            <span className={freeShipping ? 'font-semibold text-primary' : ''}>{freeShipping ? 'ফ্রি' : shippingZone ? bnTaka(shippingCost) : 'এলাকা বেছে নিন'}</span>
-                          </div>
-                          {couponDiscount > 0 && (
-                            <div className="flex justify-between" data-coupon-line>
-                              <span className="text-muted-foreground">কুপন {couponQuote?.code}</span>
-                              <span className="font-semibold text-emerald-700">−{bnTaka(couponDiscount)}</span>
-                            </div>
-                          )}
-                          <div className="mt-1 flex justify-between border-t pt-1.5 text-base font-bold">
-                            <span>মোট</span>
-                            <span className="text-primary">{bnTaka(total)}</span>
-                          </div>
-                        </div>
+          <div className={inline ? "space-y-2 pt-3" : "shrink-0 border-t border-border bg-background p-3 space-y-2"}>
+                        {/* No price table (owner): the total is on the button; only say what is inside it. */}
+                        {(!freeShipping && shippingCost > 0 || couponDiscount > 0) && (
+                          <p className="text-center text-sm text-muted-foreground" data-order-summary>
+                            {[!freeShipping && shippingCost > 0 ? `ডেলিভারি চার্জ ${bnTaka(shippingCost)} সহ` : '', couponDiscount > 0 ? `কুপন ছাড় ${bnTaka(couponDiscount)}` : ''].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
 
                       <PaymentMethodPicker value={payMethod} onChange={setPayMethod} disabled={submitting} />
 
@@ -565,7 +519,7 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
                       <Button
                         type="submit"
                         form="product-checkout-form"
-                        className="w-full min-h-[52px] rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-bangla font-bold text-lg touch-manipulation"
+                        className="w-full min-h-[62px] whitespace-normal rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 font-bangla font-extrabold text-xl touch-manipulation"
                         aria-busy={submitting}
                         disabled={submitting || !!orderBlockError}
                       >
