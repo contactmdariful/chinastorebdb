@@ -80,6 +80,7 @@ class LandingPageController extends Controller
             if (! is_string($json) || strlen($json) > 400_000) {
                 return $html;
             }
+            $html = $this->withSeo($html, $slug, $data);
             $head = '';
             foreach ($this->pageChunks('LandingPage') as $chunk) {
                 $head .= '<link rel="modulepreload" crossorigin href="/'.htmlspecialchars($chunk, ENT_QUOTES).'">';
@@ -93,5 +94,43 @@ class LandingPageController extends Controller
 
             return $html;
         }
+    }
+
+    /**
+     * Title, description, canonical and link-preview tags for this page, in the HTML itself: crawlers and the
+     * Facebook / WhatsApp link preview do not run the app, so without this they would read the home page's tags.
+     */
+    private function withSeo(string $html, string $slug, array $data): string
+    {
+        $page = $data['page'] ?? [];
+        $e = fn (string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $origin = rtrim((string) config('app.url', 'https://zabely.com'), '/');
+        $url = $origin.'/lp/'.rawurlencode($slug);
+        $title = trim((string) ($page['seo_title'] ?: ($page['title'] ?? '')));
+        $desc = mb_substr(trim(preg_replace('/\s+/', ' ', (string) ($page['seo_description'] ?? ''))), 0, 300);
+        $img = (string) (($page['og_image'] ?? '') ?: ($data['settings']['defaultOg'] ?? ''));
+        $set = function (string $h, string $pattern, string $tag) {
+            $out = preg_replace($pattern, $tag, $h, 1, $n);
+
+            return $n ? $out : (($pos = stripos($h, '</head>')) === false ? $h : substr($h, 0, $pos).$tag.substr($h, $pos));
+        };
+        if ($title !== '') {
+            $html = preg_replace('#<title>.*?</title>#s', '<title>'.$e($title).'</title>', $html, 1);
+            $html = $set($html, '#<meta property="og:title" content="[^"]*"\s*/?>#', '<meta property="og:title" content="'.$e($title).'" />');
+            $html = $set($html, '#<meta name="twitter:title" content="[^"]*"\s*/?>#', '<meta name="twitter:title" content="'.$e($title).'" />');
+        }
+        if ($desc !== '') {
+            $html = $set($html, '#<meta name="description" content="[^"]*"\s*/?>#', '<meta name="description" content="'.$e($desc).'">');
+            $html = $set($html, '#<meta property="og:description" content="[^"]*"\s*/?>#', '<meta property="og:description" content="'.$e($desc).'" />');
+            $html = $set($html, '#<meta name="twitter:description" content="[^"]*"\s*/?>#', '<meta name="twitter:description" content="'.$e($desc).'" />');
+        }
+        if ($img !== '') {
+            $html = $set($html, '#<meta property="og:image" content="[^"]*"\s*/?>#', '<meta property="og:image" content="'.$e($img).'" />');
+            $html = $set($html, '#<meta name="twitter:image" content="[^"]*"\s*/?>#', '<meta name="twitter:image" content="'.$e($img).'" />');
+        }
+        $html = $set($html, '#<meta property="og:url" content="[^"]*"\s*/?>#', '<meta property="og:url" content="'.$e($url).'" />');
+        $html = $set($html, '#<meta property="og:type" content="[^"]*"\s*/?>#', '<meta property="og:type" content="website" />');
+
+        return $set($html, '#<link rel="canonical" href="[^"]*"\s*/?>#', '<link rel="canonical" href="'.$e($url).'" />');
     }
 }

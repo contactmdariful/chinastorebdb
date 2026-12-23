@@ -85,6 +85,19 @@ class LandingPageTrackingTest extends TestCase
         $this->assertStringNotContainsString('href="/assets/query-b.js"', $html);
     }
 
+    public function test_live_landing_page_has_its_own_title_canonical_and_link_preview_in_the_html(): void
+    {
+        $id = (string) DB::table('products')->where('slug', 'shoe-rack')->value('id');
+        $this->page('rack', 'published', $id);
+        DB::table('landing_pages')->where('slug', 'rack')->update(['seo_title' => 'Steel "Rack" offer', 'seo_description' => 'Four layers, no rust', 'og_image' => 'https://zabely.com/rack-og.jpg']);
+        $html = $this->get('/lp/rack')->assertOk()->getContent();
+        $this->assertStringContainsString('<title>Steel &quot;Rack&quot; offer</title>', $html);
+        $this->assertStringContainsString('<meta name="description" content="Four layers, no rust">', $html);
+        $this->assertStringContainsString('<meta property="og:image" content="https://zabely.com/rack-og.jpg" />', $html);
+        $this->assertMatchesRegularExpression('#<link rel="canonical" href="https?://[^"]+/lp/rack" />#', $html);
+        $this->assertStringNotContainsString('rel="canonical" href="https://zabely.com/" ', $html);
+    }
+
     public function test_draft_landing_page_data_is_not_written_into_the_html(): void
     {
         $this->page('draft', 'draft', null);

@@ -8,6 +8,7 @@ import CustomHtmlFrame from '../CustomHtmlFrame';
 import { goOrder } from '@/lib/lp/goOrder';
 import CallButton from './CallButton';
 import { VIDEO_EVENT } from '@/lib/lp/engagement';
+import { FONT_STACKS, fontFaces, usedFonts } from '@/lib/lp/fonts';
 import { endOfDay, fromBdWall } from '@/lib/bdDate';
 
 export interface EditHooks {
@@ -27,13 +28,7 @@ export interface RenderProps {
   width?: number;
 }
 
-const FONTS: Record<string, string> = {
-  hind: "'Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif",
-  serif: "'Noto Serif Bengali','Playfair Display',Georgia,serif",
-  sans: "Inter,system-ui,-apple-system,'Noto Sans Bengali',sans-serif",
-  display: "'Baloo Da 2','Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif",
-  lalsalu: "'Lal Salu','Hind Siliguri','Noto Sans Bengali',system-ui,sans-serif",
-};
+const FONTS = FONT_STACKS;
 
 export function tokenColor(v: string | undefined, t: LandingTheme): string | undefined {
   if (!v) return undefined;
@@ -72,6 +67,7 @@ export function styleCss(s: Style, t: LandingTheme): CSSProperties & Record<stri
     const layer = grad && !s.textGrad ? `linear-gradient(${s.gradAngle ?? 135}deg,color-mix(in srgb,${tokenColor(s.gradA, t)} ${Math.round((o || 0.55) * 100)}%,transparent),color-mix(in srgb,${tokenColor(s.gradB, t)} ${Math.round((o || 0.55) * 100)}%,transparent))` : o > 0 ? `linear-gradient(rgba(0,0,0,${o}),rgba(0,0,0,${o}))` : '';
     css.backgroundImage = `${layer ? layer + ',' : ''}url("${s.bgImage}")`;
     css.backgroundSize = 'cover'; css.backgroundPosition = 'center';
+    if (s.parallax) css.backgroundAttachment = 'fixed';
   } else if (grad && !s.textGrad) css.backgroundImage = grad;
   if (s.padT !== undefined) css.paddingTop = px(s.padT);
   if (s.padR !== undefined) css.paddingRight = px(s.padR);
@@ -131,6 +127,20 @@ const CSS = `
 @keyframes lp-glow{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 14px var(--lp-accent))}}
 @keyframes lp-swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 @keyframes lp-spin{to{transform:rotate(360deg)}}
+@keyframes lp-blur{from{opacity:0;filter:blur(14px)}to{opacity:1;filter:none}}
+@keyframes lp-rise{from{opacity:0;transform:translateY(60px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes lp-rotate{from{opacity:0;transform:rotate(-8deg) scale(.9)}to{opacity:1;transform:none}}
+@keyframes lp-heartbeat{0%,40%,100%{transform:scale(1)}10%,30%{transform:scale(1.08)}20%{transform:scale(.97)}}
+@keyframes lp-wobble{0%,70%,100%{transform:none}75%{transform:rotate(-4deg)}80%{transform:rotate(4deg)}85%{transform:rotate(-3deg)}90%{transform:rotate(2deg)}}
+[data-anim=blur].lp-in{animation-name:lp-blur}[data-anim=rise].lp-in{animation-name:lp-rise}[data-anim=rotate].lp-in{animation-name:lp-rotate}
+.lp-l-heartbeat{animation:lp-heartbeat 1.6s ease-in-out infinite}.lp-l-wobble{animation:lp-wobble 3s ease-in-out infinite}
+.lp-h-shine{position:relative;overflow:hidden}.lp-h-shine:after{content:'';position:absolute;top:0;bottom:0;left:-70%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:skewX(-20deg);transition:left .7s;pointer-events:none}.lp-h-shine:hover:after{left:130%}
+[data-stg]:not(.lp-in)>:last-child>*{opacity:0}
+[data-stg].lp-in>:last-child>*{animation:lp-up .55s ease-out both}
+[data-stg].lp-in>:last-child>:nth-child(2){animation-delay:0.12s}[data-stg].lp-in>:last-child>:nth-child(3){animation-delay:0.24s}[data-stg].lp-in>:last-child>:nth-child(4){animation-delay:0.36s}[data-stg].lp-in>:last-child>:nth-child(5){animation-delay:0.48s}[data-stg].lp-in>:last-child>:nth-child(6){animation-delay:0.60s}[data-stg].lp-in>:last-child>:nth-child(7){animation-delay:0.72s}[data-stg].lp-in>:last-child>:nth-child(8){animation-delay:0.84s}[data-stg].lp-in>:last-child>:nth-child(9){animation-delay:0.96s}[data-stg].lp-in>:last-child>:nth-child(10){animation-delay:1.08s}[data-stg].lp-in>:last-child>:nth-child(11){animation-delay:1.20s}[data-stg].lp-in>:last-child>:nth-child(12){animation-delay:1.32s}
+@media (hover:none){.lp-root [style*="background-attachment: fixed"]{background-attachment:scroll!important}}
+@media (prefers-reduced-motion:reduce){[data-stg]>:last-child>*{opacity:1!important;animation:none!important}.lp-l-heartbeat,.lp-l-wobble{animation:none}}
+.lp-zoomable{cursor:zoom-in}
 @keyframes lp-marq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 [data-anim]:not(.lp-in){opacity:0}
 [data-anim].lp-in{animation-duration:var(--ad,.7s);animation-delay:var(--adl,0s);animation-fill-mode:both;animation-timing-function:ease-out}
@@ -280,6 +290,7 @@ const CSS = `
 .lp-card.ov.bl .lp-ck{font-size:13px}
 @container (max-width:719px){.lp-mx-c{padding:11px 5px;font-size:.88em}.lp-mx-c:first-child{padding-left:11px}.lp-mx-r{grid-template-columns:1.2fr 1fr 1fr 1fr}.lp-mx-y,.lp-mx-n{width:22px;height:22px;font-size:13px}.lp-card.ov.bl .lp-cb{padding:13px 15px 15px}}
 .lp-note{color:var(--lp-muted)}
+@container (max-width:719px){.lp-steps-row{grid-template-columns:1fr!important}.lp-counter{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @container (max-width:719px){.lp-note{flex-basis:100%!important;text-align:center!important}}
 .lp-edit [data-lp]{cursor:pointer}
 .lp-edit [data-lp]:hover{outline:1px dashed #60a5fa;outline-offset:-1px}
@@ -865,6 +876,185 @@ function Cards({ w, ctx }: { w: Widget; ctx: Ctx }) {
   return <div className="lp-cards" data-d={dir} data-t={p.tabDir || dir} data-m={p.mobDir || dir} data-mt={p.mobText === false ? '0' : '1'} data-k={p.bigKicker ? 'num' : undefined} style={vars as CSSProperties}>{out}</div>;
 }
 
+/** Numbers that count up once when they scroll into view (static in the editor and for reduced motion). */
+function CountUp({ value, en, run }: { value: number; en?: boolean; run: boolean }) {
+  const [n, setN] = useState(run ? 0 : value);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!run) { setN(value); return; }
+    const el = ref.current; if (!el) return;
+    if (typeof IntersectionObserver === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setN(value); return; }
+    let raf = 0;
+    const io = new IntersectionObserver(([en0]) => {
+      if (!en0.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now(), dur = 1400;
+      const tick = (t: number) => { const k = Math.min(1, (t - t0) / dur); setN(Math.round(value * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [value, run]);
+  return <span ref={ref}>{en ? n.toLocaleString('en-US') : n.toLocaleString('bn-BD')}</span>;
+}
+
+function Steps({ w, ctx }: { w: Widget; ctx: Ctx }) {
+  const p = w.props, t = ctx.theme, items: any[] = p.items || [];
+  const col = p.dir === 'stack';
+  return (
+    <div style={{ display: 'grid', gap: col ? 0 : 18, gridTemplateColumns: col ? '1fr' : `repeat(${Math.max(1, Math.min(items.length, 4))}, minmax(0,1fr))` }} className={col ? undefined : 'lp-steps-row'}>
+      {items.map((it, i) => (
+        <div key={i} style={{ display: 'flex', flexDirection: col ? 'row' : 'column', alignItems: col ? 'flex-start' : 'center', gap: 14, textAlign: col ? 'left' : 'center', position: 'relative', paddingBottom: col && i < items.length - 1 ? 22 : 0 }}>
+          {col && i < items.length - 1 && <span aria-hidden style={{ position: 'absolute', left: 25, top: 52, bottom: 0, width: 2, background: `color-mix(in srgb, ${t.accent} 30%, transparent)` }} />}
+          <span style={{ flex: 'none', width: 52, height: 52, borderRadius: 99, background: t.accent, color: t.accentText, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 20, boxShadow: SHADOWS[1], position: 'relative' }}>
+            {it.icon ? <Icon name={it.icon} size={24} /> : (i + 1).toLocaleString('bn-BD')}
+            {it.icon && <span style={{ position: 'absolute', top: -4, right: -4, width: 20, height: 20, borderRadius: 99, background: t.deep, color: '#fff', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(i + 1).toLocaleString('bn-BD')}</span>}
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <Txt as="div" w={w} path={`items.${i}.title`} v={it.title || ''} ctx={ctx} style={{ fontWeight: 800, fontSize: 'var(--fs, 18px)' }} />
+            <Txt as="div" w={w} path={`items.${i}.text`} v={it.text || ''} ctx={ctx} style={{ marginTop: 4, opacity: .8, lineHeight: 1.55, fontSize: 15 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Tabs({ w, ctx }: { w: Widget; ctx: Ctx }) {
+  const p = w.props, t = ctx.theme, items: any[] = p.items || [];
+  const [a, setA] = useState(0);
+  const cur = items[Math.min(a, Math.max(0, items.length - 1))];
+  if (!cur) return null;
+  return (
+    <div>
+      <div role="tablist" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, justifyContent: 'var(--jc, center)', scrollbarWidth: 'none' }}>
+        {items.map((it, i) => (
+          <button key={i} type="button" role="tab" aria-selected={i === a} onClick={(ev) => { ev.stopPropagation(); setA(i); }}
+            style={{ flex: 'none', cursor: 'pointer', border: `1.5px solid ${i === a ? t.accent : 'color-mix(in srgb, var(--lp-muted) 35%, transparent)'}`, background: i === a ? t.accent : 'transparent', color: i === a ? t.accentText : t.text, borderRadius: 99, padding: '9px 18px', fontWeight: 700, fontSize: 'var(--fs, 15px)', fontFamily: 'inherit' }}>
+            {it.label || `Tab ${i + 1}`}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" key={a} style={{ marginTop: 14, background: t.surface, color: t.text, borderRadius: Math.min(t.radius, 20), padding: 20, boxShadow: SHADOWS[1], display: 'grid', gap: 16, gridTemplateColumns: cur.image ? 'repeat(auto-fit, minmax(240px, 1fr))' : '1fr', alignItems: 'center', animation: ctx.edit ? undefined : 'lp-fade .35s ease-out' }}>
+        {cur.image && <img src={resolveImg(cur.image, ctx.product)} alt={cur.title || ''} loading="lazy" style={{ width: '100%', borderRadius: 14, objectFit: 'cover' }} />}
+        <div>
+          <Txt as="div" w={w} path={`items.${a}.title`} v={cur.title || ''} ctx={ctx} style={{ fontWeight: 800, fontSize: 'var(--fs, 20px)' }} />
+          <Txt as="div" w={w} path={`items.${a}.text`} v={cur.text || ''} ctx={ctx} style={{ marginTop: 8, opacity: .85, lineHeight: 1.65 }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A popup offer: after a delay, on scroll, or when the mouse leaves the top of the window (phones: after the delay). Once per visit. */
+function Popup({ w, ctx }: { w: Widget; ctx: Ctx }) {
+  const p = w.props, t = ctx.theme;
+  const [open, setOpen] = useState(false);
+  const key = `zb:popup:${w.id}`;
+  useEffect(() => {
+    if (ctx.edit || typeof window === 'undefined') return;
+    try { if (p.once !== false && sessionStorage.getItem(key)) return; } catch { /* storage blocked: it may show again */ }
+    const show = () => setOpen(true);
+    const clean: (() => void)[] = [];
+    const delay = Math.max(1, Number(p.delay) || 12) * 1000;
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (p.trigger === 'exit' && !touch) {
+      const onOut = (e: MouseEvent) => { if (e.clientY <= 0) show(); };
+      const armed = window.setTimeout(() => document.addEventListener('mouseout', onOut), 5000);
+      clean.push(() => { clearTimeout(armed); document.removeEventListener('mouseout', onOut); });
+    } else if (p.trigger === 'scroll') {
+      const onScroll = () => { const h = document.documentElement; if ((h.scrollTop + innerHeight) / h.scrollHeight > 0.6) show(); };
+      window.addEventListener('scroll', onScroll, { passive: true }); clean.push(() => window.removeEventListener('scroll', onScroll));
+    } else { const id = window.setTimeout(show, delay); clean.push(() => clearTimeout(id)); }
+    return () => clean.forEach((f) => f());
+  }, [ctx.edit, p.trigger, p.delay, p.once, key]);
+  const close = () => { setOpen(false); try { sessionStorage.setItem(key, '1'); } catch { /* ignore */ } };
+  useEffect(() => { if (!open) return; const on = (e: KeyboardEvent) => e.key === 'Escape' && close(); window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const card = (
+    <div role="dialog" aria-modal="true" aria-label={p.title || 'Offer'} onClick={(ev) => ev.stopPropagation()}
+      style={{ position: 'relative', width: 'min(92vw, 420px)', maxHeight: '90dvh', overflowY: 'auto', background: t.surface, color: t.text, borderRadius: Math.min(t.radius + 6, 26), boxShadow: SHADOWS[3], textAlign: 'center', animation: ctx.edit ? undefined : 'lp-zoom .35s ease-out' }}>
+      {!ctx.edit && <button type="button" aria-label="Close" onClick={close} style={{ position: 'absolute', top: 8, right: 8, width: 36, height: 36, borderRadius: 99, border: 0, background: 'rgba(0,0,0,.08)', cursor: 'pointer', fontSize: 20, lineHeight: 1, color: 'inherit' }}>×</button>}
+      {p.image && <img src={resolveImg(p.image, ctx.product)} alt="" style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: `${Math.min(t.radius + 6, 26)}px ${Math.min(t.radius + 6, 26)}px 0 0` }} />}
+      <div style={{ padding: '22px 22px 24px' }}>
+        <Txt as="div" w={w} path="title" v={p.title || ''} ctx={ctx} style={{ fontWeight: 800, fontSize: 24, lineHeight: 1.25 }} />
+        <Txt as="div" w={w} path="text" v={p.text || ''} ctx={ctx} style={{ marginTop: 8, opacity: .85, lineHeight: 1.6 }} />
+        <button type="button" onClick={ctx.edit ? undefined : () => { close(); goOrder(); }} style={{ marginTop: 18, width: '100%', border: 0, cursor: 'pointer', background: t.accent, color: t.accentText, borderRadius: 99, padding: '14px 20px', fontWeight: 800, fontSize: 17, fontFamily: 'inherit' }}>{p.button || 'অর্ডার করুন'}</button>
+      </div>
+    </div>
+  );
+  if (ctx.edit) return <div><div style={{ fontSize: 11, opacity: .6, marginBottom: 6, textAlign: 'center' }}>Popup offer — shows on the live page only</div><div style={{ display: 'flex', justifyContent: 'center' }}>{card}</div></div>;
+  if (!open) return null;
+  return <div onClick={close} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>{card}</div>;
+}
+
+/** Full-screen photo viewer: arrows, swipe, Esc. Opened by tapping an image or gallery photo on the live page. */
+function Lightbox({ images, start, onClose }: { images: string[]; start: number; onClose: () => void }) {
+  const [i, setI] = useState(start);
+  const n = images.length;
+  const go = (d: number) => setI((x) => (x + d + n) % n);
+  const touch = useRef<number | null>(null);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); };
+    window.addEventListener('keydown', on);
+    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', on); document.body.style.overflow = prev; };
+  }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const btn: CSSProperties = { position: 'absolute', top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: 99, border: 0, background: 'rgba(255,255,255,.18)', color: '#fff', fontSize: 26, cursor: 'pointer' };
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Photo" onClick={onClose}
+      onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}
+      style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(0,0,0,.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+      <img src={images[i]} alt="" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '100%', maxHeight: '88dvh', objectFit: 'contain', borderRadius: 8, animation: 'lp-fade .25s' }} />
+      <button type="button" aria-label="Close" onClick={onClose} style={{ ...btn, top: 22, right: 14, transform: 'none' }}>×</button>
+      {n > 1 && <><button type="button" aria-label="Previous" onClick={(e) => { e.stopPropagation(); go(-1); }} style={{ ...btn, left: 10 }}>‹</button>
+        <button type="button" aria-label="Next" onClick={(e) => { e.stopPropagation(); go(1); }} style={{ ...btn, right: 10 }}>›</button>
+        <div style={{ position: 'absolute', bottom: 16, left: 0, right: 0, textAlign: 'center', color: '#fff', fontSize: 14 }}>{i + 1} / {n}</div></>}
+    </div>
+  );
+}
+
+function ZoomImages({ images, render }: { images: string[]; render: (open: (i: number) => void) => ReactNode }) {
+  const [at, setAt] = useState<number | null>(null);
+  return <>{render((i) => setAt(i))}{at !== null && <Lightbox images={images} start={at} onClose={() => setAt(null)} />}</>;
+}
+
+/** One video review: a still picture with a play button; the player loads only when tapped (keeps the page fast). */
+function VideoReviewCard({ it, w, i, ctx, shape }: { it: any; w: Widget; i: number; ctx: Ctx; shape: string }) {
+  const [play, setPlay] = useState(false);
+  const t = ctx.theme;
+  const v = videoEmbed(it.url || '');
+  const yt = (it.url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)?.[1];
+  const poster = it.poster ? resolveImg(it.poster, ctx.product) : yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : '';
+  const frame: CSSProperties = { position: 'relative', width: '100%', aspectRatio: shape, borderRadius: 16, overflow: 'hidden', background: '#111' };
+  return (
+    <div style={{ background: t.surface, color: t.text, borderRadius: Math.min(t.radius + 4, 22), padding: 10, boxShadow: SHADOWS[1], height: '100%' }}>
+      <div style={frame}>
+        {play && v && !ctx.edit ? (
+          v.kind === 'file'
+            ? <video src={v.src} controls autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : <iframe src={`${v.src}${v.src.includes('?') ? '&' : '?'}autoplay=1`} title={it.name || 'Video review'} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+        ) : (
+          <button type="button" aria-label={`Play video review${it.name ? ` by ${it.name}` : ''}`} onClick={ctx.edit ? undefined : () => setPlay(true)} disabled={!v}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, padding: 0, cursor: v ? 'pointer' : 'default', background: '#1f1f1f' }}>
+            {poster ? <img src={poster} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: .9 }} />
+              : v?.kind === 'file' ? <video src={`${v.src}#t=0.5`} preload="metadata" muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+            <span aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 62, height: 62, borderRadius: 99, background: t.accent, color: t.accentText, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+            {!v && <span style={{ position: 'absolute', bottom: 10, left: 0, right: 0, color: '#fff', fontSize: 12, opacity: .8 }}>Add a video link</span>}
+          </button>
+        )}
+      </div>
+      {(it.name || it.text || ctx.edit) && <div style={{ padding: '10px 6px 4px' }}>
+        <div style={{ color: '#f59e0b', fontSize: 14, letterSpacing: 2 }} aria-label="5 stars">★★★★★</div>
+        <Txt as="div" w={w} path={`items.${i}.name`} v={it.name || ''} ctx={ctx} style={{ fontWeight: 800, marginTop: 2 }} />
+        {(it.text || ctx.edit) && <Txt as="div" w={w} path={`items.${i}.text`} v={it.text || ''} ctx={ctx} style={{ marginTop: 4, opacity: .8, fontSize: 14, lineHeight: 1.5 }} />}
+      </div>}
+    </div>
+  );
+}
+
 function WidgetView({ w, ctx }: { w: Widget; ctx: Ctx }) {
   const t = ctx.theme, p = w.props, e = ctx.edit;
   const product = ctx.product;
@@ -892,6 +1082,7 @@ function WidgetView({ w, ctx }: { w: Widget; ctx: Ctx }) {
           </div>
         </div>
       );
+      if (src && p.zoom && !e) return <ZoomImages images={[src]} render={(open) => <img src={src} alt={p.alt || ''} loading={p.eager ? 'eager' : 'lazy'} className="lp-zoomable" onClick={() => open(0)} style={{ width: '100%', height: 'auto', aspectRatio: `var(--ratio, ${p.ratio || 'auto'})`, objectFit: p.fit || 'cover', borderRadius: 'inherit' }} />} />;
       return src
         ? <img src={src} alt={p.alt || ''} loading={p.eager ? 'eager' : 'lazy'} style={{ width: '100%', height: 'auto', aspectRatio: `var(--ratio, ${p.ratio || 'auto'})`, objectFit: p.fit || 'cover', borderRadius: 'inherit' }} />
         : <div style={{ aspectRatio: `var(--ratio, ${p.ratio || '4/3'})`, background: '#0001', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0007', fontSize: 14, borderRadius: 12 }}>Choose an image</div>;
@@ -922,13 +1113,16 @@ function WidgetView({ w, ctx }: { w: Widget; ctx: Ctx }) {
           ))}
         </ul>
       );
-    case 'gallery':
-      return (
+    case 'gallery': {
+      const imgs: string[] = (p.images || []).map((src: string) => resolveImg(src, product));
+      const zoom = p.zoom !== false && !e;
+      return <ZoomImages images={imgs} render={(open) => (
         <div style={{ display: 'grid', gap: p.gap ?? 10, gridTemplateColumns: `repeat(var(--cols, ${p.cols || 3}),minmax(0,1fr))` }}>
-          {(p.images || []).map((src: string, i: number) => <img key={i} src={resolveImg(src, product)} alt="" loading="lazy" style={{ width: '100%', aspectRatio: `var(--ratio, ${p.ratio || 'auto'})`, objectFit: 'cover', borderRadius: 12 }} />)}
-          {(p.images || []).length === 0 && <div style={{ gridColumn: '1/-1', padding: 24, textAlign: 'center', background: '#0001', borderRadius: 12, color: '#0007' }}>Add gallery images</div>}
+          {imgs.map((src, i) => <img key={i} src={src} alt="" loading="lazy" className={zoom ? 'lp-zoomable' : undefined} onClick={zoom ? () => open(i) : undefined} style={{ width: '100%', aspectRatio: `var(--ratio, ${p.ratio || 'auto'})`, objectFit: 'cover', borderRadius: 12 }} />)}
+          {imgs.length === 0 && <div style={{ gridColumn: '1/-1', padding: 24, textAlign: 'center', background: '#0001', borderRadius: 12, color: '#0007' }}>Add gallery images</div>}
         </div>
-      );
+      )} />;
+    }
     case 'review':
       return (
         <figure style={{ margin: 0, background: t.surface, color: t.text, borderRadius: t.radius, padding: 20, boxShadow: SHADOWS[1], height: '100%' }}>
@@ -975,6 +1169,12 @@ function WidgetView({ w, ctx }: { w: Widget; ctx: Ctx }) {
         </Carousel>
       );
     }
+    case 'vreviews': {
+      const items: any[] = p.items || [];
+      const shape = p.shape || '9/16';
+      if (p.layout === 'grid') return <div style={{ display: 'grid', gap: p.gap ?? 16, gridTemplateColumns: 'repeat(var(--cols, 3),minmax(0,1fr))' }}>{items.map((it, i) => <VideoReviewCard key={i} it={it} w={w} i={i} ctx={ctx} shape={shape} />)}</div>;
+      return <Carousel arrows={p.arrows !== false} dots={p.dots !== false} gap={p.gap ?? 16} edit={!!e}>{items.map((it, i) => <div key={i}><VideoReviewCard it={it} w={w} i={i} ctx={ctx} shape={shape} /></div>)}</Carousel>;
+    }
     case 'reviews': {
       const items: any[] = p.items || [];
       if (p.layout === 'grid') return <div style={{ display: 'grid', gap: p.gap ?? 16, gridTemplateColumns: 'repeat(var(--cols, 3),minmax(0,1fr))' }}>{items.map((it, i) => <ReviewCard key={i} it={it} w={w} i={i} ctx={ctx} compact={p.card === 'compact'} />)}</div>;
@@ -989,6 +1189,24 @@ function WidgetView({ w, ctx }: { w: Widget; ctx: Ctx }) {
         </div>
       );
     }
+    case 'counter': {
+      const items: any[] = p.items || [];
+      return (
+        <div style={{ display: 'grid', gap: 14, gridTemplateColumns: `repeat(${Math.max(1, Math.min(items.length, 4))}, minmax(0, 1fr))` }} className="lp-counter">
+          {items.map((it, i) => (
+            <div key={i} style={{ textAlign: 'center', background: t.surface, borderRadius: Math.min(t.radius, 18), padding: '18px 10px', boxShadow: SHADOWS[1] }}>
+              <div style={{ fontWeight: 800, fontSize: 'var(--fs, clamp(28px, 6cqw, 44px))', color: t.accent, lineHeight: 1.1, fontFamily: "'Baloo Da 2','Hind Siliguri',sans-serif" }}>
+                {it.prefix}<CountUp value={Number(it.value) || 0} en={!!p.en} run={!e} />{it.suffix}
+              </div>
+              <Txt as="div" w={w} path={`items.${i}.label`} v={it.label || ''} ctx={ctx} style={{ marginTop: 6, fontSize: 15, opacity: .8 }} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    case 'steps': return <Steps w={w} ctx={ctx} />;
+    case 'tabs': return <Tabs w={w} ctx={ctx} />;
+    case 'popup': return <Popup w={w} ctx={ctx} />;
     case 'stockbar': {
       if (p.variant === 'gauge') return (
         <div className="lp-gg">
@@ -1094,7 +1312,7 @@ function WidgetBox({ w, ctx }: { w: Widget; ctx: Ctx }) {
   const css = styleCss(ctx.product ? { ...w.style, bgImage: resolveImg(w.style.bgImage, ctx.product) || undefined } : w.style, ctx.theme);
   const inline = w.type === 'button' || w.type === 'badge' || (w.type === 'image' && !!w.style.maxW);
   return (
-    <div data-lp={e ? 'widget' : undefined} data-id={w.id} className={`${e?.selected === w.id ? 'lp-sel' : ''} ${fx(w.style)}`} data-anim={w.style.anim}
+    <div data-lp={e ? 'widget' : undefined} data-id={w.id} className={`${e?.selected === w.id ? 'lp-sel' : ''} ${fx(w.style)}`} data-anim={w.style.anim} data-stg={w.style.stagger ? '' : undefined}
       onClick={e ? (ev) => { ev.stopPropagation(); e.onSelect(w.id); } : undefined}
       style={{ position: 'relative', ...css, ...(inline ? { display: 'flex', justifyContent: 'var(--jc, center)' } : {}) }}>
       {e && e.selected === w.id && <Toolbar id={w.id} label={w.type.replace('-', ' ')} edit={e} grip />}
@@ -1139,11 +1357,12 @@ export default function Render({ content, product, edit, checkout, width }: Rend
   const vt = useMemo<LandingTheme>(() => ({ ...t, bg: 'var(--lp-bg)', surface: 'var(--lp-surface)', text: 'var(--lp-text)', muted: 'var(--lp-muted)', accent: 'var(--lp-accent)', accentText: 'var(--lp-accentText)', deep: 'var(--lp-deep)' }), [t]);
   const ctx = useMemo<Ctx>(() => ({ theme: vt, product, edit, checkout }), [vt, product, edit, checkout]);
   const rules = useMemo(() => deviceRules(content, vt, !!edit), [content, vt, edit]);
+  const faces = useMemo(() => fontFaces(usedFonts(content)), [content]);
   const vars: Record<string, string> = { '--lp-bg': t.bg, '--lp-surface': t.surface, '--lp-text': t.text, '--lp-muted': t.muted, '--lp-accent': t.accent, '--lp-accentText': t.accentText, '--lp-deep': t.deep };
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = rootRef.current; if (!root) return;
-    const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-anim]'));
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-anim],[data-stg]'));
     if (edit || typeof IntersectionObserver === 'undefined') { targets.forEach((el) => el.classList.add('lp-in')); return; }
     const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('lp-in'); io.unobserve(en.target); } }), { threshold: 0.12 });
     targets.forEach((el) => { if (!el.classList.contains('lp-in')) io.observe(el); });
@@ -1152,7 +1371,7 @@ export default function Render({ content, product, edit, checkout, width }: Rend
   const page = content.pageStyle ? styleCss(content.pageStyle, vt) : {};
   return (
     <div ref={rootRef} className={`lp-root ${edit ? 'lp-edit' : ''} ${t.font === 'lalsalu' ? 'lp-f-lalsalu' : ''}`} style={{ ...vars, background: t.bg, ...page, color: t.text, fontFamily: FONTS[t.font], width: width || '100%', maxWidth: '100%' } as CSSProperties}>
-      <style>{CSS}{rules}</style>
+      <style>{faces}{CSS}{rules}</style>
       {content.sections.map((s) => <SectionView key={s.id} s={s} ctx={ctx} />)}
     </div>
   );

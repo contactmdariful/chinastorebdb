@@ -2,12 +2,13 @@
 export type WidgetType =
   | 'heading' | 'text' | 'image' | 'video' | 'button' | 'icon-box' | 'icon-list' | 'gallery' | 'review' | 'faq'
   | 'price' | 'countdown' | 'badge' | 'spacer' | 'divider' | 'compare' | 'checkout' | 'html'
-  | 'slider' | 'reviews' | 'marquee' | 'stockbar' | 'table' | 'pricetiles' | 'cards' | 'matrix';
+  | 'slider' | 'reviews' | 'marquee' | 'stockbar' | 'table' | 'pricetiles' | 'cards' | 'matrix'
+  | 'counter' | 'steps' | 'tabs' | 'popup' | 'vreviews';
 
 /** Colour value: a hex / rgba string, or a theme token (see TOKENS). */
 export interface Style {
   color?: string; size?: number; weight?: number; align?: 'left' | 'center' | 'right'; italic?: boolean;
-  lineHeight?: number; letterSpacing?: number; font?: 'inherit' | 'hind' | 'serif' | 'sans' | 'display' | 'lalsalu';
+  lineHeight?: number; letterSpacing?: number; font?: 'inherit' | 'hind' | 'serif' | 'sans' | 'display' | 'anek' | 'tiro' | 'galada' | 'mina' | 'lalsalu';
   bg?: string; bgImage?: string; bgBlur?: number; gap?: number; overlay?: number; // overlay 0-90 (% black) over a background image
   padT?: number; padR?: number; padB?: number; padL?: number; marT?: number; marB?: number;
   radius?: number; borderW?: number; borderColor?: string; shadow?: 0 | 1 | 2 | 3;
@@ -21,8 +22,12 @@ export interface Style {
   /** Gradient background (or text colour with `textGrad`). With a background image it becomes the overlay. */
   gradA?: string; gradB?: string; gradC?: string; gradAngle?: number; gradType?: 'linear' | 'radial'; textGrad?: boolean;
   /** Motion: entrance animation, endless effect and hover effect. */
-  anim?: 'fade' | 'up' | 'down' | 'left' | 'right' | 'zoom' | 'flip' | 'bounce'; animDur?: number; animDelay?: number;
-  loop?: 'pulse' | 'float' | 'shake' | 'glow' | 'swing' | 'spin' | 'cta'; hover?: 'lift' | 'scale' | 'glow' | 'tilt';
+  anim?: 'fade' | 'up' | 'down' | 'left' | 'right' | 'zoom' | 'flip' | 'bounce' | 'blur' | 'rise' | 'rotate'; animDur?: number; animDelay?: number;
+  /** Items inside a list-like widget (cards, points, gallery, steps …) come in one after another. */
+  stagger?: boolean;
+  /** A background image stays still while the page scrolls (desktop; phones scroll it normally). */
+  parallax?: boolean;
+  loop?: 'pulse' | 'float' | 'shake' | 'glow' | 'swing' | 'spin' | 'cta' | 'heartbeat' | 'wobble'; hover?: 'lift' | 'scale' | 'glow' | 'tilt' | 'shine';
   /** Section background pattern: `hero` (soft glows, brushed steel, dots, faint rack outline), `dots`, `load` (ruler ticks), `offer` (glow + dots). */
   deco?: 'hero' | 'dots' | 'load' | 'offer';
   /** Per-device overrides. Desktop is the base style; `t` applies to tablets (720-1023px) and `m` to phones (under 720px) only. */
@@ -40,7 +45,7 @@ export interface Section {
 
 export interface LandingTheme {
   bg: string; surface: string; text: string; muted: string; accent: string; accentText: string; deep: string;
-  font: 'hind' | 'serif' | 'sans' | 'lalsalu'; radius: number; dark?: boolean;
+  font: 'hind' | 'serif' | 'sans' | 'display' | 'anek' | 'tiro' | 'galada' | 'mina' | 'lalsalu'; radius: number; dark?: boolean;
 }
 
 export interface PageContent { v: 2; theme: LandingTheme; sections: Section[]; /** Whole-page background (colour, gradient or image). */ pageStyle?: Style; /** Extra products the buyer can choose instead of the page's own (package list). */ productIds?: string[] }
@@ -55,6 +60,7 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   gallery: 'Gallery', review: 'Review', faq: 'FAQ', price: 'Price', countdown: 'Countdown', badge: 'Badge', spacer: 'Spacer',
   divider: 'Divider', compare: 'Before / After', checkout: 'Order form', html: 'Custom HTML',
   slider: 'Image slider', reviews: 'Reviews', marquee: 'Scrolling text', stockbar: 'Stock bar', table: 'Table', pricetiles: 'Price tiles', cards: 'Photo cards', matrix: 'Comparison table',
+  counter: 'Number counter', steps: 'Steps / timeline', tabs: 'Tabs', popup: 'Popup offer', vreviews: 'Video reviews',
 };
 
 export const isV2 = (c: any): c is PageContent => !!c && c.v === 2 && Array.isArray(c.sections);
