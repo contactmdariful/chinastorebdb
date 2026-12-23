@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { supabase } from '@/integrations/supabase/client';
+import { customerNote, isRecoveryMetadata } from '@/lib/orderNotes';
 import { useToast } from '@/hooks/use-toast';
 import { useShippingRates } from '@/hooks/useSettings';
 import AddOrderItemModal from '@/components/admin/AddOrderItemModal';
@@ -39,6 +40,7 @@ export default function OrderQuickEdit({ order, open, onOpenChange, onOpenDetail
   const [address, setAddress] = useState('');
   const [zone, setZone] = useState<string>('');
   const [ship, setShip] = useState('');
+  const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [priceEdit, setPriceEdit] = useState<{ id: string; value: string } | null>(null);
@@ -78,6 +80,7 @@ export default function OrderQuickEdit({ order, open, onOpenChange, onOpenDetail
       setAddress(order.customer_address || '');
       setZone(order.shipping_zone || '');
       setShip(String(Number(order.shipping_cost) || 0));
+      setNote(customerNote(order.notes) || '');
       setPriceEdit(null);
     }
   }, [open, order]);
@@ -103,7 +106,13 @@ export default function OrderQuickEdit({ order, open, onOpenChange, onOpenDetail
     setSaving(true);
     try {
       const total = Math.max(0, Number(o.subtotal) + shipping - Number(o.discount_amount || 0));
+      // Recovery metadata (abandoned checkout JSON) keeps its other keys; only the customer's note changes.
+      let notesValue: string | null = note.trim() || null;
+      if (isRecoveryMetadata(o.notes)) {
+        try { notesValue = JSON.stringify({ ...JSON.parse(o.notes as string), customer_note: note.trim() }); } catch { /* keep plain note */ }
+      }
       const { error } = await supabase.from('orders').update({
+        notes: notesValue,
         customer_name: name.trim(), customer_phone: phoneToStore, customer_address: address.trim(),
         shipping_zone: zone as ShippingZone, shipping_cost: shipping, total,
         // A new address: the place read from the old one no longer applies (Purchase reads the new address).
@@ -147,7 +156,7 @@ export default function OrderQuickEdit({ order, open, onOpenChange, onOpenDetail
 
   const shipping = Math.max(0, Number(ship) || 0);
   const customerChanged = name !== (o.customer_name || '') || phone !== (o.customer_phone || '') || address !== (o.customer_address || '')
-    || zone !== (o.shipping_zone || '') || shipping !== Number(o.shipping_cost || 0);
+    || note.trim() !== (customerNote(o.notes) || '') || zone !== (o.shipping_zone || '') || shipping !== Number(o.shipping_cost || 0);
 
   return (
     <>
@@ -170,6 +179,10 @@ export default function OrderQuickEdit({ order, open, onOpenChange, onOpenDetail
               <div className="space-y-1"><Label htmlFor="qe-phone">Phone</Label><Input id="qe-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
             </div>
             <div className="space-y-1"><Label htmlFor="qe-address">Address</Label><Textarea id="qe-address" rows={2} value={address} onChange={(e) => setAddress(e.target.value)} /></div>
+            <div className="space-y-1">
+              <Label htmlFor="qe-note">Note (goes to the courier)</Label>
+              <Textarea id="qe-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Deliver on 25 Dec, call before coming" />
+            </div>
             <div className="flex flex-wrap items-end gap-4">
               <RadioGroup value={zone} onValueChange={onZone} className="flex gap-4">
                 <div className="flex items-center gap-1.5"><RadioGroupItem value="inside_dhaka" id="qe-in" /><Label htmlFor="qe-in">Inside Dhaka</Label></div>

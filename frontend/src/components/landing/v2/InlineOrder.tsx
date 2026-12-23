@@ -22,7 +22,8 @@ const MAX_QTY = 10;
  */
 const VAR_THEME = { surface: 'var(--lp-surface)', text: 'var(--lp-text)', muted: 'var(--lp-muted)', accent: 'var(--lp-accent)', accentText: 'var(--lp-accentText)', radius: 14 };
 const MUTED = (pct: number) => `color-mix(in srgb, var(--lp-muted) ${pct}%, transparent)`;
-const FORM_CSS = `[data-inline-checkout] button[type=submit]{background:var(--lp-accent)!important;color:var(--lp-accentText)!important}
+const FORM_CSS = `[data-inline-checkout] input,[data-inline-checkout] textarea{border-color:color-mix(in srgb,var(--lp-accent) 45%,#d1d5db)!important}
+[data-inline-checkout] button[type=submit]{background:var(--lp-accent)!important;color:var(--lp-accentText)!important}
 [data-inline-checkout] .text-primary{color:var(--lp-accent)!important}
 [data-inline-checkout] .border-primary{border-color:var(--lp-accent)!important}
 [data-inline-checkout] .bg-primary\\/10{background:color-mix(in srgb,var(--lp-accent) 12%,transparent)!important}
