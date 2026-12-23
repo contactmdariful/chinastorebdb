@@ -436,7 +436,13 @@ function loadYt(): Promise<any> {
  * Our own player for uploaded videos: the picture only, with no browser or YouTube chrome.
  * Tap to pause or play, one sound button and a thin progress line.
  */
-function CleanVideo({ vid, src, poster, loop }: { vid: React.RefObject<HTMLVideoElement>; src: string; poster?: string; loop?: boolean }) {
+/** Reports an uploaded file's own width / height once the browser knows it. */
+const fileShape = (onShape?: (r: number) => void) => (e: { currentTarget: HTMLVideoElement }) => {
+  const { videoWidth: w, videoHeight: h } = e.currentTarget;
+  if (w && h) onShape?.(snapShape(w / h));
+};
+
+function CleanVideo({ vid, src, poster, loop, onShape }: { vid: React.RefObject<HTMLVideoElement>; src: string; poster?: string; loop?: boolean; onShape?: (r: number) => void }) {
   const [paused, setPaused] = useState(false);
   const [silent, setSilent] = useState(false);
   const [done, setDone] = useState(0);
@@ -446,7 +452,7 @@ function CleanVideo({ vid, src, poster, loop }: { vid: React.RefObject<HTMLVideo
   };
   return (
     <>
-      <video ref={vid} src={src} playsInline loop={loop} preload="metadata" poster={poster} disablePictureInPicture onClick={toggle}
+      <video ref={vid} src={src} playsInline loop={loop} preload="metadata" poster={poster} disablePictureInPicture onClick={toggle} onLoadedMetadata={fileShape(onShape)}
         onContextMenu={(e) => e.preventDefault()} onPlay={() => setPaused(false)} onPause={() => setPaused(true)}
         onVolumeChange={(e) => setSilent(e.currentTarget.muted)} onTimeUpdate={(e) => setDone(e.currentTarget.currentTime / (e.currentTarget.duration || 1))}
         style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', cursor: 'pointer' }} />
@@ -467,7 +473,7 @@ function CleanVideo({ vid, src, poster, loop }: { vid: React.RefObject<HTMLVideo
  * Autoplays when it scrolls into view, with sound. If the browser refuses sound without a tap (most do),
  * it plays muted instead and shows a "turn sound on" button, so the video never sits stopped.
  */
-function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: string; poster?: string; loop?: boolean; frame: CSSProperties }) {
+function AutoVideo({ yt, file, poster, loop, frame, onShape }: { yt?: string; file?: string; poster?: string; loop?: boolean; frame: CSSProperties; onShape?: (r: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const player = useRef<any>(null);
   const vid = useRef<HTMLVideoElement>(null);
@@ -545,7 +551,7 @@ function AutoVideo({ yt, file, poster, loop, frame }: { yt?: string; file?: stri
   return (
     <div ref={box} style={{ position: 'relative', ...frame, overflow: 'hidden', ...(yt ? { backgroundImage: `url(https://i.ytimg.com/vi/${yt}/hqdefault.jpg)`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}) }}>
       {file
-        ? <CleanVideo vid={vid} src={file} poster={poster} loop={loop} />
+        ? <CleanVideo vid={vid} src={file} poster={poster} loop={loop} onShape={onShape} />
         : <div data-yt style={{ width: '100%', height: '100%' }} />}
       {muted && (
         // Over the whole video, so one tap anywhere on it starts it again from the beginning with sound.
@@ -598,15 +604,17 @@ function VideoW({ p, edit }: { p: Record<string, any>; edit: boolean }) {
   const yt = v && v.kind === 'iframe' && v.src.includes('youtube-nocookie.com/embed/') ? v.src.split('/embed/')[1].slice(0, 11) : '';
   const shape = p.shape || 'auto';
   const found = useYtShape(yt, /youtube\.com\/shorts\//.test(p.url || ''), !!yt && shape === 'auto');
+  const [own, setOwn] = useState<{ src: string; r: number } | null>(null);
+  const onShape = (r: number) => setOwn({ src: v?.src || '', r });
   if (!v && !edit) return null;
   if (!v) return <div style={{ aspectRatio: '16/9', background: '#0001', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0007', fontSize: 14, borderRadius: 12 }}>Paste a YouTube, Facebook or video file link</div>;
   const manual = shape !== 'auto' ? Number(shape.split('/')[0]) / Number(shape.split('/')[1]) : 0;
-  const r = manual || found || 16 / 9;
+  const r = manual || found || (v.kind === 'file' && own?.src === v.src ? own.r : 0) || 16 / 9;
   const frame: CSSProperties = { width: '100%', aspectRatio: `var(--ratio, ${r})`, border: 0, display: 'block', borderRadius: 12, background: '#000', pointerEvents: edit ? 'none' : undefined };
   const auto = !!p.autoplay && !edit && (!!yt || v.kind === 'file');
   const player = auto
-    ? <AutoVideo yt={yt || undefined} file={v.kind === 'file' ? v.src : undefined} poster={p.poster} loop={!!p.loop} frame={{ ...frame, boxShadow: p.framed ? '0 24px 60px -22px rgba(16,38,74,.45)' : undefined }} />
-    : v.kind === 'iframe' ? <iframe src={v.src} title="Video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen style={frame} /> : <video src={v.src} controls playsInline preload="metadata" poster={p.poster} style={{ ...frame, objectFit: 'cover' }} />;
+    ? <AutoVideo yt={yt || undefined} file={v.kind === 'file' ? v.src : undefined} poster={p.poster} loop={!!p.loop} onShape={onShape} frame={{ ...frame, boxShadow: p.framed ? '0 24px 60px -22px rgba(16,38,74,.45)' : undefined }} />
+    : v.kind === 'iframe' ? <iframe src={v.src} title="Video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen style={frame} /> : <video src={v.src} controls playsInline preload="metadata" poster={p.poster} onLoadedMetadata={fileShape(onShape)} style={{ ...frame, objectFit: 'cover' }} />;
   // Tall and square videos are narrower so they are not blown up to the full page width.
   const maxW = r < 1.2 ? Math.round(Math.min(r < 0.9 ? 640 * r : 540, 540)) : undefined;
   const wrap: CSSProperties = { maxWidth: maxW, margin: maxW ? '0 auto' : undefined };
