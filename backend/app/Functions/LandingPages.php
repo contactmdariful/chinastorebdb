@@ -507,7 +507,7 @@ final class LandingPages extends EdgeFunction
     }
 
     private const DEFAULT_SETTINGS = [
-        'stickyBar' => ['enabled' => true, 'label' => ''],
+        'stickyBar' => ['enabled' => false, 'label' => ''],
         'floating' => ['whatsapp' => '', 'call' => '', 'message' => '', 'mobile' => true, 'desktop' => true],
         'keepCart' => false,
         'autoEvents' => true,
