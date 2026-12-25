@@ -254,7 +254,7 @@ const Checkout = () => {
 
   const phoneValue = form.watch('phone');
   // A returning customer's last delivery details, filled in when they type their number (same browser only).
-  const prefilled = useReturningPrefill(form, phoneValue, true, (d) => { setDistrict(d); setDistrictError(false); setShippingZone(zoneForDistrict(d)); setShippingZoneError(false); });
+  const prefilled = useReturningPrefill(form, phoneValue, true, (d) => { setDistrict(d); setShippingZone(zoneForDistrict(d)); setShippingZoneError(false); });
 
   // Calculate costs
   const freeShipping = useCartFreeShipping(items.map((i) => i.productId));

@@ -28,7 +28,7 @@ class CustomerLookupTest extends TestCase
     private function staff(): array
     {
         $id = (string) Str::uuid();
-        $email = 'st-'.Str::random(6).'@zabely.com';
+        $email = 'st-'.Str::random(6).'@chinastorebdb.com';
         DB::table('users')->insert(['id' => $id, 'email' => $email, 'password' => bcrypt('Secret123')]);
         DB::table('user_roles')->insert(['id' => (string) Str::uuid(), 'user_id' => $id, 'role' => 'staff']);
         $token = $this->postJson('/auth/v1/token?grant_type=password', ['email' => $email, 'password' => 'Secret123'])->json('access_token');
@@ -70,7 +70,7 @@ class CustomerLookupTest extends TestCase
         $body = ['action' => 'returning-prefill', 'phone' => '01712345678'];
         // A stranger (no cookie) typing the number learns nothing.
         $this->postJson('/functions/v1/customer-auth', $body)->assertOk()->assertExactJson(['found' => false]);
-        $cookie = ReturningCustomer::cookie($this->customer, 'zabely.com')->getValue();
+        $cookie = ReturningCustomer::cookie($this->customer, 'chinastorebdb.com')->getValue();
         $this->withCredentials()->withUnencryptedCookie('zb_cid', $cookie)->postJson('/functions/v1/customer-auth', $body)
             ->assertOk()->assertExactJson(['found' => true, 'name' => 'Rahim Uddin', 'address' => 'House 5, Road 2, Mirpur, Dhaka', 'shipping_zone' => 'outside_dhaka']);
         // The same browser typing someone else's number: nothing.
