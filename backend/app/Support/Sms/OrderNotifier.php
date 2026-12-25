@@ -21,12 +21,16 @@ final class OrderNotifier
     public static function handle(mixed $input, bool $internal): array
     {
         try {
-            return self::run($input, $internal);
+            $result = self::run($input, $internal);
         } catch (\Throwable $e) {
             Log::error('ORDER_STATUS_NOTIFICATION_E04', ['error' => $e->getMessage()]);
-
-            return [500, ['error' => 'Internal server error', 'details' => $e->getMessage() ?: 'Unknown error']];
+            $result = [500, ['error' => 'Internal server error', 'details' => $e->getMessage() ?: 'Unknown error']];
         }
+        // The WhatsApp copy, after the SMS (an admin alert may first look up the courier rating). Queued,
+        // independent of the SMS settings, never throws.
+        \App\Support\WhatsApp\WhatsAppOrders::notify($input, $internal);
+
+        return $result;
     }
 
     private static function run(mixed $input, bool $internal): array

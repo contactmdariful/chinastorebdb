@@ -29,7 +29,7 @@ const CustomerSuggestions = ({ term, open, onPick }: Props) => {
         >
           <span className="flex w-full items-center justify-between gap-2 text-sm font-medium">
             <span className="truncate">{c.name}</span>
-            <span className="shrink-0 text-xs font-normal text-muted-foreground">{c.total_orders} অর্ডার</span>
+            {c.total_orders > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">{c.total_orders} অর্ডার</span>}
           </span>
           <span className="text-xs text-muted-foreground">{toLocalPhone(c.phone) || c.phone}</span>
           {c.address && <span className="line-clamp-1 text-xs text-muted-foreground">{c.address}</span>}

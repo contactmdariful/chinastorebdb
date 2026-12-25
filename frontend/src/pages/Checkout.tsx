@@ -1,4 +1,5 @@
 import { useCheckoutDraftCapture } from '@/hooks/useCheckoutDraftCapture';
+import { useReturningPrefill } from '@/hooks/useReturningPrefill';
 import DistrictPicker from '@/components/checkout/DistrictPicker';
 import { withDistrict, zoneForDistrict } from '@/lib/bdDistricts';
 import { unitPrice } from '@/lib/quantityTiers';
@@ -252,6 +253,8 @@ const Checkout = () => {
   }, [form, user, isCustomer]);
 
   const phoneValue = form.watch('phone');
+  // A returning customer's last delivery details, filled in when they type their number (same browser only).
+  const prefilled = useReturningPrefill(form, phoneValue, true, (d) => { setDistrict(d); setShippingZone(zoneForDistrict(d)); setShippingZoneError(false); });
 
   // Calculate costs
   const freeShipping = useCartFreeShipping(items.map((i) => i.productId));
@@ -691,6 +694,7 @@ const Checkout = () => {
                           />
                         </FormControl>
                         <FormMessage />
+                        {prefilled && <p className="text-xs text-emerald-700 font-bangla" data-testid="returning-prefill-note">আপনার আগের ঠিকানা বসানো হয়েছে। ভুল হলে বদলে নিন।</p>}
                       </FormItem>
                     )}
                   />

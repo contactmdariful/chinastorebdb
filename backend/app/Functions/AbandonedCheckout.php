@@ -111,6 +111,10 @@ final class AbandonedCheckout extends EdgeFunction
             // Read cached ratings only; capture itself never requests a courier check.
             $cached = DB::table('fraud_check_cache')->where('phone', $input['phone'])
                 ->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'))->first(['rating', 'source']);
+            if (! $cached) {
+                // No rating yet: fetch it once in the background (after the answer), so the incomplete order shows it.
+                \App\Support\Background::run('COURIER_RATING_WARMUP_E02', fn () => \App\Support\Courier\RatingWarmup::warm($input['phone']));
+            }
             $rating = $cached && $cached->rating !== null ? Values::number((string) $cached->rating) : 50;
             $source = $cached->source ?? 'new_customer';
             $orderValues = ['customer_name' => $input['name'], 'customer_address' => $input['address'],

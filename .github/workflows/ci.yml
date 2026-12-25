@@ -80,6 +80,9 @@ jobs:
         run: npx vitest run
       - name: Build
         run: npx vite build
+      - name: WhatsApp connector bundles
+        working-directory: whatsapp
+        run: npm ci --no-audit --no-fund && npm run build && node -e "import('node:fs').then(f=>{if(!f.existsSync('../backend/whatsapp/dist/wasm'))process.exit(1)})"
 
   e2e:
     # The app's real client (supabase-js) against a running Laravel server.
