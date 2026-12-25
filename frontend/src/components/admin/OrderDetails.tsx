@@ -72,6 +72,7 @@ import AddOrderItemModal from './AddOrderItemModal';
 import { invoiceDocument } from '@/lib/invoicePrint';
 import EditDiscountModal from './EditDiscountModal';
 import CustomerCourierRating from './CustomerCourierRating';
+import CustomerHistoryCard from './orders/CustomerHistoryCard';
 import ReturnInspectionCard from './ReturnInspectionCard';
 import CustomerReturnRequestCard from './CustomerReturnRequestCard';
 import { canReceiveReturn } from '@/lib/orderTransitions';
@@ -1079,6 +1080,7 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
     <>
       {/* Customer Courier Rating */}
       <CustomerCourierRating phone={order.customer_phone} />
+      <CustomerHistoryCard phone={order.customer_phone} orderId={order.id} />
 
     </>
   );

@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { lookupCustomer, phoneKey } from '@/lib/customerLookup';
 import { adminThumbUrl } from '@/lib/adminThumb';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -70,7 +71,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
   const [customerAddress, setCustomerAddress] = useState('');
   // Which box the saved-customer suggestions belong to, and whether the details came from a saved customer.
   const [lookupField, setLookupField] = useState<'phone' | 'name' | null>(null);
-  const [pickedCustomer, setPickedCustomer] = useState<{ name: string; orders: number; blocked: boolean } | null>(null);
+  const [pickedCustomer, setPickedCustomer] = useState<{ name: string; orders: number; blocked: boolean; delivered?: number; failed?: number } | null>(null);
   const [notes, setNotes] = useState('');
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [discountNote, setDiscountNote] = useState('');
@@ -302,6 +303,21 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
     setOrderItems(orderItems.filter((_, i) => i !== index));
   };
 
+  // A full number typed (or picked): look the customer up from their real orders and fill in what is still empty.
+  const typedKey = phoneKey(customerPhone);
+  useEffect(() => {
+    if (!open || !typedKey) return;
+    let cancelled = false;
+    lookupCustomer('0' + typedKey).then((r) => {
+      if (cancelled || !r.found) return;
+      if (r.name) setCustomerName((v) => (v.trim() ? v : r.name as string));
+      if (r.address) setCustomerAddress((v) => (v.trim() ? v : r.address as string));
+      if (r.shipping_zone === 'inside_dhaka' || r.shipping_zone === 'outside_dhaka') setShippingZone((z) => z ?? (r.shipping_zone as ShippingZone));
+      setPickedCustomer({ name: r.name || '', orders: r.counts.orders, blocked: r.blocked, delivered: r.counts.delivered, failed: r.counts.failed });
+    }).catch(() => { /* the form still works by hand */ });
+    return () => { cancelled = true; };
+  }, [typedKey, open]);
+
   const pickCustomer = (c: CustomerHit) => {
     setCustomerName(c.name);
     setCustomerPhone(toLocalPhone(c.phone) || c.phone);
@@ -350,7 +366,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
                   <CustomerSuggestions term={customerName} open={lookupField === 'name'} onPick={pickCustomer} />
                   {pickedCustomer && (
                     <p className={`text-xs font-medium ${pickedCustomer.blocked ? 'text-destructive' : 'text-emerald-700'}`} data-testid="picked-customer-note">
-                      {pickedCustomer.blocked ? 'ব্লকড কাস্টমার — সাবধান। ' : 'পুরাতন কাস্টমার। '}আগের অর্ডার: {pickedCustomer.orders}টি। তথ্য আপনা-আপনি বসেছে।
+                      {pickedCustomer.blocked ? 'ব্লকড কাস্টমার — সাবধান। ' : pickedCustomer.orders > 0 ? 'পুরাতন কাস্টমার। ' : 'আগে চেকআউট করেছিল। '}আগের অর্ডার: {pickedCustomer.orders}টি{pickedCustomer.delivered !== undefined ? ` (ডেলিভারি ${pickedCustomer.delivered}, বাতিল/ফেরত ${pickedCustomer.failed ?? 0})` : ''}। নাম ও ঠিকানা আপনা-আপনি বসেছে।
                     </p>
                   )}
                 </div>

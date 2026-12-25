@@ -50,6 +50,7 @@ final class CustomerAuth extends EdgeFunction
                 'change-password' => $this->changePassword($body, $request),
                 'verify-checkout-otp' => $this->verifyCheckoutOtp($body),
                 'auto-register' => $this->autoRegister($body),
+                'returning-prefill' => $this->returningPrefill($body, $request),
                 default => $this->json(['error' => 'Invalid action'], 400),
             };
         } catch (\Throwable $e) {
@@ -57,6 +58,34 @@ final class CustomerAuth extends EdgeFunction
 
             return $this->json(['error' => 'Internal server error', 'details' => $e->getMessage() ?: 'Unknown'], 500);
         }
+    }
+
+    // --- Returning customer -------------------------------------------------------------------------
+
+    /**
+     * Checkout: a returning customer types their number and gets their last delivery details filled in.
+     * Only on a browser that already placed an order with that number (the signed zb_cid cookie set after an
+     * order): otherwise anyone could type a stranger's number and read their name and address.
+     */
+    private function returningPrefill(array $b, Request $request): Response
+    {
+        $key = CustomerLookup::key($b['phone'] ?? null);
+        $customerId = \App\Support\Meta\ReturningCustomer::fromRequest($request);
+        if (! $key || ! $customerId) {
+            return $this->json(['found' => false]);
+        }
+        $customer = DB::table('customers')->where('id', $customerId)->first(['phone']);
+        if (! $customer || CustomerLookup::key($customer->phone) !== $key) {
+            return $this->json(['found' => false]);
+        }
+        $last = DB::table('orders')->whereIn('customer_phone', CustomerLookup::variants($key))->where('is_deleted', 0)
+            ->where('status', '!=', 'abandoned')->orderByDesc('created_at')->first(['customer_name', 'customer_address', 'shipping_zone']);
+        if (! $last || trim((string) $last->customer_address) === '') {
+            return $this->json(['found' => false]);
+        }
+
+        return $this->json(['found' => true, 'name' => (string) $last->customer_name, 'address' => (string) $last->customer_address,
+            'shipping_zone' => (string) $last->shipping_zone]);
     }
 
     // --- OTP ---------------------------------------------------------------------------------------

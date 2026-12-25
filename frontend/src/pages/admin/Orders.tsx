@@ -83,6 +83,8 @@ import CreateOrderModal from '@/components/admin/CreateOrderModal';
 import FollowUpDialog from '@/components/admin/orders/FollowUpDialog';
 import { undoDelivery, clearFollowUp } from '@/lib/followUp';
 import CustomerCourierRating from '@/components/admin/CustomerCourierRating';
+import ReturningCustomerBadge from '@/components/admin/orders/ReturningCustomerBadge';
+import { phoneKey, useCustomerHistory } from '@/lib/customerLookup';
 import CourierRatingSummary from '@/components/admin/CourierRatingSummary';
 import { useAutoCourierRatings } from '@/hooks/useAutoCourierRatings';
 import OrderActionsMenu from '@/components/admin/orders/OrderActionsMenu';
@@ -783,6 +785,8 @@ const Orders = () => {
     refetchInterval: (q) => ((q.state.data?.length ?? 0) < uniquePhones.length && q.state.dataUpdateCount < 12 ? 10_000 : false),
   });
   const ratingMap = new Map((fraudCache ?? []).map(row => [courierPhone(row.phone), row]));
+  const { data: customerHistory } = useCustomerHistory(visibleOrders.map(o => o.customer_phone), !!user && activeTab !== 'trash');
+  const historyOf = (phone: string) => customerHistory?.[phoneKey(phone) ?? ''];
   const autoRatingPending = useAutoCourierRatings({
     accountId: user?.id, phones: uniquePhones, cachedPhones: new Set(ratingMap.keys()),
     // Auto courier rating checks are off (owner request: reduce load); ratings show from cache or on manual check.
@@ -1191,6 +1195,7 @@ const Orders = () => {
               onShippingConfirm={setShippingConfirmOrder}
               resendingRetryLink={resendingRetryLink}
               ratingMap={ratingMap}
+              historyOf={historyOf}
               ratingsLoading={ratingsLoading}
               ratingLoadingFor={ratingLoadingFor}
               ratingsError={!!ratingsError}
@@ -1283,7 +1288,7 @@ const Orders = () => {
                           <PhoneLink phone={order.customer_phone} className="text-foreground" />
                           <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-normal capitalize">{order.shipping_zone.replace('_', ' ')}</Badge>
                         </div>
-                        <CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} />
+                        <CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} /><ReturningCustomerBadge counts={historyOf(order.customer_phone)} status={order.status} />
                         {order.customer_address && (
                           <div className="text-xs text-muted-foreground truncate max-w-[200px]" title={order.customer_address}>
                             {order.customer_address}
@@ -1374,7 +1379,7 @@ const Orders = () => {
                   <div className="flex justify-between gap-2"><span className="inline-flex items-center gap-1.5 font-semibold">#{order.order_number}<LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} /></span><span className="font-semibold text-primary">৳{order.total}</span></div>
                   <Badge variant="outline">Incomplete</Badge>
                   <div><p className="font-medium break-words">{order.customer_name}</p><p className="text-sm"><PhoneLink phone={order.customer_phone} /></p>
-                    <CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} /></div>
+                    <CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} /><ReturningCustomerBadge counts={historyOf(order.customer_phone)} status={order.status} /></div>
                   <OrderProductSummary items={orderProducts(order)} loading={productsLoading} error={!!productsError} />
                   <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                     <Button size="sm" onClick={() => confirmAbandonedOrder(order)} disabled={confirmingAbandonedId === order.id}><Check className="h-4 w-4 mr-1" />Confirm</Button>
@@ -1420,7 +1425,7 @@ const Orders = () => {
                               <div className="text-xs text-muted-foreground truncate max-w-[200px]">{order.customer_address}</div>
                             </div>
                           </TableCell>
-                          <TableCell><CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} /></TableCell>
+                          <TableCell><CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} /><ReturningCustomerBadge counts={historyOf(order.customer_phone)} status={order.status} /></TableCell>
                           <TableCell><OrderProductSummary items={orderProducts(order)} loading={productsLoading} error={!!productsError} /></TableCell>
                           <TableCell>৳{order.total}</TableCell>
                           <TableCell className="hidden sm:table-cell">

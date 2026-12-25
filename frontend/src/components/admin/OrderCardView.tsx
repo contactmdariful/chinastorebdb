@@ -23,6 +23,8 @@ import { CreditCard, AlertTriangle, Truck, Check, Send, Loader2 } from 'lucide-r
 import { format } from '@/lib/bdDate';
 import OrderProductSummary from './OrderProductSummary';
 import CourierRatingSummary from './CourierRatingSummary';
+import ReturningCustomerBadge from './orders/ReturningCustomerBadge';
+import type { CustomerCounts } from '@/lib/customerLookup';
 import { courierPhone, type CourierCacheRow } from '@/lib/adminCourier';
 import type { OrderProductPreview } from '@/lib/adminOrderProducts';
 import type { CourierListDisplay } from '@/lib/courierListStage';
@@ -92,6 +94,7 @@ interface OrderCardViewProps {
   onPrintInvoice?: (order: Order) => void;
   resendingRetryLink?: string | null;
   ratingMap?: Map<string, CourierCacheRow>;
+  historyOf?: (phone: string) => CustomerCounts | undefined;
   ratingsLoading?: boolean;
   ratingLoadingFor?: (phone: string) => boolean;
   ratingsError?: boolean;
@@ -119,6 +122,7 @@ const OrderCardView = ({
   onPrintInvoice,
   resendingRetryLink,
   ratingMap,
+  historyOf,
   ratingsLoading,
   ratingLoadingFor,
   ratingsError,
@@ -190,6 +194,7 @@ const OrderCardView = ({
                   </button>
                   <div className="text-sm"><PhoneLink phone={order.customer_phone} /></div>
                   <CourierRatingSummary row={fraud} loading={ratingLoadingFor ? ratingLoadingFor(order.customer_phone) : ratingsLoading} error={ratingsError} onDetails={() => onRatingDetails?.(order.customer_phone)} />
+                  <ReturningCustomerBadge counts={historyOf?.(order.customer_phone)} status={order.status} />
                   {order.customer_address && (
                     <p className="text-xs text-muted-foreground truncate">{order.customer_address}</p>
                   )}
