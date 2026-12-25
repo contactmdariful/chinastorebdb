@@ -55,6 +55,8 @@ class OrderSourceTest extends TestCase
         $this->assertSame('referral', $c(['referrer' => 'blog.example.org']));
         $this->assertSame('direct', $c([]));
         $this->assertNull(OrderSource::fromVisit(['ad_id' => "1 OR 1=1"])['ad_id']);
+        $ids = OrderSource::fromVisit(['utm_source' => 'facebook', 'utm_campaign' => '120251169077800637', 'utm_term' => '120251169077890637', 'utm_content' => '120251169077810637']);
+        $this->assertSame(['120251169077800637', '120251169077890637', '120251169077810637', 'facebook_ad'], [$ids['campaign_id'], $ids['adset_id'], $ids['ad_id'], $ids['src_channel']]);
         $this->assertSame('manual', OrderSource::manual('evil')['src_channel']);
         $this->assertSame('messenger', OrderSource::manual('messenger')['src_channel']);
     }

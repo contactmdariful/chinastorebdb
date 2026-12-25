@@ -27,6 +27,12 @@ final class OrderSource
             $val = self::clean($v[$k] ?? null, $isId ? 40 : 200);
             $out[$k] = $isId && $val !== null && ! preg_match('/^\d{1,40}$/', $val) ? null : $val; // Meta ids are digits
         }
+        // Many ads put Meta's ids straight into the utm tags (utm_campaign={{campaign.id}} …): use them as the ids.
+        foreach (['campaign_id' => 'utm_campaign', 'adset_id' => 'utm_term', 'ad_id' => 'utm_content'] as $id => $tag) {
+            if ($out[$id] === null && $out[$tag] !== null && preg_match('/^\d{6,40}$/', $out[$tag])) {
+                $out[$id] = $out[$tag];
+            }
+        }
         $ref = self::clean($v['referrer'] ?? null, 120);
         $ref = $ref !== null ? strtolower(preg_replace('#^https?://|/.*$#', '', $ref)) : null;
         $out['src_referrer'] = $ref ?: null;
