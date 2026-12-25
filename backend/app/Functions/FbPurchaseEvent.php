@@ -102,7 +102,6 @@ final class FbPurchaseEvent extends EdgeFunction
             $secrets = isset($rows['meta_tracking_secrets']) ? json_decode((string) $rows['meta_tracking_secrets'], true) : [];
             $secrets = is_array($secrets) ? $secrets : [];
             $pixel = ($config['pixel_id'] ?? null) ?: null;
-            $dataset = ($config['dataset_id'] ?? null) ?: null;
             $token = (($secrets['capi_access_token'] ?? null) ?: ($config['capi_access_token'] ?? null)) ?: null;
             $siteUrl = ($config['site_url'] ?? null) ?: 'https://chinastorebdb.com';
             if (($config['server_capi_enabled'] ?? null) !== true) {
@@ -189,12 +188,15 @@ final class FbPurchaseEvent extends EdgeFunction
                     'order_id' => $order->order_number ?: $order->id,
                 ],
             ];
-            $endpoint = $dataset ?: $pixel;
+            $endpoint = $pixel;
             $res = Http::timeout(15)->withBody(json_encode(['data' => [$event]], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'application/json')
                 ->post(MetaCapi::GRAPH.'/'.$endpoint.'/events?access_token='.$token);
             $meta = json_decode($res->body(), true);
             $meta = is_array($meta) ? $meta : [];
             $status = $res->successful() ? 'sent' : 'failed';
+            if ($res->successful()) { // the same Purchase (same event_id) to the additional Pixels
+                MetaCapi::fanOut(MetaCapi::extraTargets($config, [$pixel]), [$event]);
+            }
             \App\Support\Meta\MetaEventLog::write([$event], 'server', $res->successful(), $res->status(), $orderId);
             self::record($orderId, $existing, $status, $event, $meta, $res->successful() ? null : json_encode($meta === [] ? new \stdClass : $meta), $eventId);
 

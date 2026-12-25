@@ -31,8 +31,7 @@ final class MetaCapi
             }
 
             return [$ok ? 200 : 502, ['success' => $ok, 'status' => $status,
-                'meta_response' => is_array($meta) ? $meta : new \stdClass,
-                'endpoint_used' => $cfg['endpoint'] === $cfg['dataset'] ? 'dataset_id' : 'pixel_id']];
+                'meta_response' => is_array($meta) ? $meta : new \stdClass]];
         } catch (\Throwable $e) {
             // Tracking is best-effort: a transient failure never breaks a storefront page.
             return [202, ['success' => false, 'skipped' => true, 'reason' => $e->getMessage() ?: 'Internal error']];
@@ -169,7 +168,6 @@ final class MetaCapi
         $secrets = isset($rows['meta_tracking_secrets']) ? json_decode((string) $rows['meta_tracking_secrets'], true) : [];
         $secrets = is_array($secrets) ? $secrets : [];
         $pixel = ($config['pixel_id'] ?? null) ?: null;
-        $dataset = ($config['dataset_id'] ?? null) ?: null;
         $token = ($secrets['capi_access_token'] ?? null) ?: null;
         if (empty($config['server_capi_enabled'])) {
             return [200, ['message' => 'Server CAPI is disabled']];
@@ -177,8 +175,10 @@ final class MetaCapi
         if (! $pixel || ! $token) {
             return [400, ['error' => 'Pixel ID or Access Token not configured']];
         }
-        $cfg = ['config' => $config, 'pixel' => $pixel, 'dataset' => $dataset, 'token' => $token,
-            'endpoint' => $dataset ?: $pixel, 'site_url' => ($config['site_url'] ?? null) ?: 'https://chinastorebdb.com'];
+        // Meta's Pixel ID and Dataset ID are the same number, so events always go to the pixel.
+        $cfg = ['config' => $config, 'pixel' => $pixel, 'token' => $token,
+            'endpoint' => $pixel, 'site_url' => ($config['site_url'] ?? null) ?: 'https://chinastorebdb.com'];
+        $cfg['extras'] = self::extraTargets($config, [$pixel]);
 
         return null;
     }
@@ -250,7 +250,61 @@ final class MetaCapi
         $payload = ['data' => $events] + ($testEventCode ? ['test_event_code' => $testEventCode] : []);
         $res = Http::timeout(count($events) > 1 ? 30 : 8)->withBody(json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'application/json')
             ->post(self::GRAPH.'/'.$cfg['endpoint'].'/events?access_token='.$cfg['token']);
+        // The same events (same event_id) to the additional Pixels, only once the main Pixel took them, never test events.
+        if ($res->successful() && $testEventCode === null && ! empty($cfg['extras'])) {
+            self::fanOut($cfg['extras'], $events);
+        }
 
         return [$res->successful(), $res->status(), json_decode($res->body(), true)];
+    }
+
+    /**
+     * Additional Pixels (Admin → Settings → Meta → Additional Pixels) that get every server event the main Pixel gets.
+     * Each needs its own Conversions API token (site_settings meta_extra_capi_<pixel id>, staff-only), skipped without one.
+     *
+     * @return list<array{endpoint: string, token: string}>
+     */
+    public static function extraTargets(array $config, array $mainIds): array
+    {
+        $list = is_array($config['extra_pixels'] ?? null) ? $config['extra_pixels'] : [];
+        if ($list === []) {
+            return [];
+        }
+        $tokens = [];
+        foreach (DB::table('site_settings')->where('key', 'like', 'meta_extra_capi_%')->pluck('value', 'key') as $key => $raw) {
+            $v = is_string($raw) ? json_decode($raw, true) : null;
+            $tokens[substr((string) $key, strlen('meta_extra_capi_'))] = is_array($v) ? ($v['token'] ?? null) : null;
+        }
+        $out = [];
+        foreach ($list as $p) {
+            $id = is_array($p) ? (string) ($p['id'] ?? '') : '';
+            $token = $tokens[$id] ?? null;
+            if (! preg_match('/^\d{5,30}$/', $id) || in_array($id, $mainIds, true) || ($p['server'] ?? true) === false || ! is_string($token) || $token === '') {
+                continue;
+            }
+            $out[$id] = ['endpoint' => $id, 'token' => $token];
+        }
+
+        return array_values(array_slice($out, 0, 5));
+    }
+
+    /** Best-effort copies to the additional Pixels, one after another; a failure there is logged and never affects the main Pixel. */
+    public static function fanOut(array $targets, array $events): void
+    {
+        if ($targets === []) {
+            return;
+        }
+        $body = json_encode(['data' => array_values($events)], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        foreach ($targets as $t) {
+            try {
+                $r = Http::timeout(8)->withBody($body, 'application/json')->post(self::GRAPH.'/'.$t['endpoint'].'/events?access_token='.$t['token']);
+                if (! $r->successful()) {
+                    logger()->warning('META_EXTRA_PIXEL_FAILED', ['pixel' => $t['endpoint'], 'status' => $r->status(),
+                        'error' => mb_substr((string) ($r->json('error.message') ?? ''), 0, 200), 'events' => count($events)]);
+                }
+            } catch (\Throwable $e) {
+                logger()->warning('META_EXTRA_PIXEL_FAILED', ['pixel' => $t['endpoint'], 'error' => mb_substr($e->getMessage(), 0, 200)]);
+            }
+        }
     }
 }

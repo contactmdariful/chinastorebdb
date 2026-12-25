@@ -6,7 +6,7 @@ import {normalizeCustomer,readStoredMatching,hashFields,storeMatching,clearStore
 import {visitorContext,clearVisitorContext} from './metaVisitorContext';
 import {clientIpHint,knownClientIpHint} from './clientIpHint';
 export const META_STANDARD_EVENTS=['PageView','ViewContent','Search','AddToCart','InitiateCheckout','Subscribe'] as const;
-export interface MetaTrackingPublicConfig {pixel_id:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;site_url?:string;phase2_enabled?:boolean;}
+export interface MetaTrackingPublicConfig {pixel_id:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;site_url?:string;phase2_enabled?:boolean;extra_pixel_ids?:string[];}
 export interface TrackEventOptions {eventSourceUrl?:string;eventId?:string;serverOnly?:boolean;customer?:CheckoutCustomer;}
 type Fbq=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue:unknown[][];push?:Fbq;loaded:boolean;version:string};
 declare global {interface Window {fbq:Fbq;_fbq:Fbq;}}
@@ -21,6 +21,9 @@ let submittedMatching:Record<string,string>|null=null;
 let appliedMatching='';
 let matchingGeneration=0;
 let browserMatchingRevoked=false;
+/** Additional Pixels: initialized next to the main one, so every fbq('track') also reaches them (same eventID). */
+function extraIds():string[]{return (config?.extra_pixel_ids||[]).filter((x)=>/^\d{5,30}$/.test(x)&&x!==config?.pixel_id).slice(0,5);}
+function initExtras(n:Fbq,matching:Record<string,unknown>){for(const x of extraIds()){n('set','autoConfig',false,x);n('init',x,matching,{agent:'lovable'});}}
 function captureMatching(customer?:CheckoutCustomer){
  if(customer&&matchingChoice())submittedMatching=normalizeCustomer(customer);
 }
@@ -33,7 +36,7 @@ function initializeMatching(){
  const values=submittedMatching?{...submittedMatching,external_id:visitorContext().external_id}:readStoredMatching();
  if(!values||!Object.keys(values).length)return;
  const signature=JSON.stringify(values);if(signature===appliedMatching)return;
- window.fbq('init',config.pixel_id,values,{agent:'lovable'});appliedMatching=signature;
+ window.fbq('init',config.pixel_id,values,{agent:'lovable'});for(const x of extraIds())window.fbq('init',x,values,{agent:'lovable'});appliedMatching=signature;
 }
 /** Called only after successful saving, detached from the order result. Persist hashes, never plain customer fields. */
 export async function rememberCompletedCustomer(customer:CheckoutCustomer){
@@ -107,12 +110,17 @@ function deferPixelScript(pixelId:string){
 async function initializePixel(pixelId:string){
  if(!config?.browser_pixel_enabled||!await advertisingAllowed()||!/^\d{5,30}$/.test(pixelId)||!productionUrl(window.location.href))return;
  const early=(window as unknown as {__zbMetaEarly?:{pixel:string;fired:boolean}}).__zbMetaEarly;
- if(!initialized&&early?.fired&&early.pixel===pixelId&&window.fbq){pixelQueue=window.fbq;initialized=true;pixelScriptInserted=true;return;}
+ if(!initialized&&early?.fired&&early.pixel===pixelId&&window.fbq){pixelQueue=window.fbq;initialized=true;pixelScriptInserted=true;
+  // the early script started the Pixels the server listed; start any it did not have
+  const done=(window as unknown as {__zbPixels?:unknown}).__zbPixels;const had=Array.isArray(done)?done.map(String):[];
+  for(const x of extraIds())if(!had.includes(x)){window.fbq('set','autoConfig',false,x);window.fbq('init',x,{external_id:visitorContext().external_id},{agent:'lovable'});}
+  return;}
  if(initialized){ensurePixelQueue()('consent','grant');deferPixelScript(pixelId);return;}
  const n=ensurePixelQueue();
  // Our router sends each PageView (shared ID with the server copy); Meta's automatic
  // history-change PageViews (ob3_… IDs) would have no server twin and count twice.
  n('consent','grant');n('set','autoConfig',false,pixelId);n('init',pixelId,{external_id:visitorContext().external_id}, {agent:'lovable'});
+ initExtras(n,{external_id:visitorContext().external_id});
  // Preserve immediate event queueing and server dispatch; defer only the download.
  if(!await advertisingAllowed()){n.queue=[];return;}
  initialized=true;deferPixelScript(pixelId);

@@ -38,7 +38,7 @@ class PreviewSandbox extends Command
         $patch('sms_config', ['is_enabled' => false, 'api_key' => '', 'sender_id' => '']);
         $patch('admin_notification_config', ['is_enabled' => false]);
         $patch('inventory_alerts', ['is_enabled' => false, 'scheduled_enabled' => false]);
-        $patch('meta_tracking_config', ['server_capi_enabled' => false, 'pixel_id' => '', 'dataset_id' => '']);
+        $patch('meta_tracking_config', ['server_capi_enabled' => false, 'pixel_id' => '']);
         $patch('fraud_check_config', ['bdcourier_api_key' => '', 'bdcourier_enabled' => false]);
         $patch('payment_gateway', ['is_enabled' => false, 'uddoktapay_api_key' => '']);
         DB::table('site_settings')->whereIn('key', ['meta_tracking_secrets', 'payment_gateway_secrets'])->delete();

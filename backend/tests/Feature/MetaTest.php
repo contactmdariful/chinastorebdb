@@ -34,7 +34,7 @@ class MetaTest extends TestCase
     private function configure(array $config = [], ?array $secrets = ['capi_access_token' => 'EAAG-TOKEN']): void
     {
         DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_config',
-            'value' => json_encode($config + ['pixel_id' => '111', 'dataset_id' => '222', 'server_capi_enabled' => true, 'purchase_customer_matching' => true])]);
+            'value' => json_encode($config + ['pixel_id' => '111', 'server_capi_enabled' => true, 'purchase_customer_matching' => true])]);
         if ($secrets !== null) {
             DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_secrets', 'value' => json_encode($secrets)]);
         }
@@ -96,8 +96,8 @@ class MetaTest extends TestCase
             'client_user_agent' => 'Mozilla/5.0 Page', 'user_data' => ['fbp' => $fbp, 'ph' => '01712345678'],
             'matching_fields' => ['external_id' => 'device-abc123'], 'custom_data' => ['value' => 499, 'currency' => 'BDT', 'content_ids' => ['p1']],
         ])->assertOk();
-        $this->assertSame(['success' => true, 'status' => 200, 'meta_response' => $this->graph, 'endpoint_used' => 'dataset_id'], $r->json());
-        Http::assertSent(fn (HttpRequest $q) => str_starts_with($q->url(), 'https://graph.facebook.com/v26.0/222/events?access_token=EAAG-TOKEN'));
+        $this->assertSame(['success' => true, 'status' => 200, 'meta_response' => $this->graph], $r->json());
+        Http::assertSent(fn (HttpRequest $q) => str_starts_with($q->url(), 'https://graph.facebook.com/v26.0/111/events?access_token=EAAG-TOKEN'));
         $ev = $this->sentEvents()[0];
         $this->assertSame(['AddToCart', 'atc_1', 'website', 'https://chinastorebdb.com/product/rack', ['value' => 499, 'currency' => 'BDT', 'content_ids' => ['p1']]],
             [$ev['event_name'], $ev['event_id'], $ev['action_source'], $ev['event_source_url'], $ev['custom_data']]);
@@ -105,6 +105,53 @@ class MetaTest extends TestCase
         $this->assertSame([hash('sha256', 'device-abc123')], $ev['user_data']['external_id']);
         $this->assertSame([$fbp, 'Mozilla/5.0 Page'], [$ev['user_data']['fbp'], $ev['user_data']['client_user_agent']]);
         $this->assertArrayHasKey('client_ip_address', $ev['user_data']);
+    }
+
+    private function extraPixel(string $id = '3333333', ?string $token = 'EAAG-EXTRA', array $flags = []): void
+    {
+        $row = DB::table('site_settings')->where('key', 'meta_tracking_config')->first();
+        $c = json_decode($row->value, true);
+        $c['extra_pixels'] = [$flags + ['id' => $id, 'browser' => true, 'server' => true]];
+        DB::table('site_settings')->where('key', 'meta_tracking_config')->update(['value' => json_encode($c)]);
+        if ($token !== null) {
+            DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_extra_capi_'.$id, 'value' => json_encode(['token' => $token])]);
+        }
+    }
+
+    public function test_additional_pixel_gets_the_same_server_event_and_never_affects_the_main_one(): void
+    {
+        $this->configure();
+        $this->extraPixel();
+        $this->graphFn = fn (HttpRequest $q) => str_contains($q->url(), '/3333333/') ? Http::response(['error' => ['message' => 'bad token']], 400) : Http::response($this->graph, 200);
+        $this->postJson('/functions/v1/meta-capi', ['event_name' => 'AddToCart', 'event_id' => 'atc_9', 'custom_data' => ['value' => 1, 'currency' => 'BDT']])
+            ->assertOk()->assertJsonPath('success', true);
+        $urls = Http::recorded(fn ($r) => str_contains($r->url(), 'graph.facebook.com'))->map(fn ($p) => $p[0]->url())->values()->all();
+        $this->assertCount(2, $urls);
+        $this->assertStringStartsWith('https://graph.facebook.com/v26.0/111/events?access_token=EAAG-TOKEN', $urls[0]);
+        $this->assertStringStartsWith('https://graph.facebook.com/v26.0/3333333/events?access_token=EAAG-EXTRA', $urls[1]);
+        $this->assertSame(['atc_9', 'atc_9'], array_column($this->sentEvents(), 'event_id'));
+    }
+
+    public function test_additional_pixel_is_skipped_without_token_when_server_is_off_for_it_and_for_test_events(): void
+    {
+        $this->configure();
+        $this->extraPixel('3333333', null);
+        $this->extraPixel('4444444', 'EAAG-X4', ['server' => false]);
+        \App\Support\Meta\MetaCapi::send(['event_name' => 'PageView', 'event_id' => 'pv_a'], '203.0.113.10', 'UA');
+        $this->assertCount(1, Http::recorded());
+        DB::table('site_settings')->where('key', 'like', 'meta_extra_capi_%')->delete();
+        $this->extraPixel('5555555', 'EAAG-X5');
+        \App\Support\Meta\MetaCapi::send(['event_name' => 'PageView', 'event_id' => 'pv_b'], '203.0.113.10', 'UA', null, 'TEST99');
+        $this->assertCount(2, Http::recorded()); // the test event went to the main Pixel only
+    }
+
+    public function test_main_pixel_failure_sends_nothing_to_the_additional_pixel(): void
+    {
+        $this->configure();
+        $this->extraPixel();
+        $this->graphStatus = 500;
+        \App\Support\Meta\MetaCapi::send(['event_name' => 'PageView', 'event_id' => 'pv_c'], '203.0.113.10', 'UA');
+        $this->assertCount(1, Http::recorded());
     }
 
     public function test_test_event_code_only_from_server_code_never_from_the_request(): void
@@ -258,10 +305,10 @@ class MetaTest extends TestCase
 
     public function test_matching_off_keeps_only_visitor_identity_and_time_is_clamped(): void
     {
-        $this->configure(['purchase_customer_matching' => false, 'dataset_id' => null]);
+        $this->configure(['purchase_customer_matching' => false]);
         $r = $this->postJson('/functions/v1/meta-capi', ['event_name' => 'PageView', 'event_id' => 'pv', 'event_time' => time() + 999,
             'user_data' => ['ph' => '01712345678'], 'matching_fields' => ['external_id' => 'device-abc123'], 'custom_data' => []]);
-        $this->assertSame('pixel_id', $r->json('endpoint_used'));
+        $this->assertTrue($r->json('success'));
         $ev = $this->sentEvents()[0];
         $this->assertArrayNotHasKey('ph', $ev['user_data']);
         $this->assertArrayHasKey('external_id', $ev['user_data']);

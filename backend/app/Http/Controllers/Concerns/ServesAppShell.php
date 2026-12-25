@@ -82,6 +82,9 @@ trait ServesAppShell
             // it everywhere (it was written into index.html, and kept firing the old Pixel after a change).
             if ($pixel = self::browserPixelId()) {
                 $js .= 'window.__zbPixel="'.$pixel.'";';
+                if ($extra = self::extraBrowserPixelIds($pixel)) {
+                    $js .= 'window.__zbPixels='.json_encode($extra).';';
+                }
             }
             if ($view !== null) {
                 $js .= 'window.__zbView='.json_encode($view, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).';';
@@ -104,6 +107,22 @@ trait ServesAppShell
         $id = (string) ($c['pixel_id'] ?? '');
 
         return preg_match('/^\d{5,30}$/', $id) ? $id : null;
+    }
+
+    /** Additional Pixels that also run in the browser (digits only, not the main one, at most 5). */
+    protected static function extraBrowserPixelIds(string $main): array
+    {
+        $raw = \Illuminate\Support\Facades\DB::table('site_settings')->where('key', 'meta_tracking_config')->value('value');
+        $c = is_string($raw) ? json_decode($raw, true) : null;
+        $out = [];
+        foreach ((is_array($c) && is_array($c['extra_pixels'] ?? null)) ? $c['extra_pixels'] : [] as $p) {
+            $id = is_array($p) ? (string) ($p['id'] ?? '') : '';
+            if (preg_match('/^\d{5,30}$/', $id) && $id !== $main && ($p['browser'] ?? true) !== false) {
+                $out[$id] = $id;
+            }
+        }
+
+        return array_values(array_slice($out, 0, 5));
     }
 
     /**
