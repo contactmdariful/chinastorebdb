@@ -432,7 +432,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
       <div className="min-w-0 space-y-6">
       <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-4" data-section="basics">
         <div className="space-y-2">
-          <Label htmlFor="name_en" className="text-sm font-semibold">প্রোডাক্টের নাম *</Label>
+          <Label htmlFor="name_en" className="text-sm font-semibold">Product name *</Label>
           <Textarea
             id="name_en"
             rows={2}
@@ -443,8 +443,8 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
             required
           />
           <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-            <span className="font-bangla">পুরো নাম দেখাবে, কাটা পড়বে না</span>
-            <span>{formData.name_en.length} অক্ষর</span>
+            <span className="font-bangla">The full name shows, nothing is cut off</span>
+            <span>{formData.name_en.length} characters</span>
           </div>
         </div>
       <div className="space-y-2">
@@ -461,7 +461,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
       </section>
 
       <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-4" data-section="media">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-base font-semibold">ছবি ও ভিডিও</h2><span className="text-xs text-muted-foreground font-bangla">প্রথম ছবিটাই মূল ছবি · টেনে সাজান</span></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-base font-semibold">Photos & video</h2><span className="text-xs text-muted-foreground font-bangla">First photo is the main one · drag to reorder</span></div>
         
         {/* File Upload */}
         <div className="border-2 border-dashed rounded-lg p-4 hover:border-primary/50 transition-colors">
@@ -585,7 +585,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
       </section>
 
       <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-4" data-section="price">
-        <h2 className="text-base font-semibold">দাম</h2>
+        <h2 className="text-base font-semibold">Pricing</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-2">
             <Label htmlFor="cost_price">Cost Price (ক্রয় মূল্য) ৳</Label>
@@ -667,13 +667,13 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
 
       {variants.length > 0 && (
         <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="variants">
-          <h2 className="text-base font-semibold">সাইজ / রং ও স্টক</h2>
+          <h2 className="text-base font-semibold">Variants & stock</h2>
           <VariantMatrix variants={variants} onChange={setVariants} />
         </section>
       )}
 
       <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 divide-y !py-1" data-section="more">
-        <Fold title="মূল সুবিধা (Key benefits)" meta={formData.highlights.trim() ? `${formData.highlights.split('\n').filter((l) => l.trim()).length}টি` : 'খালি'}>
+        <Fold title="Key benefits" meta={formData.highlights.trim() ? `${formData.highlights.split('\n').filter((l) => l.trim()).length} added` : 'empty'}>
         <div className="space-y-1.5">
           <Label htmlFor="highlights">Key benefits (one per line)</Label>
           <Textarea id="highlights" rows={5} maxLength={1200} value={formData.highlights}
@@ -682,7 +682,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           <p className="text-xs text-muted-foreground font-bangla">প্রতি লাইনে একটি সুবিধা (সর্বোচ্চ ৮টি)। দাম আর ভরসার লাইনের ঠিক নিচে দেখাবে। শুধু সত্যি তথ্য লিখুন।</p>
         </div>
         </Fold>
-        <Fold title="ওয়ারেন্টি ও অফারের সময়" meta={formData.warranty_text || formData.offer_ends_at ? 'সেট করা আছে' : 'সেট করা নেই'}>
+        <Fold title="Warranty & offer timer" meta={formData.warranty_text || formData.offer_ends_at ? 'set' : 'not set'}>
         <div className="space-y-1.5">
           <Label htmlFor="offer_ends_at">Offer ends (optional)</Label>
           <Input id="offer_ends_at" type="datetime-local" value={formData.offer_ends_at}
@@ -700,7 +700,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
             onChange={(e) => setFormData((prev) => ({ ...prev, warranty_terms: e.target.value }))} />
         </div>
         </Fold>
-        <Fold title="প্রশ্ন ও উত্তর (FAQ)" meta={formData.faqs.length ? `${formData.faqs.length}টি` : 'খালি'}>
+        <Fold title="FAQ" meta={formData.faqs.length ? `${formData.faqs.length} added` : 'empty'}>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label>Questions & answers (FAQ)</Label>
@@ -726,10 +726,10 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           ))}
         </div>
         </Fold>
-        <Fold title="স্পেসিফিকেশন" meta={specs.length ? `${specs.length}টি` : 'খালি'}>
+        <Fold title="Specifications" meta={specs.length ? `${specs.length} added` : 'empty'}>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground font-bangla">যেমন: ম্যাটেরিয়াল, মাপ, ওজন</p>
+          <p className="text-sm text-muted-foreground font-bangla">e.g. material, size, weight</p>
           <Button
             type="button"
             variant="outline"
@@ -795,9 +795,9 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
 
       <aside className="min-w-0 space-y-6">
         <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="status">
-          <h2 className="text-base font-semibold">স্ট্যাটাস</h2>
+          <h2 className="text-base font-semibold">Status</h2>
           <label className="flex items-center justify-between gap-3 text-sm" htmlFor="is_active">
-            <span>সাইটে দেখাবে (Active)</span>
+            <span>Visible on site (Active)</span>
             <Switch id="is_active" checked={formData.is_active} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, is_active: checked }))} />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm" htmlFor="is_featured">
@@ -805,31 +805,31 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
             <Switch id="is_featured" checked={formData.is_featured} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, is_featured: checked }))} />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm" htmlFor="free_shipping">
-            <span className="font-bangla">ফ্রি ডেলিভারি (ঢাকার ভিতরে ও বাইরে)</span>
+            <span className="font-bangla">Free delivery (inside & outside Dhaka)</span>
             <Switch id="free_shipping" checked={formData.free_shipping} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, free_shipping: checked }))} />
           </label>
         </section>
 
         <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="stock">
-          <h2 className="text-base font-semibold">স্টক</h2>
+          <h2 className="text-base font-semibold">Stock</h2>
           {variants.length === 0 ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor="simple_stock">স্টক সংখ্যা</Label>
+                <Label htmlFor="simple_stock">Stock quantity</Label>
                 <Input id="simple_stock" type="number" min="0" value={simpleStock} onChange={(e) => setSimpleStock(e.target.value)} placeholder="0" />
               </div>
               <Button type="button" variant="outline" size="sm" className="w-full border-dashed"
                 onClick={() => setVariants([{ sizeId: null, sizeName: null, colorId: null, colorName: null, colorHex: null, stock: 0, imageUrl: null }])}>
-                <Plus className="mr-1 h-4 w-4" />সাইজ / রং যোগ করুন
+                <Plus className="mr-1 h-4 w-4" />Add sizes / colors
               </Button>
             </>
           ) : (
-            <p className="text-sm font-bangla">মোট স্টক: <span className="font-semibold">{variants.reduce((n, v) => n + (Number(v.stock) || 0), 0)}</span> · {variants.length}টি ভ্যারিয়েন্ট (বাঁ পাশে এডিট করুন)</p>
+            <p className="text-sm font-bangla">Total stock: <span className="font-semibold">{variants.reduce((n, v) => n + (Number(v.stock) || 0), 0)}</span> · {variants.length} variants (edit them on the left)</p>
           )}
         </section>
 
         <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-5" data-section="organize">
-          <h2 className="text-base font-semibold">ক্যাটাগরি ও ব্র্যান্ড</h2>
+          <h2 className="text-base font-semibold">Categories & brand</h2>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <Label>Categories</Label>
@@ -972,11 +972,11 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         </section>
 
         <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="seo">
-          <h2 className="text-base font-semibold">লিংক ও Google-এ দেখাবে</h2>
+          <h2 className="text-base font-semibold">Link & Google preview</h2>
           <div className="space-y-0.5 rounded-lg border bg-muted/30 p-3">
             <p className="truncate text-xs text-green-700">{typeof window !== 'undefined' ? window.location.host : ''}/product/{formData.slug || slugify(formData.name_en) || '…'}</p>
-            <p className="line-clamp-2 text-base leading-snug text-[#1a0dab] font-bangla">{formData.name_en || 'প্রোডাক্টের নাম'}</p>
-            <p className="line-clamp-2 text-xs text-muted-foreground font-bangla">{formData.short_description || formData.highlights.split('\n').find((l) => l.trim()) || 'ছোট বর্ণনা লিখলে এখানে দেখাবে।'}</p>
+            <p className="line-clamp-2 text-base leading-snug text-[#1a0dab] font-bangla">{formData.name_en || 'Product name'}</p>
+            <p className="line-clamp-2 text-xs text-muted-foreground font-bangla">{formData.short_description || formData.highlights.split('\n').find((l) => l.trim()) || 'Add a short description to show it here.'}</p>
           </div>
         <div className="space-y-2">
           <Label htmlFor="slug">Slug</Label>

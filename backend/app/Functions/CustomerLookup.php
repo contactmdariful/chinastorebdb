@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  * themselves (customers.total_orders is not kept up to date, and phones are saved as 01… or 8801…).
  *  - lookup {phone, exclude_id?}: latest name / address / zone, order counts and recent orders (create order, order page).
  *  - history {phones: [...]}: order counts per phone, for the badges in the order list.
+ *  - stats: for every phone with orders, counts, money spent (delivered orders) and the last order: the Customers list.
  */
 final class CustomerLookup extends EdgeFunction
 {
@@ -35,6 +36,7 @@ final class CustomerLookup extends EdgeFunction
             return match ($b['action'] ?? null) {
                 'lookup' => $this->lookup((string) ($b['phone'] ?? ''), is_string($b['exclude_id'] ?? null) ? $b['exclude_id'] : null),
                 'history' => $this->history(is_array($b['phones'] ?? null) ? $b['phones'] : []),
+                'stats' => $this->stats(),
                 default => $this->json(['error' => 'Invalid action'], 400),
             };
         } catch (\JsonException) {
@@ -87,6 +89,31 @@ final class CustomerLookup extends EdgeFunction
         }
 
         return $out;
+    }
+
+    private function stats(): Response
+    {
+        $out = [];
+        $rows = DB::table('orders')->where('is_deleted', 0)->where('status', '!=', 'abandoned')->groupBy('customer_phone', 'status')
+            ->selectRaw('customer_phone, status, count(*) n, sum(total) amount, max(created_at) last')->get();
+        foreach ($rows as $r) {
+            $k = self::key($r->customer_phone);
+            if (! $k) {
+                continue;
+            }
+            $o = &$out[$k];
+            $o ??= ['orders' => 0, 'delivered' => 0, 'failed' => 0, 'spent' => 0.0, 'last_order_at' => null];
+            $o['orders'] += (int) $r->n;
+            if (in_array($r->status, self::DONE, true)) {
+                $o['delivered'] += (int) $r->n;
+                $o['spent'] += (float) $r->amount;
+            }
+            $o['failed'] += in_array($r->status, self::FAILED, true) ? (int) $r->n : 0;
+            $o['last_order_at'] = max((string) $o['last_order_at'], (string) $r->last) ?: null;
+            unset($o);
+        }
+
+        return $this->json(['stats' => $out ?: new \stdClass]);
     }
 
     private function history(array $phones): Response
