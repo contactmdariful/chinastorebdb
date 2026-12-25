@@ -1,5 +1,5 @@
 /**
- * WhatsApp connector for Zabely.com.
+ * WhatsApp connector for ChinaStoreBD.
  *
  * A small long-running process that keeps one WhatsApp "linked device" session open and exposes it to
  * Laravel over a unix socket (no TCP port). Laravel's scheduler starts and restarts it
@@ -59,7 +59,7 @@ async function open() {
     if (mine !== generation) return;
     const s = makeWASocket({
       auth, logger, ...(version ? { version } : {}),
-      browser: Browsers.ubuntu('Zabely.com'),
+      browser: Browsers.ubuntu('ChinaStoreBD'),
       markOnlineOnConnect: false, syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,
     });

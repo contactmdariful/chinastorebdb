@@ -105,7 +105,7 @@ final class WhatsAppAdmin extends EdgeFunction
         if (! WhatsApp::normalize($phone)) {
             return $this->json(['error' => 'Enter a valid Bangladesh mobile number'], 400);
         }
-        $r = WhatsApp::sendLogged('test', $phone, "✅ Zabely.com WhatsApp test message.\nএই মেসেজটি পেলে WhatsApp সংযোগ ঠিকভাবে কাজ করছে।", null, $by);
+        $r = WhatsApp::sendLogged('test', $phone, "✅ ChinaStoreBD WhatsApp test message.\nএই মেসেজটি পেলে WhatsApp সংযোগ ঠিকভাবে কাজ করছে।", null, $by);
 
         return $this->json(['result' => $r, 'success' => $r === 'sent'], $r === 'sent' ? 200 : 502);
     }

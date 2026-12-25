@@ -86,7 +86,7 @@ final class WhatsAppOrders
             'redx' => "https://redx.com.bd/track-parcel/?trackingId=$tracking",
             default => '',
         } : '';
-        $site = rtrim((string) (config('app.url') ?: 'https://zabely.com'), '/');
+        $site = rtrim((string) (config('app.url') ?: 'https://chinastorebdb.com'), '/');
         $first = trim(explode(' ', trim((string) $order->customer_name))[0] ?? '');
 
         return [
@@ -105,7 +105,7 @@ final class WhatsAppOrders
             'tracking_code' => (string) ($tracking ?? ''),
             'tracking_link' => $link,
             'status' => (string) $order->status,
-            'site_name' => 'Zabely.com',
+            'site_name' => 'ChinaStoreBD',
             'site_url' => $site,
             'admin_url' => $site.'/admin/orders/'.$order->id,
         ];

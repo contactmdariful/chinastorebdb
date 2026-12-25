@@ -81,7 +81,7 @@ final class CustomerAuth extends EdgeFunction
         DB::table('customer_otps')->insert(['id' => (string) Str::uuid(), 'phone' => $phone, 'otp' => $otp,
             'expires_at' => now('UTC')->addMinutes(5)->format('Y-m-d H:i:s.u'), 'is_used' => 0]);
         if ($viaWhatsApp) {
-            $text = WhatsApp::render(WhatsApp::OTP_TEXT, ['code' => $otp, 'site_name' => 'Zabely.com']);
+            $text = WhatsApp::render(WhatsApp::OTP_TEXT, ['code' => $otp, 'site_name' => 'ChinaStoreBD']);
             $r = WhatsApp::sendLogged('otp', $phone, $text, null, null, true);
             if ($r === 'not_on_whatsapp') {
                 return $this->json(['error' => 'This number does not use WhatsApp. Please use SMS.'], 400);

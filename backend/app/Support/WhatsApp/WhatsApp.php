@@ -435,7 +435,7 @@ final class WhatsApp
             $to = is_array($admin['phones'] ?? null) ? (array_values(array_filter($admin['phones'], 'is_string'))[0] ?? null) : null;
             if (! empty($sms['is_enabled']) && ! empty($sms['api_key']) && ! empty($sms['sender_id']) && $to && ($n = self::normalize($to))) {
                 $why = $state === 'logged_out' ? 'WhatsApp logged out. Scan the QR again' : 'WhatsApp is disconnected for 15+ min';
-                BulkSmsBd::send($n, "Zabely: $why (Admin > Settings > WhatsApp). Automatic WhatsApp messages are paused.", (string) $sms['api_key'], (string) $sms['sender_id']);
+                BulkSmsBd::send($n, "ChinaStoreBD: $why (Admin > Settings > WhatsApp). Automatic WhatsApp messages are paused.", (string) $sms['api_key'], (string) $sms['sender_id']);
             }
         } catch (\Throwable $e) {
             report($e);
