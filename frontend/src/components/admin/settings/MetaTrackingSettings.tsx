@@ -2,6 +2,7 @@ import {forwardRef,useEffect,useState} from 'react';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {FunctionsHttpError} from '@supabase/supabase-js';
 import {supabase} from '@/integrations/supabase/client';
+import type {Json} from '@/integrations/supabase/types';
 import {Card,CardHeader,CardTitle,CardDescription,CardContent} from '@/components/ui/card';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
@@ -10,8 +11,10 @@ import {Switch} from '@/components/ui/switch';
 import {useToast} from '@/hooks/use-toast';
 import ExtraPixels,{sendPixelTest} from './ExtraPixels';
 
-type Config={pixel_id:string;dataset_id:string;test_event_code:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;phase2_enabled:boolean;purchase_customer_matching:boolean;purchase_on_confirm:boolean;site_url:string};
-const defaults:Config={pixel_id:'',dataset_id:'',test_event_code:'',browser_pixel_enabled:false,server_capi_enabled:false,debug_enabled:false,phase2_enabled:false,purchase_customer_matching:false,purchase_on_confirm:true,site_url:'https://chinastorebdb.com'};
+type Config={pixel_id:string;test_event_code:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;phase2_enabled:boolean;purchase_customer_matching:boolean;purchase_on_confirm:boolean;site_url:string};
+// Meta's Dataset ID is the same number as the Pixel ID, so the old separate field is dropped on save.
+const withoutDataset=(v:Record<string,unknown>)=>{const {dataset_id:_d,...rest}=v;return rest;};
+const defaults:Config={pixel_id:'',test_event_code:'',browser_pixel_enabled:false,server_capi_enabled:false,debug_enabled:false,phase2_enabled:false,purchase_customer_matching:false,purchase_on_confirm:true,site_url:'https://chinastorebdb.com'};
 const str=(v:unknown)=>typeof v==='string'?v:'';
 
 const MetaTrackingSettings=forwardRef<HTMLDivElement>((_,ref)=>{
@@ -28,15 +31,15 @@ const MetaTrackingSettings=forwardRef<HTMLDivElement>((_,ref)=>{
   if(error)throw error;return data as {updated_at:string}|null;
  };
  const tokenRow=useQuery({queryKey:['admin-meta-token-status'],queryFn:fetchTokenStatus,staleTime:0});
- useEffect(()=>{if(saved.data){const r=saved.data;setRaw(r);setConfig({...defaults,pixel_id:str(r.pixel_id),dataset_id:str(r.dataset_id),test_event_code:str(r.test_event_code),site_url:str(r.site_url)||defaults.site_url,
+ useEffect(()=>{if(saved.data){const r=saved.data;setRaw(r);setConfig({...defaults,pixel_id:str(r.pixel_id),test_event_code:str(r.test_event_code),site_url:str(r.site_url)||defaults.site_url,
   browser_pixel_enabled:r.browser_pixel_enabled===true,server_capi_enabled:r.server_capi_enabled===true,debug_enabled:r.debug_enabled===true,phase2_enabled:r.phase2_enabled===true,purchase_customer_matching:r.purchase_customer_matching===true,purchase_on_confirm:r.purchase_on_confirm!==false});}},[saved.data]);
  const save=useMutation({mutationFn:async()=>{
-  for(const [n,v] of [['Pixel ID',config.pixel_id],['Dataset ID',config.dataset_id]] as const)if(v&&!/^\d{5,30}$/.test(v))throw new Error(`${n} must contain 5–30 digits`);
+  if(config.pixel_id&&!/^\d{5,30}$/.test(config.pixel_id))throw new Error('Pixel ID must contain 5–30 digits');
   if(config.test_event_code&&!/^[A-Za-z0-9_-]{2,40}$/.test(config.test_event_code))throw new Error('Test Event Code looks invalid');
   // Keep any other stored fields so saving never wipes existing settings.
   const fresh=await supabase.from('site_settings').select('value').eq('key','meta_tracking_config').maybeSingle();
   const latest=(fresh.data?.value as Record<string,unknown>|undefined)||raw;
-  const {error}=await supabase.from('site_settings').upsert({key:'meta_tracking_config',value:{...latest,...config}},{onConflict:'key'});if(error)throw error;
+  const {error}=await supabase.from('site_settings').upsert({key:'meta_tracking_config',value:withoutDataset({...latest,...config}) as Json},{onConflict:'key'});if(error)throw error;
   const t=token.replace(/\s+/g,'');
   if(t){
    if(!/^[A-Za-z0-9]{40,}$/.test(t))throw new Error('Access token looks invalid — copy it again from Events Manager → Settings → Conversions API → Generate access token');
@@ -54,7 +57,6 @@ const MetaTrackingSettings=forwardRef<HTMLDivElement>((_,ref)=>{
  const serverReady=config.server_capi_enabled&&!!config.pixel_id&&tokenSaved;
  return <Card ref={ref}><CardHeader><CardTitle>Meta Pixel & Conversions API</CardTitle><CardDescription>Production domains: chinastorebdb.com and www.chinastorebdb.com</CardDescription></CardHeader><CardContent className="space-y-5">
  <div className="space-y-2"><Label htmlFor="meta-pixel-id">Pixel ID</Label><Input id="meta-pixel-id" inputMode="numeric" value={config.pixel_id} onChange={e=>setConfig({...config,pixel_id:e.target.value.trim()})}/></div>
- <div className="space-y-2"><Label htmlFor="meta-dataset-id">Dataset ID (optional — uses Pixel ID if empty)</Label><Input id="meta-dataset-id" inputMode="numeric" value={config.dataset_id} onChange={e=>setConfig({...config,dataset_id:e.target.value.trim()})}/></div>
  <div className="space-y-2"><Label htmlFor="meta-token">Conversions API Access Token</Label>
   <Input id="meta-token" name="meta-capi-token" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" spellCheck={false} placeholder={tokenSaved?'Saved — enter a new token only to replace it':'Paste token from Events Manager → Settings → Conversions API'} value={token} onChange={e=>setToken(e.target.value)}/>
   <p className="text-sm text-muted-foreground">{tokenRow.isLoading?'Checking…':tokenRow.isError?'Could not check the token. Reload the page.':tokenSaved?`✓ Token saved on the server${tokenRow.data?.updated_at?` (last updated ${new Date(tokenRow.data.updated_at).toLocaleString()})`:''}. For security it is never shown again — the empty box is normal.`:'No token saved yet. Paste it and press Save settings.'}</p>

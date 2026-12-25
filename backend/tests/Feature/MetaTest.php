@@ -34,7 +34,7 @@ class MetaTest extends TestCase
     private function configure(array $config = [], ?array $secrets = ['capi_access_token' => 'EAAG-TOKEN']): void
     {
         DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_config',
-            'value' => json_encode($config + ['pixel_id' => '111', 'dataset_id' => '222', 'server_capi_enabled' => true, 'purchase_customer_matching' => true])]);
+            'value' => json_encode($config + ['pixel_id' => '111', 'server_capi_enabled' => true, 'purchase_customer_matching' => true])]);
         if ($secrets !== null) {
             DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_tracking_secrets', 'value' => json_encode($secrets)]);
         }
@@ -96,8 +96,8 @@ class MetaTest extends TestCase
             'client_user_agent' => 'Mozilla/5.0 Page', 'user_data' => ['fbp' => $fbp, 'ph' => '01712345678'],
             'matching_fields' => ['external_id' => 'device-abc123'], 'custom_data' => ['value' => 499, 'currency' => 'BDT', 'content_ids' => ['p1']],
         ])->assertOk();
-        $this->assertSame(['success' => true, 'status' => 200, 'meta_response' => $this->graph, 'endpoint_used' => 'dataset_id'], $r->json());
-        Http::assertSent(fn (HttpRequest $q) => str_starts_with($q->url(), 'https://graph.facebook.com/v26.0/222/events?access_token=EAAG-TOKEN'));
+        $this->assertSame(['success' => true, 'status' => 200, 'meta_response' => $this->graph], $r->json());
+        Http::assertSent(fn (HttpRequest $q) => str_starts_with($q->url(), 'https://graph.facebook.com/v26.0/111/events?access_token=EAAG-TOKEN'));
         $ev = $this->sentEvents()[0];
         $this->assertSame(['AddToCart', 'atc_1', 'website', 'https://chinastorebdb.com/product/rack', ['value' => 499, 'currency' => 'BDT', 'content_ids' => ['p1']]],
             [$ev['event_name'], $ev['event_id'], $ev['action_source'], $ev['event_source_url'], $ev['custom_data']]);
@@ -127,7 +127,7 @@ class MetaTest extends TestCase
             ->assertOk()->assertJsonPath('success', true);
         $urls = Http::recorded(fn ($r) => str_contains($r->url(), 'graph.facebook.com'))->map(fn ($p) => $p[0]->url())->values()->all();
         $this->assertCount(2, $urls);
-        $this->assertStringStartsWith('https://graph.facebook.com/v26.0/222/events?access_token=EAAG-TOKEN', $urls[0]);
+        $this->assertStringStartsWith('https://graph.facebook.com/v26.0/111/events?access_token=EAAG-TOKEN', $urls[0]);
         $this->assertStringStartsWith('https://graph.facebook.com/v26.0/3333333/events?access_token=EAAG-EXTRA', $urls[1]);
         $this->assertSame(['atc_9', 'atc_9'], array_column($this->sentEvents(), 'event_id'));
     }
@@ -305,10 +305,10 @@ class MetaTest extends TestCase
 
     public function test_matching_off_keeps_only_visitor_identity_and_time_is_clamped(): void
     {
-        $this->configure(['purchase_customer_matching' => false, 'dataset_id' => null]);
+        $this->configure(['purchase_customer_matching' => false]);
         $r = $this->postJson('/functions/v1/meta-capi', ['event_name' => 'PageView', 'event_id' => 'pv', 'event_time' => time() + 999,
             'user_data' => ['ph' => '01712345678'], 'matching_fields' => ['external_id' => 'device-abc123'], 'custom_data' => []]);
-        $this->assertSame('pixel_id', $r->json('endpoint_used'));
+        $this->assertTrue($r->json('success'));
         $ev = $this->sentEvents()[0];
         $this->assertArrayNotHasKey('ph', $ev['user_data']);
         $this->assertArrayHasKey('external_id', $ev['user_data']);

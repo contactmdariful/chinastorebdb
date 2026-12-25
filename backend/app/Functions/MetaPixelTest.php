@@ -37,7 +37,7 @@ final class MetaPixelTest extends EdgeFunction
         $config = json_decode((string) ($rows['meta_tracking_config'] ?? ''), true) ?: [];
         $pixel = (string) ($b['pixel'] ?? 'main');
         if ($pixel === 'main') {
-            $endpoint = (string) (($config['dataset_id'] ?? null) ?: ($config['pixel_id'] ?? ''));
+            $endpoint = (string) ($config['pixel_id'] ?? '');
             $token = (string) ((json_decode((string) ($rows['meta_tracking_secrets'] ?? ''), true) ?: [])['capi_access_token'] ?? '');
         } else {
             $endpoint = $pixel;
@@ -50,7 +50,7 @@ final class MetaPixelTest extends EdgeFunction
         }
         $event = [
             'event_name' => 'PageView', 'event_id' => 'admin_test_'.Str::uuid(), 'event_time' => time(), 'action_source' => 'website',
-            'event_source_url' => (string) (($config['site_url'] ?? null) ?: 'https://zabely.com'),
+            'event_source_url' => (string) (($config['site_url'] ?? null) ?: 'https://chinastorebdb.com'),
             'user_data' => ['client_ip_address' => (string) $request->ip(), 'client_user_agent' => (string) $request->userAgent()],
         ];
         try {

@@ -31,8 +31,7 @@ final class MetaCapi
             }
 
             return [$ok ? 200 : 502, ['success' => $ok, 'status' => $status,
-                'meta_response' => is_array($meta) ? $meta : new \stdClass,
-                'endpoint_used' => $cfg['endpoint'] === $cfg['dataset'] ? 'dataset_id' : 'pixel_id']];
+                'meta_response' => is_array($meta) ? $meta : new \stdClass]];
         } catch (\Throwable $e) {
             // Tracking is best-effort: a transient failure never breaks a storefront page.
             return [202, ['success' => false, 'skipped' => true, 'reason' => $e->getMessage() ?: 'Internal error']];
@@ -169,7 +168,6 @@ final class MetaCapi
         $secrets = isset($rows['meta_tracking_secrets']) ? json_decode((string) $rows['meta_tracking_secrets'], true) : [];
         $secrets = is_array($secrets) ? $secrets : [];
         $pixel = ($config['pixel_id'] ?? null) ?: null;
-        $dataset = ($config['dataset_id'] ?? null) ?: null;
         $token = ($secrets['capi_access_token'] ?? null) ?: null;
         if (empty($config['server_capi_enabled'])) {
             return [200, ['message' => 'Server CAPI is disabled']];
@@ -177,9 +175,10 @@ final class MetaCapi
         if (! $pixel || ! $token) {
             return [400, ['error' => 'Pixel ID or Access Token not configured']];
         }
-        $cfg = ['config' => $config, 'pixel' => $pixel, 'dataset' => $dataset, 'token' => $token,
-            'endpoint' => $dataset ?: $pixel, 'site_url' => ($config['site_url'] ?? null) ?: 'https://chinastorebdb.com'];
-        $cfg['extras'] = self::extraTargets($config, [$pixel, $dataset]);
+        // Meta's Pixel ID and Dataset ID are the same number, so events always go to the pixel.
+        $cfg = ['config' => $config, 'pixel' => $pixel, 'token' => $token,
+            'endpoint' => $pixel, 'site_url' => ($config['site_url'] ?? null) ?: 'https://chinastorebdb.com'];
+        $cfg['extras'] = self::extraTargets($config, [$pixel]);
 
         return null;
     }
