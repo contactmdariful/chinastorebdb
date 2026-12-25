@@ -38,8 +38,8 @@ export default function ExtraPixels({ mainPixel }: { mainPixel: string }) {
   } });
   // Which Pixels have a token: only the keys come back, never the values.
   const saved = useQuery({ queryKey: ['admin-meta-extra-tokens'], queryFn: async () => {
-    const { data, error } = await supabase.from('site_settings').select('key').like('key', 'meta_extra_capi_%');
-    if (error) throw error; return new Set((data ?? []).map((r: { key: string }) => r.key));
+    const { data, error } = await supabase.from('site_settings').select('key,updated_at').like('key', 'meta_extra_capi_%');
+    if (error) throw error; return new Map((data ?? []).map((r: { key: string; updated_at: string | null }) => [r.key, r.updated_at]));
   } });
   useEffect(() => {
     if (list !== null || !cfg.data) return;
@@ -68,7 +68,7 @@ export default function ExtraPixels({ mainPixel }: { mainPixel: string }) {
         if (e2) throw e2;
       }
       // Tokens of Pixels removed from the list are deleted.
-      for (const key of saved.data ?? []) {
+      for (const key of saved.data?.keys() ?? []) {
         if (!clean.some((p) => tokenKey(p.id) === key)) await supabase.from('site_settings').delete().eq('key', key);
       }
       return clean;
@@ -99,6 +99,9 @@ export default function ExtraPixels({ mainPixel }: { mainPixel: string }) {
             </div>
             <Input type="password" autoComplete="off" aria-label={`Access token for Pixel ${i + 1}`} placeholder={hasToken ? 'Token saved (type a new one to replace it)' : 'Conversions API access token for this Pixel'}
               value={tokens[p.id] ?? ''} onChange={(e) => setTokens({ ...tokens, [p.id]: e.target.value })} />
+            {hasToken
+              ? <p className="text-xs text-green-700">✓ Token saved on the server{saved.data?.get(tokenKey(p.id.trim())) ? ` (last updated ${new Date(String(saved.data.get(tokenKey(p.id.trim())))).toLocaleString()})` : ''}. For security it is never shown again — the empty box is normal.</p>
+              : p.server ? <p className="text-xs text-amber-600">No token saved yet: the server copy (CAPI) goes out only after you add one.</p> : null}
             <div className="flex flex-wrap gap-4 text-xs">
               <label className="flex items-center gap-2"><Switch checked={p.browser} onCheckedChange={(v) => set(i, { browser: v })} />Browser Pixel</label>
               <label className="flex items-center gap-2"><Switch checked={p.server} onCheckedChange={(v) => set(i, { server: v })} />Server (CAPI){p.server && !hasToken && !tokens[p.id] ? <span className="text-amber-600">needs a token</span> : null}</label>
