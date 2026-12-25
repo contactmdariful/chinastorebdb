@@ -1,3 +1,4 @@
+import { isUuid } from '@/lib/adminPaths';
 import { normalizeTiers } from '@/lib/quantityTiers';
 import { supabase } from '@/integrations/supabase/client';
 import { withProductCosts } from '@/lib/productCosts';
@@ -12,7 +13,7 @@ export const adminProductDetailQuery = (id: string) => ({
   staleTime: 30_000,
   queryFn: async (): Promise<ProductWithDetails> => {
     const { data: row, error } = await supabase.from('products').select(`id, name_en, slug, description_en, description_html, short_description, price, compare_price, sku, video_url, is_active, is_featured, free_shipping, brand_id, created_at, updated_at,
-        offer_ends_at, warranty_text, warranty_terms, faqs, highlights, quantity_tiers, cross_sell_ids, product_images(*), product_variants(*, size:sizes(*), color:colors(*)), product_categories(categories(*)), product_specifications(*)`).eq('id', id).single();
+        offer_ends_at, warranty_text, warranty_terms, faqs, highlights, quantity_tiers, cross_sell_ids, product_images(*), product_variants(*, size:sizes(*), color:colors(*)), product_categories(categories(*)), product_specifications(*)`).eq(isUuid(id) ? 'id' : 'slug', id).single();
     if (error) throw error;
     const [data] = await withProductCosts([row]);
     return {
@@ -30,5 +31,6 @@ export const adminProductDetailQuery = (id: string) => ({
   },
 });
 
-export const productEditPath = (id: string) => `/admin/products/${id}/edit`;
+/** /admin/products/shoe-rack/edit (the slug; an id still works). */
+export const productEditPath = (slugOrId: string) => `/admin/products/${encodeURIComponent(slugOrId)}/edit`;
 export const PRODUCT_NEW_PATH = '/admin/products/new';

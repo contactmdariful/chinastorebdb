@@ -66,7 +66,7 @@ export function NewPageDialog({ open, onClose, initialTpl = 'classic' }: { open:
       });
       return res.page;
     },
-    onSuccess: (p) => { toast.success('Page created'); nav(`/admin/landing-pages/${p.id}`); },
+    onSuccess: (p) => { toast.success('Page created'); nav(`/admin/landing-pages/${p.slug || p.id}`); },
     onError: (e: Error) => toast.error(e.message),
   });
   const prod = products.find((p) => p.id === productId);
@@ -197,7 +197,7 @@ export default function LandingPages() {
                   <Button size="icon" variant="outline" title="Copy link" onClick={() => { navigator.clipboard?.writeText(url(p.slug)); toast.success('Link copied'); }}><Copy className="h-4 w-4" /></Button>
                   <Button size="icon" variant="outline" title="Open" asChild><a href={`/lp/${p.slug}`} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>
                   {canManage && <>
-                    <Button size="icon" variant="outline" title="Edit" onClick={() => nav(`/admin/landing-pages/${p.id}`)}><Pencil className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="outline" title="Edit" onClick={() => nav(`/admin/landing-pages/${p.slug || p.id}`)}><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="outline" title="Duplicate" onClick={() => dup.mutate(p.id)}><Copy className="h-4 w-4 opacity-50" /></Button>
                     <Button size="icon" variant="outline" title="Move to trash" onClick={() => { if (confirm(`Move “${p.title}” to the trash? Visitors will no longer see it. You can restore it later.`)) del.mutate(p.id); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </>}

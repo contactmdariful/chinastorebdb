@@ -15,33 +15,38 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from '@/lib/bdDate';
 import type { Order } from '@/types/database';
+import { isUuid, orderPath, showAddress } from '@/lib/adminPaths';
 
 /**
  * Full order page (/admin/orders/:id): customer, items and the bill first; courier, profit,
  * timeline and the rest beside/below. Same editing as before — only the place changed.
  */
 export default function OrderDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  // The address carries the order number (/admin/orders/514); an incomplete order (no number yet) or an old link uses the id.
+  const { id: param } = useParams<{ id: string }>();
+  const byId = isUuid(param);
   const navigate = useNavigate();
   const [quickEdit, setQuickEdit] = useState(false);
-  const lock = useOrderLock(id);
   const body = useRef<HTMLDivElement>(null);
+  // Under 'admin-orders' so every save that refreshes the list refreshes this page too.
+  const { data: order, isLoading, error } = useQuery({
+    queryKey: ['admin-orders', 'detail', param],
+    enabled: !!param,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('orders').select('*').eq(byId ? 'id' : 'order_number', param!).maybeSingle();
+      if (error) throw error;
+      return data as unknown as Order | null;
+    },
+  });
+  const id = order?.id ?? (byId ? param : undefined);
+  const lock = useOrderLock(id);
+  useEffect(() => { if (order) showAddress(orderPath(order)); }, [order?.id, order?.order_number]);
   // Another staff member has this order open: it is read-only here (inert = no clicks, no typing, no tabbing in).
   useEffect(() => {
     const el = body.current;
     if (!el) return;
     if (lock.locked) el.setAttribute('inert', ''); else el.removeAttribute('inert');
   }, [lock.locked, id]);
-  // Under 'admin-orders' so every save that refreshes the list refreshes this page too.
-  const { data: order, isLoading, error } = useQuery({
-    queryKey: ['admin-orders', 'detail', id],
-    enabled: !!id,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('orders').select('*').eq('id', id!).maybeSingle();
-      if (error) throw error;
-      return data as unknown as Order | null;
-    },
-  });
 
   return (
     <AdminLayout hideBreadcrumb>

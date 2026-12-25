@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { lookupCustomer } from '@/lib/customerLookup';
 import { format } from '@/lib/bdDate';
+import { orderPath } from '@/lib/adminPaths';
 
 const utc = (t: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z');
 
@@ -23,7 +24,7 @@ export default function CustomerHistoryCard({ phone, orderId }: { phone: string;
             <ul className="divide-y rounded-md border">
               {data.recent.map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
-                  <Link to={`/admin/orders/${o.id}`} className="font-medium hover:underline">#{o.order_number ?? '—'}</Link>
+                  <Link to={orderPath(o)} className="font-medium hover:underline">#{o.order_number ?? '—'}</Link>
                   <span className="text-xs text-muted-foreground">{format(utc(o.created_at), 'dd MMM yyyy')}</span>
                   <Badge variant="outline" className="capitalize">{o.status.replace('_', ' ')}</Badge>
                   <span>৳{Number(o.total).toLocaleString('en-US')}</span>
