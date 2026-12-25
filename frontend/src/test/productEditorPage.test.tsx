@@ -63,7 +63,7 @@ describe('product edit page', () => {
 
   it('marks edits as unsaved and switches Active to draft', async () => {
     renderAt(`/admin/products/${product.id}/edit`);
-    const name = await screen.findByLabelText('Name *');
+    const name = await screen.findByLabelText('প্রোডাক্টের নাম *');
     fireEvent.change(name, { target: { value: 'Shoe rack 2' } });
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Active on website' }));
@@ -73,7 +73,7 @@ describe('product edit page', () => {
   it('asks before leaving with unsaved changes', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderAt(`/admin/products/${product.id}/edit`);
-    fireEvent.change(await screen.findByLabelText('Name *'), { target: { value: 'changed' } });
+    fireEvent.change(await screen.findByLabelText('প্রোডাক্টের নাম *'), { target: { value: 'changed' } });
     fireEvent.click(screen.getByRole('link', { name: /Products/ }));
     expect(confirm).toHaveBeenCalled();
     expect(screen.queryByText('list')).toBeNull();
