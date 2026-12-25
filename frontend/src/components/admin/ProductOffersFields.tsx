@@ -57,21 +57,37 @@ export function CrossSellPicker({ selected, excludeId, onChange }: { selected: s
       .sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id))).slice(0, 40);
   }, [products, q, selected, excludeId]);
   const toggle = (id: string, on: boolean) => onChange((cur) => (on ? (cur.includes(id) ? cur : [...cur, id].slice(0, 6)) : cur.filter((x) => x !== id)));
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  // Picked products show as chips; the list opens only while searching, so the form stays short.
+  const results = q.trim() ? shown.filter((p) => !selected.includes(p.id)).slice(0, 8) : [];
   return (
     <div className="space-y-2" data-cross-sell-picker>
-      <Label>Suggest with this product ({selected.length}/6)</Label>
-      <Input placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products to suggest" />
-      <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
-        {shown.map((p) => (
-          <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted">
-            <Checkbox checked={selected.includes(p.id)} disabled={!selected.includes(p.id) && selected.length >= 6}
-              onCheckedChange={(v) => toggle(p.id, v === true)} aria-label={p.name_en} />
-            <span className="min-w-0 flex-1 truncate">{p.name_en}</span>
-            <span className="text-muted-foreground">৳{p.price}</span>
-          </label>
-        ))}
-        {!shown.length && <p className="p-2 text-sm text-muted-foreground">No products</p>}
-      </div>
+      <Label className="text-base font-semibold">সাথে কিনুন ({selected.length}/6)</Label>
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selected.map((id) => (
+            <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs">
+              <span className="truncate">{byId.get(id)?.name_en ?? '…'}</span>
+              <button type="button" className="shrink-0 rounded p-0.5 hover:bg-background" aria-label={`Remove ${byId.get(id)?.name_en ?? 'product'}`} onClick={() => toggle(id, false)}>
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <Input placeholder="প্রোডাক্ট খুঁজুন" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products to suggest" disabled={selected.length >= 6} />
+      {q.trim() && (
+        <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-1">
+          {results.map((p) => (
+            <button key={p.id} type="button" onClick={() => { toggle(p.id, true); setQ(''); }}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted">
+              <span className="min-w-0 flex-1 truncate">{p.name_en}</span>
+              <span className="text-muted-foreground">৳{p.price}</span>
+            </button>
+          ))}
+          {!results.length && <p className="p-2 text-sm text-muted-foreground">কিছু পাওয়া যায়নি</p>}
+        </div>
+      )}
       <p className="font-bangla text-xs text-muted-foreground">প্রোডাক্ট পেজে "এর সাথে নিতে পারেন" আর অর্ডারের পরে "একই ডেলিভারিতে এটাও নিতে পারেন" হিসেবে দেখাবে।</p>
     </div>
   );

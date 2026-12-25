@@ -82,6 +82,19 @@ function snapshotFromProduct(product?: ProductWithDetails | null): string {
   });
 }
 
+/** A folded part of the product form: its title and a short status show; the fields open on click. */
+function Fold({ title, meta, children }: { title: string; meta: string; children: React.ReactNode }) {
+  return (
+    <details className="group py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 text-sm font-semibold font-bangla">
+        <span>{title} <span className="font-normal text-muted-foreground">· {meta}</span></span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+      </summary>
+      <div className="space-y-4 pt-3">{children}</div>
+    </details>
+  );
+}
+
 const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/products' }: ProductFormProps) => {
   const [formData, setFormData] = useState(() => initialFormData(product));
   const [formInstance] = useState(() => Math.random().toString(36).slice(2, 8));
@@ -414,113 +427,26 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           </div>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Two columns (owner's choice, design A): what the product is on the left, settings in small cards on the right. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 space-y-6">
+      <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-4" data-section="basics">
         <div className="space-y-2">
-          <Label htmlFor="name_en">Name *</Label>
-          <Input
+          <Label htmlFor="name_en" className="text-sm font-semibold">প্রোডাক্টের নাম *</Label>
+          <Textarea
             id="name_en"
+            rows={2}
             value={formData.name_en}
-            onChange={(e) => setFormData((prev) => ({ ...prev, name_en: e.target.value }))}
+            onChange={(e) => setFormData((prev) => ({ ...prev, name_en: e.target.value.replace(/\n/g, ' ') }))}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+            className="min-h-[4.5rem] resize-none text-lg font-semibold leading-snug sm:text-xl font-bangla"
             required
           />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="slug">Slug</Label>
-          <Input
-            id="slug"
-            value={formData.slug}
-            onChange={(e) => setFormData((prev) => ({ ...prev, slug: e.target.value }))}
-            placeholder="auto-generated-from-name"
-          />
-          {(formData.name_en || formData.slug) && (
-            <p className="text-xs text-muted-foreground">
-              Slug: <span className="font-medium text-foreground">{formData.slug || slugify(formData.name_en) || 'সেভ করলে নিজে তৈরি হবে'}</span>
-            </p>
-          )}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="sku">SKU</Label>
-          <Input
-            id="sku"
-            value={formData.sku}
-            onChange={(e) => setFormData((prev) => ({ ...prev, sku: e.target.value }))}
-          />
-        </div>
-      </div>
-
-      {/* Offer, warranty and questions shown on the product page */}
-      <div className="space-y-4 rounded-lg border p-4">
-        <div>
-          <p className="font-semibold">Offer, warranty & questions</p>
-          <p className="text-xs text-muted-foreground font-bangla">শুধু সত্যি তথ্য লিখুন। খালি রাখলে প্রোডাক্ট পেজে দেখাবে না।</p>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="highlights">Key benefits (one per line)</Label>
-          <Textarea id="highlights" rows={5} maxLength={1200} value={formData.highlights}
-            placeholder={'যেমন:\n১০০% স্টেইনলেস স্টিল, মরিচা ধরে না\n৪ লেয়ার, মোট প্রায় ১৬ জোড়া জুতা'}
-            onChange={(e) => setFormData((prev) => ({ ...prev, highlights: e.target.value }))} />
-          <p className="text-xs text-muted-foreground font-bangla">প্রতি লাইনে একটি সুবিধা (সর্বোচ্চ ৮টি)। দাম আর ভরসার লাইনের ঠিক নিচে দেখাবে। শুধু সত্যি তথ্য লিখুন।</p>
-        </div>
-        <QuantityTiersEditor tiers={formData.quantity_tiers} basePrice={parseFloat(formData.price) || 0}
-          onChange={(update) => setFormData((prev) => ({ ...prev, quantity_tiers: update(prev.quantity_tiers) }))} />
-        <CrossSellPicker selected={formData.cross_sell_ids} excludeId={product?.id}
-          onChange={(update) => setFormData((prev) => ({ ...prev, cross_sell_ids: update(prev.cross_sell_ids) }))} />
-        <div className="space-y-1.5">
-          <Label htmlFor="offer_ends_at">Offer ends (optional)</Label>
-          <Input id="offer_ends_at" type="datetime-local" value={formData.offer_ends_at}
-            onChange={(e) => setFormData((prev) => ({ ...prev, offer_ends_at: e.target.value }))} className="max-w-xs" />
-          <p className="text-xs text-muted-foreground font-bangla">সময় দিলে পেজে "অফার শেষ হবে" কাউন্টডাউন দেখাবে। না দিলে "লিমিটেড অফার" লেখা দেখাবে না।</p>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="warranty_text">Warranty (one line)</Label>
-          <Input id="warranty_text" maxLength={200} value={formData.warranty_text} placeholder="যেমন: স্টিলে মরিচা ধরলে লাইফটাইম গ্যারান্টি"
-            onChange={(e) => setFormData((prev) => ({ ...prev, warranty_text: e.target.value }))} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="warranty_terms">Warranty conditions</Label>
-          <Textarea id="warranty_terms" rows={2} maxLength={1000} value={formData.warranty_terms} placeholder="যেমন: ঘরের ভিতরে স্বাভাবিক ব্যবহারে প্রযোজ্য; নোনা পানি বা বাইরে রাখলে প্রযোজ্য নয়"
-            onChange={(e) => setFormData((prev) => ({ ...prev, warranty_terms: e.target.value }))} />
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label>Questions & answers (FAQ)</Label>
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
-              onClick={() => setFormData((prev) => ({ ...prev, faqs: [...prev.faqs, { q: '', a: '' }] }))}>
-              <Plus className="mr-1 h-3 w-3" />Add question
-            </Button>
+          <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+            <span className="font-bangla">পুরো নাম দেখাবে, কাটা পড়বে না</span>
+            <span>{formData.name_en.length} অক্ষর</span>
           </div>
-          {formData.faqs.length === 0 && <p className="text-xs text-muted-foreground font-bangla">যেমন: কত জোড়া জুতা রাখা যায়? জোড়া লাগাতে হয়?</p>}
-          {formData.faqs.map((f, i) => (
-            <div key={i} className="space-y-1.5 rounded-md border bg-muted/30 p-2">
-              <div className="flex gap-2">
-                <Input value={f.q} placeholder="প্রশ্ন" maxLength={200} aria-label={`Question ${i + 1}`}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, faqs: prev.faqs.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)) }))} />
-                <Button type="button" variant="ghost" size="icon" aria-label={`Remove question ${i + 1}`}
-                  onClick={() => setFormData((prev) => ({ ...prev, faqs: prev.faqs.filter((_, j) => j !== i) }))}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <Textarea value={f.a} rows={2} placeholder="উত্তর" maxLength={1000} aria-label={`Answer ${i + 1}`}
-                onChange={(e) => setFormData((prev) => ({ ...prev, faqs: prev.faqs.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)) }))} />
-            </div>
-          ))}
         </div>
-      </div>
-
-      {/* Video URL */}
-      <div className="space-y-2">
-        <Label htmlFor="video_url">Video URL (Optional)</Label>
-        <Input
-          id="video_url"
-          placeholder="YouTube, Vimeo, or direct video URL"
-          value={formData.video_url}
-          onChange={(e) => setFormData((prev) => ({ ...prev, video_url: e.target.value }))}
-        />
-        <p className="text-xs text-muted-foreground">Supports: YouTube, Vimeo, or direct MP4/WebM URLs</p>
-      </div>
       <div className="space-y-2">
         <Label htmlFor="short_description">Short Description (দামের নিচে দেখাবে, ঐচ্ছিক)</Label>
         <Textarea
@@ -532,353 +458,10 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         />
         <p className="text-xs text-muted-foreground">খালি রাখলে প্রোডাক্ট পেজে কিছুই দেখাবে না</p>
       </div>
-      <div className="space-y-2">
-        <Label>Description</Label>
-        <Suspense fallback={<div className="flex h-40 items-center justify-center rounded-md border"><Loader2 className="h-5 w-5 animate-spin" /></div>}>
-          <ProductDescriptionEditor
-            value={product?.description_html}
-            legacyHtml={product?.description_en}
-            productId={product?.id ?? null}
-            onChange={(html) => setFormData((prev) => ({ ...prev, description_html: html }))}
-          />
-        </Suspense>
-      </div>
+      </section>
 
-      {/* Pricing Section */}
-      <div className="space-y-4">
-        <Label className="text-base font-semibold">Pricing</Label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-2">
-            <Label htmlFor="cost_price">Cost Price (ক্রয় মূল্য) ৳</Label>
-            <Input
-              id="cost_price"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="0.00"
-              value={formData.cost_price}
-              onChange={(e) => setFormData((prev) => ({ ...prev, cost_price: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="extra_cost">Packaging & other ৳</Label>
-            <Input
-              id="extra_cost"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="0.00"
-              value={formData.extra_cost}
-              onChange={(e) => setFormData((prev) => ({ ...prev, extra_cost: e.target.value }))}
-            />
-            <p className="text-xs text-muted-foreground">Per piece, if not already in cost price</p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="price">Selling Price (বিক্রয় মূল্য) ৳ *</Label>
-            <Input
-              id="price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={formData.price}
-              onChange={(e) => setFormData((prev) => ({ ...prev, price: e.target.value }))}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="compare_price">Compare Price ৳</Label>
-            <Input
-              id="compare_price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={formData.compare_price}
-              onChange={(e) => setFormData((prev) => ({ ...prev, compare_price: e.target.value }))}
-              className={formData.compare_price && formData.price && parseFloat(formData.compare_price) <= parseFloat(formData.price) ? 'border-destructive' : ''}
-            />
-            {formData.compare_price && formData.price && parseFloat(formData.compare_price) <= parseFloat(formData.price) && (
-              <p className="text-xs text-destructive">Compare Price অবশ্যই Selling Price-এর চেয়ে বেশি হতে হবে</p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label>Profit Margin</Label>
-            <div className={`p-2 rounded-lg border text-center ${profitAmount >= 0 ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
-              <div className="text-lg font-bold">৳{profitAmount.toFixed(0)}</div>
-              <div className="text-xs">({profitMargin.toFixed(1)}%)</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Status Toggles */}
-      <div className="flex items-center gap-6">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="is_active"
-            checked={formData.is_active}
-            onCheckedChange={(checked) =>
-              setFormData((prev) => ({ ...prev, is_active: checked as boolean }))
-            }
-          />
-          <Label htmlFor="is_active">Active</Label>
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="is_featured"
-            checked={formData.is_featured}
-            onCheckedChange={(checked) =>
-              setFormData((prev) => ({ ...prev, is_featured: checked as boolean }))
-            }
-          />
-          <Label htmlFor="is_featured">Featured</Label>
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="free_shipping"
-            checked={formData.free_shipping}
-            onCheckedChange={(checked) =>
-              setFormData((prev) => ({ ...prev, free_shipping: checked as boolean }))
-            }
-          />
-          <Label htmlFor="free_shipping">Free Shipping (inside & outside Dhaka)</Label>
-        </div>
-      </div>
-
-      {/* Brand */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label>Brand</Label>
-          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowQuickBrand(true)}>
-            <Plus className="h-3 w-3 mr-1" /> Quick Add
-          </Button>
-        </div>
-        <Select
-          value={formData.brand_id}
-          onValueChange={(value) => setFormData((prev) => ({ ...prev, brand_id: value === 'none' ? '' : value }))}
-        >
-          <SelectTrigger className="max-w-xs">
-            <SelectValue placeholder="Select brand (optional)" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">No Brand</SelectItem>
-            {activeBrands?.map((brand) => (
-              <SelectItem key={brand.id} value={brand.id}>
-                {brand.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {/* Quick Add Brand Dialog */}
-        <Dialog open={showQuickBrand} onOpenChange={setShowQuickBrand}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Quick Add Brand</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label>Brand Name *</Label>
-                <Input value={quickBrandName} onChange={(e) => setQuickBrandName(e.target.value)} placeholder="e.g., Nike" />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => { setShowQuickBrand(false); setQuickBrandName(''); }}>Cancel</Button>
-              <Button disabled={!quickBrandName || createBrand.isPending} onClick={async () => {
-                const slug = slugOr(quickBrandName, 'brand');
-                try {
-                  const result = await createBrand.mutateAsync({ name: quickBrandName, slug, logo_url: null, is_active: true, sort_order: 0 });
-                  setFormData(prev => ({ ...prev, brand_id: result.id }));
-                  toast({ title: 'Brand created' });
-                  setShowQuickBrand(false);
-                  setQuickBrandName('');
-                } catch (err: any) {
-                  toast({ title: 'Error', description: err.message, variant: 'destructive' });
-                }
-              }}>
-                {createBrand.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Create
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      {/* Categories */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label>Categories</Label>
-          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowQuickCategory(true)}>
-            <Plus className="h-3 w-3 mr-1" /> Quick Add
-          </Button>
-        </div>
-        {categoriesByType &&
-          Object.entries(categoriesByType).map(([type, cats]) => (
-            <div key={type} className="space-y-2">
-              <Label className="text-sm text-muted-foreground capitalize">{type.replace('_', ' ')}</Label>
-              <div className="flex flex-wrap gap-2">
-                {cats.map((cat) => (
-                  <Button
-                    key={cat.id}
-                    type="button"
-                    variant={selectedCategories.includes(cat.id) ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => toggleCategory(cat.id)}
-                  >
-                    {cat.name_en}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-
-        {/* Quick Add Category Dialog */}
-        <Dialog open={showQuickCategory} onOpenChange={setShowQuickCategory}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Quick Add Category</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label>Category Name *</Label>
-                <Input value={quickCatName} onChange={(e) => setQuickCatName(e.target.value)} placeholder="e.g., Shoes" />
-              </div>
-              <div className="space-y-1">
-                <Label>Type</Label>
-                <Select value={quickCatType} onValueChange={setQuickCatType}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="product_type">Product Type</SelectItem>
-                    <SelectItem value="gender">Gender</SelectItem>
-                    <SelectItem value="season">Season</SelectItem>
-                    <SelectItem value="occasion">Occasion</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => { setShowQuickCategory(false); setQuickCatName(''); }}>Cancel</Button>
-              <Button disabled={!quickCatName} onClick={async () => {
-                const slug = slugOr(quickCatName, 'category');
-                try {
-                  const { data, error } = await supabase.from('categories').insert({
-                    name_en: quickCatName, slug, type: quickCatType, is_active: true, sort_order: 0,
-                  }).select().single();
-                  if (error) throw error;
-                  setSelectedCategories(prev => [...prev, data.id]);
-                  queryClient.invalidateQueries({ queryKey: ['categories-all'] });
-                  toast({ title: 'Category created' });
-                  setShowQuickCategory(false);
-                  setQuickCatName('');
-                } catch (err: any) {
-                  toast({ title: 'Error', description: err.message, variant: 'destructive' });
-                }
-              }}>
-                Create
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      {/* Stock & Variants */}
-      <div className="space-y-2">
-        <Label className="text-base font-semibold">Stock & Variants</Label>
-        {variants.length === 0 ? (
-          <div className="border rounded-lg p-4 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="simple_stock">বিক্রিযোগ্য স্টক (অপেক্ষমাণ অর্ডার বাদে)</Label>
-              <Input
-                id="simple_stock"
-                type="number"
-                min="0"
-                value={simpleStock}
-                onChange={(e) => setSimpleStock(e.target.value)}
-                placeholder="0"
-                className="max-w-xs"
-              />
-              <p className="text-xs text-muted-foreground">
-                সাধারণ প্রোডাক্টের জন্য স্টক সংখ্যা দিন। ভ্যারিয়েন্ট (সাইজ/কালার) যোগ করতে নিচে ক্লিক করুন।
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setVariants([{ sizeId: null, sizeName: null, colorId: null, colorName: null, colorHex: null, stock: 0, imageUrl: null }])}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              Add Color/Size Variants
-            </Button>
-          </div>
-        ) : (
-          <div className="border rounded-lg p-4">
-            <VariantMatrix variants={variants} onChange={setVariants} />
-          </div>
-        )}
-      </div>
-
-      {/* Product Specifications */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label className="text-base font-semibold">Specifications</Label>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSpecs([...specs, { spec_key: '', spec_value: '' }])}
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            Add Spec
-          </Button>
-        </div>
-        {specs.length > 0 ? (
-          <div className="space-y-2">
-            {specs.map((spec, idx) => (
-              <div key={idx} className="flex gap-2 items-center">
-                <Input
-                  placeholder="Key (e.g., RAM, Display)"
-                  value={spec.spec_key}
-                  onChange={(e) => {
-                    const updated = [...specs];
-                    updated[idx] = { ...updated[idx], spec_key: e.target.value };
-                    setSpecs(updated);
-                  }}
-                  className="flex-1"
-                />
-                <Input
-                  placeholder="Value (e.g., 8GB, 6.7 inch OLED)"
-                  value={spec.spec_value}
-                  onChange={(e) => {
-                    const updated = [...specs];
-                    updated[idx] = { ...updated[idx], spec_value: e.target.value };
-                    setSpecs(updated);
-                  }}
-                  className="flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setSpecs(specs.filter((_, i) => i !== idx))}
-                  className="shrink-0"
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground border rounded-lg p-4 text-center">
-            No specifications added. Click "Add Spec" to add product specifications like RAM, Display, Battery, etc.
-          </p>
-        )}
-      </div>
-
-      {/* Images */}
-      <div className="space-y-4">
-        <Label>Product Images</Label>
+      <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-4" data-section="media">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-base font-semibold">ছবি ও ভিডিও</h2><span className="text-xs text-muted-foreground font-bangla">প্রথম ছবিটাই মূল ছবি · টেনে সাজান</span></div>
         
         {/* File Upload */}
         <div className="border-2 border-dashed rounded-lg p-4 hover:border-primary/50 transition-colors">
@@ -989,7 +572,218 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
             </div>
           </div>
         )}
+      <div className="space-y-2">
+        <Label htmlFor="video_url">Video URL (Optional)</Label>
+        <Input
+          id="video_url"
+          placeholder="YouTube, Vimeo, or direct video URL"
+          value={formData.video_url}
+          onChange={(e) => setFormData((prev) => ({ ...prev, video_url: e.target.value }))}
+        />
+        <p className="text-xs text-muted-foreground">Supports: YouTube, Vimeo, or direct MP4/WebM URLs</p>
       </div>
+      </section>
+
+      <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-4" data-section="price">
+        <h2 className="text-base font-semibold">দাম</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-2">
+            <Label htmlFor="cost_price">Cost Price (ক্রয় মূল্য) ৳</Label>
+            <Input
+              id="cost_price"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0.00"
+              value={formData.cost_price}
+              onChange={(e) => setFormData((prev) => ({ ...prev, cost_price: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="extra_cost">Packaging & other ৳</Label>
+            <Input
+              id="extra_cost"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0.00"
+              value={formData.extra_cost}
+              onChange={(e) => setFormData((prev) => ({ ...prev, extra_cost: e.target.value }))}
+            />
+            <p className="text-xs text-muted-foreground">Per piece, if not already in cost price</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="price">Selling Price (বিক্রয় মূল্য) ৳ *</Label>
+            <Input
+              id="price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={formData.price}
+              onChange={(e) => setFormData((prev) => ({ ...prev, price: e.target.value }))}
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="compare_price">Compare Price ৳</Label>
+            <Input
+              id="compare_price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={formData.compare_price}
+              onChange={(e) => setFormData((prev) => ({ ...prev, compare_price: e.target.value }))}
+              className={formData.compare_price && formData.price && parseFloat(formData.compare_price) <= parseFloat(formData.price) ? 'border-destructive' : ''}
+            />
+            {formData.compare_price && formData.price && parseFloat(formData.compare_price) <= parseFloat(formData.price) && (
+              <p className="text-xs text-destructive">Compare Price অবশ্যই Selling Price-এর চেয়ে বেশি হতে হবে</p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label>Profit Margin</Label>
+            <div className={`p-2 rounded-lg border text-center ${profitAmount >= 0 ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
+              <div className="text-lg font-bold">৳{profitAmount.toFixed(0)}</div>
+              <div className="text-xs">({profitMargin.toFixed(1)}%)</div>
+            </div>
+          </div>
+        </div>
+      <QuantityTiersEditor tiers={formData.quantity_tiers} basePrice={parseFloat(formData.price) || 0}
+          onChange={(update) => setFormData((prev) => ({ ...prev, quantity_tiers: update(prev.quantity_tiers) }))} />
+      </section>
+
+      <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="description">
+      <div className="space-y-2">
+        <Label>Description</Label>
+        <Suspense fallback={<div className="flex h-40 items-center justify-center rounded-md border"><Loader2 className="h-5 w-5 animate-spin" /></div>}>
+          <ProductDescriptionEditor
+            value={product?.description_html}
+            legacyHtml={product?.description_en}
+            productId={product?.id ?? null}
+            onChange={(html) => setFormData((prev) => ({ ...prev, description_html: html }))}
+          />
+        </Suspense>
+      </div>
+      </section>
+
+      {variants.length > 0 && (
+        <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="variants">
+          <h2 className="text-base font-semibold">সাইজ / রং ও স্টক</h2>
+          <VariantMatrix variants={variants} onChange={setVariants} />
+        </section>
+      )}
+
+      <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 divide-y !py-1" data-section="more">
+        <Fold title="মূল সুবিধা (Key benefits)" meta={formData.highlights.trim() ? `${formData.highlights.split('\n').filter((l) => l.trim()).length}টি` : 'খালি'}>
+        <div className="space-y-1.5">
+          <Label htmlFor="highlights">Key benefits (one per line)</Label>
+          <Textarea id="highlights" rows={5} maxLength={1200} value={formData.highlights}
+            placeholder={'যেমন:\n১০০% স্টেইনলেস স্টিল, মরিচা ধরে না\n৪ লেয়ার, মোট প্রায় ১৬ জোড়া জুতা'}
+            onChange={(e) => setFormData((prev) => ({ ...prev, highlights: e.target.value }))} />
+          <p className="text-xs text-muted-foreground font-bangla">প্রতি লাইনে একটি সুবিধা (সর্বোচ্চ ৮টি)। দাম আর ভরসার লাইনের ঠিক নিচে দেখাবে। শুধু সত্যি তথ্য লিখুন।</p>
+        </div>
+        </Fold>
+        <Fold title="ওয়ারেন্টি ও অফারের সময়" meta={formData.warranty_text || formData.offer_ends_at ? 'সেট করা আছে' : 'সেট করা নেই'}>
+        <div className="space-y-1.5">
+          <Label htmlFor="offer_ends_at">Offer ends (optional)</Label>
+          <Input id="offer_ends_at" type="datetime-local" value={formData.offer_ends_at}
+            onChange={(e) => setFormData((prev) => ({ ...prev, offer_ends_at: e.target.value }))} className="max-w-xs" />
+          <p className="text-xs text-muted-foreground font-bangla">সময় দিলে পেজে "অফার শেষ হবে" কাউন্টডাউন দেখাবে। না দিলে "লিমিটেড অফার" লেখা দেখাবে না।</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="warranty_text">Warranty (one line)</Label>
+          <Input id="warranty_text" maxLength={200} value={formData.warranty_text} placeholder="যেমন: স্টিলে মরিচা ধরলে লাইফটাইম গ্যারান্টি"
+            onChange={(e) => setFormData((prev) => ({ ...prev, warranty_text: e.target.value }))} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="warranty_terms">Warranty conditions</Label>
+          <Textarea id="warranty_terms" rows={2} maxLength={1000} value={formData.warranty_terms} placeholder="যেমন: ঘরের ভিতরে স্বাভাবিক ব্যবহারে প্রযোজ্য; নোনা পানি বা বাইরে রাখলে প্রযোজ্য নয়"
+            onChange={(e) => setFormData((prev) => ({ ...prev, warranty_terms: e.target.value }))} />
+        </div>
+        </Fold>
+        <Fold title="প্রশ্ন ও উত্তর (FAQ)" meta={formData.faqs.length ? `${formData.faqs.length}টি` : 'খালি'}>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label>Questions & answers (FAQ)</Label>
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
+              onClick={() => setFormData((prev) => ({ ...prev, faqs: [...prev.faqs, { q: '', a: '' }] }))}>
+              <Plus className="mr-1 h-3 w-3" />Add question
+            </Button>
+          </div>
+          {formData.faqs.length === 0 && <p className="text-xs text-muted-foreground font-bangla">যেমন: কত জোড়া জুতা রাখা যায়? জোড়া লাগাতে হয়?</p>}
+          {formData.faqs.map((f, i) => (
+            <div key={i} className="space-y-1.5 rounded-md border bg-muted/30 p-2">
+              <div className="flex gap-2">
+                <Input value={f.q} placeholder="প্রশ্ন" maxLength={200} aria-label={`Question ${i + 1}`}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, faqs: prev.faqs.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)) }))} />
+                <Button type="button" variant="ghost" size="icon" aria-label={`Remove question ${i + 1}`}
+                  onClick={() => setFormData((prev) => ({ ...prev, faqs: prev.faqs.filter((_, j) => j !== i) }))}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <Textarea value={f.a} rows={2} placeholder="উত্তর" maxLength={1000} aria-label={`Answer ${i + 1}`}
+                onChange={(e) => setFormData((prev) => ({ ...prev, faqs: prev.faqs.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)) }))} />
+            </div>
+          ))}
+        </div>
+        </Fold>
+        <Fold title="স্পেসিফিকেশন" meta={specs.length ? `${specs.length}টি` : 'খালি'}>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground font-bangla">যেমন: ম্যাটেরিয়াল, মাপ, ওজন</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSpecs([...specs, { spec_key: '', spec_value: '' }])}
+          >
+            <Plus className="h-4 w-4 mr-1" />
+            Add Spec
+          </Button>
+        </div>
+        {specs.length > 0 ? (
+          <div className="space-y-2">
+            {specs.map((spec, idx) => (
+              <div key={idx} className="flex gap-2 items-center">
+                <Input
+                  placeholder="Key (e.g., RAM, Display)"
+                  value={spec.spec_key}
+                  onChange={(e) => {
+                    const updated = [...specs];
+                    updated[idx] = { ...updated[idx], spec_key: e.target.value };
+                    setSpecs(updated);
+                  }}
+                  className="flex-1"
+                />
+                <Input
+                  placeholder="Value (e.g., 8GB, 6.7 inch OLED)"
+                  value={spec.spec_value}
+                  onChange={(e) => {
+                    const updated = [...specs];
+                    updated[idx] = { ...updated[idx], spec_value: e.target.value };
+                    setSpecs(updated);
+                  }}
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setSpecs(specs.filter((_, i) => i !== idx))}
+                  className="shrink-0"
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground border rounded-lg p-4 text-center">
+            No specifications added. Click "Add Spec" to add product specifications like RAM, Display, Battery, etc.
+          </p>
+        )}
+      </div>
+        </Fold>
+      </section>
 
       <div className="flex justify-end gap-2">
         <Button type="submit" disabled={mutation.isPending}>
@@ -997,6 +791,219 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
           {product ? 'Update Product' : 'Create Product'}
         </Button>
       </div>
+      </div>
+
+      <aside className="min-w-0 space-y-6">
+        <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="status">
+          <h2 className="text-base font-semibold">স্ট্যাটাস</h2>
+          <label className="flex items-center justify-between gap-3 text-sm" htmlFor="is_active">
+            <span>সাইটে দেখাবে (Active)</span>
+            <Switch id="is_active" checked={formData.is_active} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, is_active: checked }))} />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm" htmlFor="is_featured">
+            <span>Featured</span>
+            <Switch id="is_featured" checked={formData.is_featured} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, is_featured: checked }))} />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm" htmlFor="free_shipping">
+            <span className="font-bangla">ফ্রি ডেলিভারি (ঢাকার ভিতরে ও বাইরে)</span>
+            <Switch id="free_shipping" checked={formData.free_shipping} onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, free_shipping: checked }))} />
+          </label>
+        </section>
+
+        <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="stock">
+          <h2 className="text-base font-semibold">স্টক</h2>
+          {variants.length === 0 ? (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="simple_stock">স্টক সংখ্যা</Label>
+                <Input id="simple_stock" type="number" min="0" value={simpleStock} onChange={(e) => setSimpleStock(e.target.value)} placeholder="0" />
+              </div>
+              <Button type="button" variant="outline" size="sm" className="w-full border-dashed"
+                onClick={() => setVariants([{ sizeId: null, sizeName: null, colorId: null, colorName: null, colorHex: null, stock: 0, imageUrl: null }])}>
+                <Plus className="mr-1 h-4 w-4" />সাইজ / রং যোগ করুন
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm font-bangla">মোট স্টক: <span className="font-semibold">{variants.reduce((n, v) => n + (Number(v.stock) || 0), 0)}</span> · {variants.length}টি ভ্যারিয়েন্ট (বাঁ পাশে এডিট করুন)</p>
+          )}
+        </section>
+
+        <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-5" data-section="organize">
+          <h2 className="text-base font-semibold">ক্যাটাগরি ও ব্র্যান্ড</h2>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Label>Categories</Label>
+          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowQuickCategory(true)}>
+            <Plus className="h-3 w-3 mr-1" /> Quick Add
+          </Button>
+        </div>
+        {categoriesByType &&
+          Object.entries(categoriesByType).map(([type, cats]) => (
+            <div key={type} className="space-y-2">
+              <Label className="text-sm text-muted-foreground capitalize">{type.replace('_', ' ')}</Label>
+              <div className="flex flex-wrap gap-2">
+                {cats.map((cat) => (
+                  <Button
+                    key={cat.id}
+                    type="button"
+                    variant={selectedCategories.includes(cat.id) ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => toggleCategory(cat.id)}
+                  >
+                    {cat.name_en}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
+
+        {/* Quick Add Category Dialog */}
+        <Dialog open={showQuickCategory} onOpenChange={setShowQuickCategory}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Quick Add Category</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label>Category Name *</Label>
+                <Input value={quickCatName} onChange={(e) => setQuickCatName(e.target.value)} placeholder="e.g., Shoes" />
+              </div>
+              <div className="space-y-1">
+                <Label>Type</Label>
+                <Select value={quickCatType} onValueChange={setQuickCatType}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="product_type">Product Type</SelectItem>
+                    <SelectItem value="gender">Gender</SelectItem>
+                    <SelectItem value="season">Season</SelectItem>
+                    <SelectItem value="occasion">Occasion</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setShowQuickCategory(false); setQuickCatName(''); }}>Cancel</Button>
+              <Button disabled={!quickCatName} onClick={async () => {
+                const slug = slugOr(quickCatName, 'category');
+                try {
+                  const { data, error } = await supabase.from('categories').insert({
+                    name_en: quickCatName, slug, type: quickCatType, is_active: true, sort_order: 0,
+                  }).select().single();
+                  if (error) throw error;
+                  setSelectedCategories(prev => [...prev, data.id]);
+                  queryClient.invalidateQueries({ queryKey: ['categories-all'] });
+                  toast({ title: 'Category created' });
+                  setShowQuickCategory(false);
+                  setQuickCatName('');
+                } catch (err: any) {
+                  toast({ title: 'Error', description: err.message, variant: 'destructive' });
+                }
+              }}>
+                Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label>Brand</Label>
+          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setShowQuickBrand(true)}>
+            <Plus className="h-3 w-3 mr-1" /> Quick Add
+          </Button>
+        </div>
+        <Select
+          value={formData.brand_id}
+          onValueChange={(value) => setFormData((prev) => ({ ...prev, brand_id: value === 'none' ? '' : value }))}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Select brand (optional)" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No Brand</SelectItem>
+            {activeBrands?.map((brand) => (
+              <SelectItem key={brand.id} value={brand.id}>
+                {brand.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {/* Quick Add Brand Dialog */}
+        <Dialog open={showQuickBrand} onOpenChange={setShowQuickBrand}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Quick Add Brand</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label>Brand Name *</Label>
+                <Input value={quickBrandName} onChange={(e) => setQuickBrandName(e.target.value)} placeholder="e.g., Nike" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setShowQuickBrand(false); setQuickBrandName(''); }}>Cancel</Button>
+              <Button disabled={!quickBrandName || createBrand.isPending} onClick={async () => {
+                const slug = slugOr(quickBrandName, 'brand');
+                try {
+                  const result = await createBrand.mutateAsync({ name: quickBrandName, slug, logo_url: null, is_active: true, sort_order: 0 });
+                  setFormData(prev => ({ ...prev, brand_id: result.id }));
+                  toast({ title: 'Brand created' });
+                  setShowQuickBrand(false);
+                  setQuickBrandName('');
+                } catch (err: any) {
+                  toast({ title: 'Error', description: err.message, variant: 'destructive' });
+                }
+              }}>
+                {createBrand.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+        </section>
+
+        <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5" data-section="cross-sell">
+        <CrossSellPicker selected={formData.cross_sell_ids} excludeId={product?.id}
+          onChange={(update) => setFormData((prev) => ({ ...prev, cross_sell_ids: update(prev.cross_sell_ids) }))} />
+        </section>
+
+        <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-5 space-y-3" data-section="seo">
+          <h2 className="text-base font-semibold">লিংক ও Google-এ দেখাবে</h2>
+          <div className="space-y-0.5 rounded-lg border bg-muted/30 p-3">
+            <p className="truncate text-xs text-green-700">{typeof window !== 'undefined' ? window.location.host : ''}/product/{formData.slug || slugify(formData.name_en) || '…'}</p>
+            <p className="line-clamp-2 text-base leading-snug text-[#1a0dab] font-bangla">{formData.name_en || 'প্রোডাক্টের নাম'}</p>
+            <p className="line-clamp-2 text-xs text-muted-foreground font-bangla">{formData.short_description || formData.highlights.split('\n').find((l) => l.trim()) || 'ছোট বর্ণনা লিখলে এখানে দেখাবে।'}</p>
+          </div>
+        <div className="space-y-2">
+          <Label htmlFor="slug">Slug</Label>
+          <Input
+            id="slug"
+            value={formData.slug}
+            onChange={(e) => setFormData((prev) => ({ ...prev, slug: e.target.value }))}
+            placeholder="auto-generated-from-name"
+          />
+          {(formData.name_en || formData.slug) && (
+            <p className="text-xs text-muted-foreground">
+              Slug: <span className="font-medium text-foreground">{formData.slug || slugify(formData.name_en) || 'সেভ করলে নিজে তৈরি হবে'}</span>
+            </p>
+          )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="sku">SKU</Label>
+          <Input
+            id="sku"
+            value={formData.sku}
+            onChange={(e) => setFormData((prev) => ({ ...prev, sku: e.target.value }))}
+          />
+        </div>
+        </section>
+      </aside>
+      </div>
+
     </form>
   );
 };
