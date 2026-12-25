@@ -8,7 +8,7 @@ import {Label} from '@/components/ui/label';
 import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
 import {useToast} from '@/hooks/use-toast';
-import ExtraPixels from './ExtraPixels';
+import ExtraPixels,{sendPixelTest} from './ExtraPixels';
 
 type Config={pixel_id:string;dataset_id:string;test_event_code:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;phase2_enabled:boolean;purchase_customer_matching:boolean;purchase_on_confirm:boolean;site_url:string};
 const defaults:Config={pixel_id:'',dataset_id:'',test_event_code:'',browser_pixel_enabled:false,server_capi_enabled:false,debug_enabled:false,phase2_enabled:false,purchase_customer_matching:false,purchase_on_confirm:true,site_url:'https://chinastorebdb.com'};
@@ -48,14 +48,8 @@ const MetaTrackingSettings=forwardRef<HTMLDivElement>((_,ref)=>{
   return {tokenSaved:false};
  },onSuccess:r=>{setToken('');if(r.tokenSaved)setJustSaved(new Date());void qc.invalidateQueries({queryKey:['admin-meta-public-config']});void qc.invalidateQueries({queryKey:['admin-meta-token-status']});void qc.invalidateQueries({queryKey:['site-settings-all']});toast({title:r.tokenSaved?'Meta settings and access token saved':'Meta settings saved'});},
  onError:e=>toast({title:(e as Error).message,variant:'destructive'})});
- const test=useMutation({mutationFn:async()=>{
-  const {data,error}=await supabase.functions.invoke('meta-capi',{body:{event_name:'PageView',event_id:`admin_test_${crypto.randomUUID()}`,event_source_url:config.site_url,custom_data:{}}});
-  if(error){const d=error instanceof FunctionsHttpError?await error.context.text():error.message;throw new Error(d);}
-  return data as {success?:boolean;status?:number;message?:string;error?:string;reason?:string;meta_response?:{events_received?:number;error?:{message?:string}}};
- },onSuccess:d=>{
-  if(d?.success)setTestResult(`Meta accepted the test event (${d.meta_response?.events_received??0} received). Check Events Manager → Test Events.`);
-  else setTestResult(`Not sent: ${d?.meta_response?.error?.message||d?.error||d?.message||d?.reason||'unknown reason'}`);
- },onError:e=>setTestResult(`Failed: ${(e as Error).message}`)});
+ // A real test: one PageView with the saved Test Event Code, so it shows only in Events Manager → Test Events.
+ const test=useMutation({mutationFn:async()=>sendPixelTest('main',String(saved.data?.test_event_code||'')),onSuccess:m=>setTestResult(m),onError:e=>setTestResult(`Failed: ${(e as Error).message}`)});
  const tokenSaved=!!tokenRow.data;
  const serverReady=config.server_capi_enabled&&!!config.pixel_id&&tokenSaved;
  return <Card ref={ref}><CardHeader><CardTitle>Meta Pixel & Conversions API</CardTitle><CardDescription>Production domains: chinastorebdb.com and www.chinastorebdb.com</CardDescription></CardHeader><CardContent className="space-y-5">

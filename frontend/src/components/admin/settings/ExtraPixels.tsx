@@ -7,6 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 
+/** One PageView with a Test Event Code to one Pixel (main or additional), with that Pixel's saved token. Test Events only. */
+export async function sendPixelTest(pixel: string, code: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('meta-pixel-test', { body: { pixel, test_event_code: code.trim() } });
+  const d = (data ?? {}) as { ok?: boolean; events_received?: number; error?: string };
+  if (error && !d.error) return `Failed: ${error.message}`;
+  return d.ok ? `Meta accepted the test event (${d.events_received ?? 0} received). Look in Events Manager → this Pixel → Test Events.` : `Not sent: ${d.error || 'unknown reason'}`;
+}
+
 export interface ExtraPixel { id: string; browser: boolean; server: boolean }
 const MAX = 5;
 const tokenKey = (id: string) => `meta_extra_capi_${id}`;
@@ -32,6 +40,9 @@ export default function ExtraPixels({ mainPixel }: { mainPixel: string }) {
   const { toast } = useToast();
   const [list, setList] = useState<ExtraPixel[] | null>(null);
   const [tokens, setTokens] = useState<Record<string, string>>({});
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [results, setResults] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState<string | null>(null);
   const cfg = useQuery({ queryKey: ['admin-meta-public-config'], queryFn: async () => {
     const { data, error } = await supabase.from('site_settings').select('value').eq('key', 'meta_tracking_config').maybeSingle();
     if (error) throw error; return (data?.value || {}) as Record<string, unknown>;
@@ -102,6 +113,15 @@ export default function ExtraPixels({ mainPixel }: { mainPixel: string }) {
             {hasToken
               ? <p className="text-xs text-green-700">✓ Token saved on the server{saved.data?.get(tokenKey(p.id.trim())) ? ` (last updated ${new Date(String(saved.data.get(tokenKey(p.id.trim())))).toLocaleString()})` : ''}. For security it is never shown again — the empty box is normal.</p>
               : p.server ? <p className="text-xs text-amber-600">No token saved yet: the server copy (CAPI) goes out only after you add one.</p> : null}
+            {hasToken && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Input className="h-8 w-40" aria-label={`Test event code for Pixel ${i + 1}`} placeholder="Test Event Code" value={codes[p.id] ?? ''} onChange={(e) => setCodes({ ...codes, [p.id]: e.target.value })} />
+                <Button type="button" size="sm" variant="outline" disabled={!codes[p.id]?.trim() || testing === p.id}
+                  onClick={async () => { setTesting(p.id); setResults({ ...results, [p.id]: await sendPixelTest(p.id.trim(), codes[p.id] ?? '') }); setTesting(null); }}>
+                  {testing === p.id ? 'Sending…' : 'Send test'}</Button>
+                <span className="text-[11px] text-muted-foreground">Code from Events Manager → this Pixel → Test Events.</span>
+                {results[p.id] && <p className={`w-full text-xs ${results[p.id].startsWith('Meta accepted') ? 'text-green-700' : 'text-destructive'}`}>{results[p.id]}</p>}
+              </div>)}
             <div className="flex flex-wrap gap-4 text-xs">
               <label className="flex items-center gap-2"><Switch checked={p.browser} onCheckedChange={(v) => set(i, { browser: v })} />Browser Pixel</label>
               <label className="flex items-center gap-2"><Switch checked={p.server} onCheckedChange={(v) => set(i, { server: v })} />Server (CAPI){p.server && !hasToken && !tokens[p.id] ? <span className="text-amber-600">needs a token</span> : null}</label>
