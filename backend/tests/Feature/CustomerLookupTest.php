@@ -64,6 +64,18 @@ class CustomerLookupTest extends TestCase
         $this->assertArrayNotHasKey('1799999999', $hist);
     }
 
+    public function test_stats_give_counts_spent_and_last_order_per_phone(): void
+    {
+        $this->order('8801712345678', 'delivered', 'a', now()->subDays(9));
+        $this->order('01712345678', 'delivered', 'a', now()->subDays(3));
+        $this->order('01712345678', 'cancelled', 'a', now()->subDay());
+        $this->order('01712345678', 'abandoned', 'a');
+        $s = $this->withHeaders($this->staff())->postJson('/functions/v1/customer-lookup', ['action' => 'stats'])->assertOk()->json('stats.1712345678');
+        $this->assertSame([3, 2, 1], [$s['orders'], $s['delivered'], $s['failed']]);
+        $this->assertEquals(1240, $s['spent']);
+        $this->assertNotNull($s['last_order_at']);
+    }
+
     public function test_checkout_prefill_only_on_the_browser_that_ordered_with_that_number(): void
     {
         $this->order('8801712345678', 'delivered', 'House 5, Road 2, Mirpur, Dhaka');
