@@ -70,7 +70,8 @@ final class WhatsAppAdmin extends EdgeFunction
         return [
             'config' => WhatsApp::config(),
             'status' => ['running' => $status['running'], 'state' => $status['state'], 'qr' => $status['qr'], 'phone' => $status['phone']],
-            'server' => ['node' => WhatsApp::nodeBinary() !== null, 'bundle' => WhatsApp::buildId() !== 'missing'],
+            // The scheduler (CLI) starts the connector; a running one proves both are in place, whatever this web process sees.
+            'server' => ['node' => $status['running'] || WhatsApp::nodeBinary() !== null, 'bundle' => $status['running'] || WhatsApp::buildId() !== 'missing'],
             'counts' => [
                 'sent_today' => WhatsApp::sentToday(),
                 'queued' => DB::table('whatsapp_messages')->where('status', 'queued')->count(),
