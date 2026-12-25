@@ -193,6 +193,7 @@ export default function WhatsAppSettings() {
             </div>
           ))}
           <p className="text-xs text-muted-foreground break-words">Variables: {WA_VARS.map((v) => `{{${v}}}`).join(' ')}</p>
+          <p className="text-xs text-muted-foreground font-bangla">{'{{courier_rating}}'} ও {'{{previous_orders}}'} শুধু অ্যাডমিন মেসেজে কাজ করে।</p>
           <Button onClick={() => save.mutate(cfg)} disabled={save.isPending}>
             {save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save settings
           </Button>

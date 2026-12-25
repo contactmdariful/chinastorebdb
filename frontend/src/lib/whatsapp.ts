@@ -24,4 +24,4 @@ export const WA_STATUS_LABEL: Record<string, string> = {
   queued: 'Waiting', sending: 'Sending', sent: 'Sent', failed: 'Failed', no_whatsapp: 'No WhatsApp', expired: 'Expired',
 };
 
-export const WA_VARS = ['name', 'full_name', 'order_number', 'total', 'phone', 'address', 'items', 'tracking_code', 'tracking_link', 'site_name', 'site_url', 'admin_url'];
+export const WA_VARS = ['name', 'full_name', 'phone_local', 'order_number', 'address', 'items', 'items_priced', 'subtotal', 'shipping', 'discount', 'total', 'courier_rating', 'previous_orders', 'tracking_code', 'tracking_link', 'site_name', 'site_url', 'admin_url'];

@@ -111,6 +111,57 @@ class WhatsAppTest extends TestCase
         $this->assertSame(["Hi Rahim, order $n total 560", '8801712345678'], [$c->body, $c->phone]);
     }
 
+    public function test_admin_alert_has_courier_rating_products_and_bill(): void
+    {
+        $this->enable();
+        DB::table('fraud_check_cache')->insert(['id' => (string) Str::uuid(), 'phone' => '8801712345678', 'rating' => 85, 'total_deliveries' => 20,
+            'successful_deliveries' => 17, 'failed_deliveries' => 3, 'source' => 'courier', 'expires_at' => now()->addDay(), 'is_fallback' => 0]);
+        $earlier = $this->order(['status' => 'delivered']);
+        $id = $this->order();
+        OrderNotifier::handle(['order_id' => $id, 'new_status' => 'pending', 'order_created' => true], true);
+        $body = DB::table('whatsapp_messages')->where('kind', 'admin_new_order')->value('body');
+        $this->assertStringContainsString('👤 নাম: Rahim Uddin', $body);
+        $this->assertStringContainsString('📞 মোবাইল: 01712345678', $body);
+        $this->assertStringContainsString('📍 ঠিকানা: Mirpur 10, Dhaka', $body);
+        $this->assertStringContainsString('✅ 85% — মোট 20, ডেলিভারি 17, বাতিল/ফেরত 3', $body);
+        $this->assertStringContainsString('আগের অর্ডার: 1 (ডেলিভারি 1', $body);
+        $this->assertStringContainsString('• Shoe Rack × 2 = ৳1000', $body);
+        $this->assertStringContainsString('ডেলিভারি চার্জ: ৳60', $body);
+        $this->assertStringContainsString('মোট বিল: ৳560', $body);
+        $this->assertStringNotContainsString('{{', $body);
+        $this->assertNotNull($earlier);
+    }
+
+    public function test_incomplete_alert_lists_the_saved_cart_and_a_new_customer(): void
+    {
+        $this->enable();
+        $id = $this->order(['status' => 'abandoned', 'order_number' => null, 'created_at' => now()->subMinutes(10),
+            'notes' => json_encode(['source' => 'abandoned_checkout', 'cart_data' => [['productId' => 'x', 'productName' => 'Stool', 'price' => 790, 'quantity' => 1, 'color' => 'Black']]])]);
+        DB::table('order_items')->where('order_id', $id)->delete();
+        OrderNotifier::handle(['order_id' => $id, 'new_status' => 'abandoned'], true);
+        $body = DB::table('whatsapp_messages')->where('kind', 'admin_incomplete')->value('body');
+        $this->assertStringContainsString('• Stool (Black) × 1 = ৳790', $body);
+        $this->assertStringContainsString('নতুন কাস্টমার', $body);
+        $this->assertStringContainsString('অসম্পূর্ণ অর্ডার', $body);
+    }
+
+    public function test_a_saved_copy_of_the_old_default_text_follows_the_new_one(): void
+    {
+        $old = "🛒 নতুন অর্ডার #{{order_number}}\n\nনাম: {{name}}\nফোন: {{phone}}\nঠিকানা: {{address}}\n{{items}}\nমোট: ৳{{total}}\n\n{{admin_url}}";
+        $this->setting(WhatsApp::SETTING, ['enabled' => true, 'events' => ['admin_new_order' => ['on' => true, 'body' => $old], 'admin_incomplete' => ['on' => true, 'body' => 'My own {{name}}']]]);
+        $cfg = WhatsApp::config();
+        $this->assertStringContainsString('{{courier_rating}}', $cfg['events']['admin_new_order']['body']);
+        $this->assertSame('My own {{name}}', $cfg['events']['admin_incomplete']['body']); // edited by hand: kept
+    }
+
+    public function test_courier_rating_warmup_fills_missing_phones_once(): void
+    {
+        $this->order(['status' => 'abandoned', 'order_number' => null]);
+        $this->assertSame(1, \App\Support\Courier\RatingWarmup::sweep(10));
+        $this->assertSame(1, DB::table('fraud_check_cache')->where('phone', '8801712345678')->count());
+        $this->assertSame(0, \App\Support\Courier\RatingWarmup::sweep(10)); // cached now, and tried once anyway
+    }
+
     public function test_shipped_message_has_the_tracking_link_and_stale_statuses_are_skipped(): void
     {
         $this->enable(['events' => ['order_shipped' => ['on' => true]]]);

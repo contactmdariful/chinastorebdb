@@ -29,9 +29,9 @@ final class WhatsApp
     /** Automatic messages: key => [label, group, on by default, default text]. */
     public const EVENTS = [
         'admin_new_order' => ['New order (to admin numbers)', 'admin', true,
-            "🛒 নতুন অর্ডার #{{order_number}}\n\nনাম: {{name}}\nফোন: {{phone}}\nঠিকানা: {{address}}\n{{items}}\nমোট: ৳{{total}}\n\n{{admin_url}}"],
+            "🛒 নতুন অর্ডার #{{order_number}}\n\n👤 নাম: {{full_name}}\n📞 মোবাইল: {{phone_local}}\n📍 ঠিকানা: {{address}}\n\n📊 কুরিয়ার রেটিং: {{courier_rating}}\n{{previous_orders}}\n\n📦 প্রোডাক্ট:\n{{items_priced}}\n\n🚚 ডেলিভারি চার্জ: ৳{{shipping}}\n💰 মোট বিল: ৳{{total}}\n\n🔗 {{admin_url}}"],
         'admin_incomplete' => ['Incomplete order (to admin numbers)', 'admin', true,
-            "⚠️ অসম্পূর্ণ অর্ডার #{{order_number}}\n\nনাম: {{name}}\nফোন: {{phone}}\n{{items}}\nমোট: ৳{{total}}\n\nকল করে অর্ডারটি নিশ্চিত করুন।\n{{admin_url}}"],
+            "⚠️ অসম্পূর্ণ অর্ডার (চেকআউট শেষ করেনি)\n\n👤 নাম: {{full_name}}\n📞 মোবাইল: {{phone_local}}\n📍 ঠিকানা: {{address}}\n\n📊 কুরিয়ার রেটিং: {{courier_rating}}\n{{previous_orders}}\n\n📦 প্রোডাক্ট:\n{{items_priced}}\n\n💰 মোট বিল: ৳{{total}}\n\nকল করে অর্ডারটি নিশ্চিত করুন।\n🔗 {{admin_url}}"],
         'order_pending' => ['Order received (to customer)', 'customer', false,
             "আসসালামু আলাইকুম {{name}},\n\nআপনার অর্ডার #{{order_number}} আমরা পেয়েছি। ✅\n{{items}}\nমোট: ৳{{total}}\n\nশীঘ্রই কল করে কনফার্ম করা হবে।\n\n— {{site_name}}"],
         'order_confirmed' => ['Order confirmed (to customer)', 'customer', false,
@@ -46,6 +46,12 @@ final class WhatsApp
             "{{name}}, আপনার অর্ডার #{{order_number}} ফেরত এসেছে। কোনো প্রশ্ন থাকলে এই নাম্বারে মেসেজ করুন।\n\n— {{site_name}}"],
     ];
 
+    /** Earlier default texts: a saved copy of one of these was never edited, so it takes the new default. */
+    private const OLD_DEFAULTS = [
+        'admin_new_order' => ["🛒 নতুন অর্ডার #{{order_number}}\n\nনাম: {{name}}\nফোন: {{phone}}\nঠিকানা: {{address}}\n{{items}}\nমোট: ৳{{total}}\n\n{{admin_url}}"],
+        'admin_incomplete' => ["⚠️ অসম্পূর্ণ অর্ডার #{{order_number}}\n\nনাম: {{name}}\nফোন: {{phone}}\n{{items}}\nমোট: ৳{{total}}\n\nকল করে অর্ডারটি নিশ্চিত করুন।\n{{admin_url}}"],
+    ];
+
     public const OTP_TEXT = "{{code}} আপনার {{site_name}} লগইন কোড। ৫ মিনিট পর্যন্ত কাজ করবে। কাউকে এই কোড দেবেন না।";
 
     public static function config(): array
@@ -56,6 +62,9 @@ final class WhatsApp
         foreach (self::EVENTS as $key => [$label, $group, $on, $body]) {
             $s = is_array($saved['events'][$key] ?? null) ? $saved['events'][$key] : [];
             $text = is_string($s['body'] ?? null) && trim($s['body']) !== '' ? $s['body'] : $body;
+            if (in_array(trim($text), self::OLD_DEFAULTS[$key] ?? [], true)) {
+                $text = $body; // never edited by hand: follows the current default text
+            }
             $events[$key] = ['label' => $label, 'group' => $group, 'on' => (bool) ($s['on'] ?? $on), 'body' => $text, 'default_body' => $body];
         }
         $phones = array_values(array_filter(is_array($saved['admin_phones'] ?? null) ? $saved['admin_phones'] : [], 'is_string'));
