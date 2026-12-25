@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { adminThumbUrl } from '@/lib/adminThumb';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { CHANNEL_LABEL, MANUAL_CHANNELS } from '@/lib/orderSource';
 import { useShippingRates } from '@/hooks/useSettings';
 import { ShippingZone } from '@/types/database';
 import {
@@ -82,6 +83,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
   // Facebook attribution fields
   const [fbClickId, setFbClickId] = useState('');
   const [fbSource, setFbSource] = useState('');
+  const [channel, setChannel] = useState('');
   const [fbp, setFbp] = useState('');
   const [fbc, setFbc] = useState('');
   // Fetch products with variants
@@ -145,13 +147,14 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
       if (!customerAddress.trim()) throw new Error('Address is required');
       if (!shippingZone) throw new Error('Please select a shipping zone');
       if (orderItems.length === 0) throw new Error('Add at least one product');
+      if (!channel) throw new Error('Choose where this order came from');
 
       if (AUTHORITATIVE_MANUAL_ORDER_ENABLED) {
         return createManualOrder({
           name: customerName.trim(), phone: toServerPhone(customerPhone) as string, address: customerAddress.trim(),
           shipping_zone: shippingZone, discount_amount: discountAmount,
           discount_note: discountNote.trim() || null, notes: notes.trim() || null,
-          fb_click_id: fbClickId.trim() || null, fb_source: fbSource || null,
+          fb_click_id: fbClickId.trim() || null, fb_source: fbSource || null, src_channel: channel,
           fbp: fbp.trim() || null, fbc: fbc.trim() || null,
           items: orderItems.map(item => ({ product_id: item.product.id, variant_id: item.variant.id, quantity: item.quantity })),
         });
@@ -197,6 +200,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
           status: 'pending',
           // Nothing reserved yet: admin_reserve_order_stock reserves every line at once and clears this.
           stock_released_at: new Date().toISOString(),
+          src_channel: channel,
           fb_click_id: fbClickId.trim() || null,
           fb_source: fbSource || null,
           fbp: fbp.trim() || null,
@@ -262,6 +266,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
     setSelectedVariant(null);
     setFbClickId('');
     setFbSource('');
+    setChannel('');
     setFbp('');
     setFbc('');
   };
@@ -356,6 +361,16 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
                 <div className="space-y-2">
                   <Label>Notes</Label>
                   <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Order notes" rows={2} />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label>Order came from *</Label>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Order came from">
+                  {MANUAL_CHANNELS.map((c) => (
+                    <button key={c} type="button" role="radio" aria-checked={channel === c} onClick={() => setChannel(c)}
+                      className={`rounded-full border px-3 py-1 text-xs ${channel === c ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}>{CHANNEL_LABEL[c]}</button>
+                  ))}
                 </div>
               </div>
 

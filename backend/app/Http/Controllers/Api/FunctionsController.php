@@ -59,6 +59,7 @@ class FunctionsController extends Controller
         'customer-auth' => CustomerAuth::class,
         'customer-portal' => CustomerPortal::class,
         'landing-pages' => LandingPages::class,
+        'ad-report' => \App\Functions\AdReport::class,
         'landing-ai' => LandingAi::class,
         'manage-team' => ManageTeam::class,
         'order-lock' => OrderLock::class,
@@ -84,6 +85,7 @@ class FunctionsController extends Controller
         'customer-auth' => 20,
         'customer-portal' => 120,
         'landing-pages' => 240,
+        'ad-report' => 60,
         'meta-capi' => 900,
         'payment-gateway' => 60,
     ];

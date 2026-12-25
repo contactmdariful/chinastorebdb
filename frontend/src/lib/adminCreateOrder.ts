@@ -10,6 +10,7 @@ export interface ManualOrderRequest {
   notes: string | null;
   fb_click_id: string | null;
   fb_source: string | null;
+  src_channel?: string;
   fbp: string | null;
   fbc: string | null;
   items: Array<{ product_id: string; variant_id: string; quantity: number }>;

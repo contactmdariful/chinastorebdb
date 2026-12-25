@@ -59,11 +59,12 @@ describe('manual order numbering', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Outside Dhaka' }));
     fireEvent.click(await screen.findByText('Shoe organizer'));
     fireEvent.click(screen.getByRole('button', { name: /Standard/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Messenger' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create Order' }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(mocks.insertOrder).toHaveBeenCalledTimes(1);
-    expect(mocks.insertOrder.mock.calls[0][0]).toMatchObject({
+    expect(mocks.insertOrder.mock.calls[0][0]).toMatchObject({ src_channel: 'messenger',
       order_number: null, customer_id: 'customer-1', total: 220,
     });
     expect(mocks.success).toHaveBeenCalledWith('Order #144 created successfully');

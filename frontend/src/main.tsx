@@ -3,9 +3,14 @@ import App, { preloadRouteForPath } from "./App.tsx";
 import "./index.css";
 import { applyBangladeshTimeForDisplay } from "./lib/bdDisplayTime";
 import { captureCouponFromUrl } from "./lib/coupon";
+import { captureVisit, watchContactClicks } from "./lib/orderSource";
 import { prepareSnapshotHandoff } from "./lib/snapshotHandoff";
 
 applyBangladeshTimeForDisplay();
+try { if (!location.pathname.startsWith('/admin')) captureVisit(); } catch { /* never blocks the page */ }
+watchContactClicks((body) => {
+  void import("./integrations/supabase/client").then(({ supabase }) => supabase.functions.invoke('ad-report', { body })).catch(() => {});
+});
 captureCouponFromUrl();
 
 const rootEl = document.getElementById("root");
