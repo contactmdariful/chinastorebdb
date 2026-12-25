@@ -1,3 +1,4 @@
+import { orderPath } from '@/lib/adminPaths';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -48,7 +49,7 @@ export default function FinanceOrdersTable({ orders, loading }: { orders?: Finan
                 {rows.map((o) => (
                   <tr key={o.id} className="border-t">
                     <td className="p-2">
-                      <Link to={`/admin/orders/${o.id}`} className="font-medium text-primary hover:underline">#{o.order_number}</Link>
+                      <Link to={orderPath(o)} className="font-medium text-primary hover:underline">#{o.order_number}</Link>
                       {o.kind === 'returned' && <Badge variant="outline" className="ml-1.5 px-1 py-0 text-[10px]">Returned</Badge>}
                       {o.status === 'partial_delivered' && <Badge variant="outline" className="ml-1.5 px-1 py-0 text-[10px]">Partial</Badge>}
                       {o.missing_cost && <Badge variant="destructive" className="ml-1.5 px-1 py-0 text-[10px]">No cost</Badge>}

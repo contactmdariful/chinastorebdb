@@ -107,7 +107,8 @@ final class WhatsAppOrders
             'status' => (string) $order->status,
             'site_name' => 'ChinaStoreBD',
             'site_url' => $site,
-            'admin_url' => $site.'/admin/orders/'.$order->id,
+            // Short link by order number (incomplete orders have none yet: their id).
+            'admin_url' => $site.'/admin/orders/'.(($order->order_number ?? null) ?: $order->id),
         ];
     }
 

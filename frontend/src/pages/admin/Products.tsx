@@ -139,9 +139,9 @@ const Products = () => {
   );
 
   // Edit opens the full-page editor; the detail request starts on hover/focus so it is usually ready.
-  const handleEdit = (product: ProductWithDetails) => navigate(productEditPath(product.id));
+  const handleEdit = (product: ProductWithDetails) => navigate(productEditPath(product.slug || product.id));
   const prefetchDetail = (product: ProductWithDetails) => {
-    void queryClient.prefetchQuery(adminProductDetailQuery(product.id));
+    void queryClient.prefetchQuery(adminProductDetailQuery(product.slug || product.id));
   };
 
   const getTotalStock = (variants: { stock: number }[]) => {

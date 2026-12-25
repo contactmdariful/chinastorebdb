@@ -1,3 +1,4 @@
+import { orderPath } from '@/lib/adminPaths';
 import { WORK_STAGES } from '@/lib/workStages';
 import PhoneLink from '@/components/admin/PhoneLink';
 import { canPurgeOrders, purgeBlock, PURGE_BLOCK_TEXT } from '@/lib/orderPurge';
@@ -172,7 +173,7 @@ const Orders = () => {
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   // Full order page; the old pop-up is gone.
-  const openOrder = (o: { id: string } | null) => { if (o) navigate(`/admin/orders/${o.id}`); };
+  const openOrder = (o: { id: string; order_number?: string | null } | null) => { if (o) navigate(orderPath(o)); };
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const [bulkShippingOpen, setBulkShippingOpen] = useState(false);
   const [bulkStatusOpen, setBulkStatusOpen] = useState(false);

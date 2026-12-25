@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { showAddress } from '@/lib/adminPaths';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Eye, EyeOff, History as HistoryIcon, Layers, Loader2, Monitor, PanelLeft, Plus, Redo2, Save, Smartphone, Tablet, Undo2, X } from 'lucide-react';
@@ -52,6 +53,9 @@ export default function LandingPageEditor() {
   const nav = useNavigate();
   const { data, isLoading, error } = useQuery({ queryKey: ['admin-landing-page', id], queryFn: () => landingApi.load(id), staleTime: Infinity, refetchOnWindowFocus: false });
   const { data: products = [] } = useAdminProducts();
+  // The address shows the saved slug (/admin/landing-pages/shoe-rack); an old id link turns into it.
+  const savedSlug = data?.page?.slug;
+  useEffect(() => { if (savedSlug) showAddress(`/admin/landing-pages/${encodeURIComponent(savedSlug)}`); }, [savedSlug]);
 
   const [meta, setMeta] = useState<Omit<LandingPage, 'content'> | null>(null);
   const [h, setH] = useState<History | null>(null);
@@ -112,7 +116,7 @@ export default function LandingPageEditor() {
       const res = await landingApi.save({ ...meta, ...over, content, custom_html: html, custom_css: css } as any);
       return res.page;
     },
-    onSuccess: (p) => { setMeta((m) => (m ? { ...m, status: p.status, slug: p.slug, updated_at: p.updated_at, publish_at: p.publish_at } : m)); setDirty(false); setPublishOpen(false); toast.success(p.status === 'published' ? 'Saved and live' : p.status === 'scheduled' ? 'Scheduled' : 'Saved'); },
+    onSuccess: (p) => { if (p.slug) showAddress(`/admin/landing-pages/${encodeURIComponent(p.slug)}`); setMeta((m) => (m ? { ...m, status: p.status, slug: p.slug, updated_at: p.updated_at, publish_at: p.publish_at } : m)); setDirty(false); setPublishOpen(false); toast.success(p.status === 'published' ? 'Saved and live' : p.status === 'scheduled' ? 'Scheduled' : 'Saved'); },
     onError: (e: Error) => toast.error(e.message),
   });
 

@@ -5,6 +5,9 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import ProductForm from '@/components/admin/ProductForm';
 import { Button } from '@/components/ui/button';
 import { adminProductDetailQuery, productEditPath } from '@/lib/adminProductDetail';
+import { useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { isUuid, showAddress } from '@/lib/adminPaths';
 
 /**
  * Full-page product create/edit (/admin/products/new, /admin/products/:id/edit).
@@ -16,26 +19,43 @@ const ProductEditor = () => {
   const navigate = useNavigate();
   const isNew = !id;
 
+  // The address carries the slug (/admin/products/shoe-rack/edit); the product is then loaded by its id,
+  // so changing the slug while editing never breaks the page.
+  const slugLookup = useQuery({
+    queryKey: ['admin-product-slug', id],
+    enabled: !isNew && !isUuid(id),
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('products').select('id').eq('slug', id!).maybeSingle();
+      if (error) throw error;
+      return (data?.id as string | undefined) ?? null;
+    },
+  });
+  const productId = isUuid(id) ? id! : slugLookup.data ?? '';
   const detail = useQuery({
-    ...adminProductDetailQuery(id ?? ''),
-    enabled: !isNew,
+    ...adminProductDetailQuery(productId),
+    enabled: !isNew && !!productId,
     // Keep the form mounted while a save triggers a background refetch.
     placeholderData: (previous) => previous,
   });
 
-  const handleSuccess = (productId: string, created: boolean) => {
+  const handleSuccess = (savedId: string, created: boolean) => {
     // A new product continues on its own edit page; updates stay where they are.
-    if (created) navigate(productEditPath(productId), { replace: true });
+    if (created) navigate(productEditPath(savedId), { replace: true });
   };
+  const slug = detail.data?.slug;
+  useEffect(() => { if (slug) showAddress(productEditPath(slug)); }, [slug]);
 
   let body;
-  if (!isNew && detail.isPending) {
+  const resolving = !isNew && !isUuid(id) && slugLookup.isPending;
+  const notFound = !isNew && !isUuid(id) && slugLookup.isSuccess && !slugLookup.data;
+  if (resolving || (!isNew && !!productId && detail.isPending)) {
     body = (
       <div className="flex justify-center py-16" role="status">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
-  } else if (!isNew && (detail.isError || !detail.data)) {
+  } else if (!isNew && (notFound || detail.isError || slugLookup.isError || !detail.data)) {
     body = (
       <div className="space-y-4 py-16 text-center">
         <p className="text-muted-foreground">প্রোডাক্টটি লোড করা যায়নি।</p>
@@ -51,7 +71,7 @@ const ProductEditor = () => {
     body = (
       <div className="mx-auto w-full max-w-5xl">
         <ProductForm
-          key={id ?? 'new'}
+          key={productId || 'new'}
           variant="page"
           product={isNew ? null : detail.data}
           onSuccess={handleSuccess}

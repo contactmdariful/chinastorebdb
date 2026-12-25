@@ -259,7 +259,8 @@ final class LandingPages extends EdgeFunction
 
     private function load(string $id): Response
     {
-        $p = DB::table('landing_pages')->where('id', $id)->first();
+        // The editor's address shows the page's slug (/admin/landing-pages/shoe-rack); old links with the id still work.
+        $p = DB::table('landing_pages')->where(preg_match('/^[0-9a-f-]{36}$/i', $id) ? 'id' : 'slug', $id)->first();
 
         return $p ? $this->json(['page' => $this->shape($p, true)]) : $this->json(['error' => 'Not found'], 404);
     }
@@ -552,7 +553,8 @@ final class LandingPages extends EdgeFunction
 
     private function duplicate(string $id): Response
     {
-        $p = DB::table('landing_pages')->where('id', $id)->first();
+        // The editor's address shows the page's slug (/admin/landing-pages/shoe-rack); old links with the id still work.
+        $p = DB::table('landing_pages')->where(preg_match('/^[0-9a-f-]{36}$/i', $id) ? 'id' : 'slug', $id)->first();
         if (! $p) {
             return $this->json(['error' => 'Not found'], 404);
         }
