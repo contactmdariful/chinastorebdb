@@ -14,7 +14,7 @@ function runEarly(extra: unknown) {
   const doc = { cookie: '', createElement: () => ({ dataset: {} }), getElementsByTagName: () => [{ parentNode: { insertBefore() {} } }] };
   const fetchStub = vi.fn(() => Promise.reject(new Error('offline')));
   new Function('window', 'location', 'navigator', 'localStorage', 'document', 'fetch', 'sessionStorage', early)(
-    win, { hostname: 'zabely.com', pathname: '/', protocol: 'https:', search: '', href: 'https://zabely.com/' }, { userAgent: 'x' },
+    win, { hostname: 'chinastorebdb.com', pathname: '/', protocol: 'https:', search: '', href: 'https://chinastorebdb.com/' }, { userAgent: 'x' },
     { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) }, doc, fetchStub, { getItem: () => null, setItem() {} });
   return calls;
 }

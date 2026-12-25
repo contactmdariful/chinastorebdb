@@ -18,7 +18,7 @@ class MetaPixelTestTest extends TestCase
     private function admin(): array
     {
         $id = (string) Str::uuid();
-        $email = 'pt-'.Str::random(6).'@zabely.com';
+        $email = 'pt-'.Str::random(6).'@chinastorebdb.com';
         DB::table('users')->insert(['id' => $id, 'email' => $email, 'password' => bcrypt('Secret123')]);
         DB::table('user_roles')->insert(['id' => (string) Str::uuid(), 'user_id' => $id, 'role' => 'super_admin']);
         $this->flushHeaders();
