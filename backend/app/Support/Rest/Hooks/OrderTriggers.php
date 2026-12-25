@@ -35,6 +35,10 @@ final class OrderTriggers
             if (($row['order_number'] ?? null) === null) {
                 $row['order_number'] = self::nextOrderNumber();
             }
+            // Orders typed in by staff (not from the website checkout): the channel they picked, else "manual".
+            if (empty($row['checkout_request_id']) && ($row['status'] ?? 'pending') !== 'abandoned') {
+                $row = array_merge($row, \App\Support\Orders\OrderSource::manual($row['src_channel'] ?? null));
+            }
         });
         WriteHooks::on('orders', 'beforeUpdate', function (array &$old, array &$changes) {
             // Local: stock leaves the warehouse on courier pickup; a cancel before that gives it back.

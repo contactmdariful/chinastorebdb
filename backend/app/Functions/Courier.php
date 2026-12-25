@@ -105,11 +105,22 @@ final class Courier extends EdgeFunction
         foreach (['recipient_name', 'recipient_phone', 'recipient_address', 'amount_to_collect'] as $k) {
             $body[$k] ??= null;
         }
+        // Steadfast shows the invoice on its panel: send our order number (not the internal id). A re-booking of the
+        // same order gets a suffix because the courier refuses a repeated invoice.
+        $invoice = null;
+        if (is_string($orderId) && strtolower($code) === 'steadfast') {
+            $row = DB::table('orders')->where('id', $orderId)->first(['order_number', 'courier_invoice', 'consignment_id']);
+            $invoice = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($row->order_number ?? '')) ?: null;
+            if ($invoice !== null && ($row->courier_invoice !== null || $row->consignment_id !== null)) {
+                $invoice .= '-'.substr((string) time(), -5);
+            }
+            $body['invoice_ref'] = $invoice;
+        }
         $result = $driver->create($body);
 
         try {
             $changes = ['courier_id' => $courier->id, 'consignment_id' => $result['consignment_id'],
-                'tracking_code' => $result['tracking_code'], 'status' => 'shipped'];
+                'tracking_code' => $result['tracking_code'], 'status' => 'shipped', 'courier_invoice' => $invoice];
             if (isset($result['delivery_fee'])) {
                 $changes['courier_charge'] = $result['delivery_fee'];
                 $changes['courier_charge_source'] = 'webhook';

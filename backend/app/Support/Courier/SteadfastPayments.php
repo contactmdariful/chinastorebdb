@@ -167,6 +167,7 @@ final class SteadfastPayments
 
         return ($cid !== '' ? $q()->where('consignment_id', $cid)->first($cols) : null)
             ?? (Str::isUuid($inv) ? $q()->where('id', $inv)->first($cols) : null)
+            ?? ($inv !== '' ? $q()->where('courier_invoice', $inv)->first($cols) : null)
             ?? ($tc !== '' ? $q()->where('tracking_code', $tc)->first($cols) : null);
     }
 

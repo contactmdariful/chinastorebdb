@@ -217,6 +217,7 @@ final class PlaceOrder extends EdgeFunction
             'requires_advance_payment' => $requiresAdvance, 'advance_payment_amount' => $advance + 0,
             'risk_score' => (int) $risk, 'is_flagged' => $isFlagged,
             'fb_click_id' => $fbClickId, 'fbp' => $fbp, 'fbc' => $fbc, 'coupon_code' => $coupon, 'landing_slug' => $landingSlug,
+            'source' => is_array($body['source'] ?? null) ? $body['source'] : null,
         ], []];
     }
 

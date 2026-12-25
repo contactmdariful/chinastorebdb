@@ -228,6 +228,7 @@ final class PlaceStorefrontOrder
             'risk_score' => $v['risk'], 'is_flagged' => $v['flagged'], 'device_id' => $v['deviceId'], 'ip_address' => $v['ip'],
             'fb_click_id' => $v['fbClickId'], 'fbp' => $v['fbp'], 'fbc' => $v['fbc'], 'fb_source' => $v['fbSource'], 'landing_slug' => $v['landingSlug'],
             'checkout_request_id' => $v['requestId'],
+        ] + OrderSource::fromVisit($request['source'] ?? null, $v['fbClickId']) + [
             'admin_notes' => $v['suspectNote'] ?? null,
         ]);
 
