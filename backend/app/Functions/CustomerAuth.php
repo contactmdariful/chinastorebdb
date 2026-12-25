@@ -10,6 +10,7 @@ use App\Support\Sms\BulkSmsBd;
 use App\Support\Sms\OrderNotifier;
 use App\Support\Sms\SmsPolicy;
 use App\Support\Sms\SmsText;
+use App\Support\WhatsApp\WhatsApp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -71,11 +72,28 @@ final class CustomerAuth extends EdgeFunction
         if ($recent >= 3) {
             return $this->json(['error' => 'Too many OTP requests. Please wait 10 minutes.'], 429);
         }
+        // channel "whatsapp": the code goes to the customer's WhatsApp instead (when SMS did not arrive).
+        $viaWhatsApp = ($b['channel'] ?? null) === 'whatsapp';
+        if ($viaWhatsApp && ! WhatsApp::otpReady()) {
+            return $this->json(['error' => 'WhatsApp code is not available right now. Please use SMS.'], 400);
+        }
         $otp = (string) random_int(100000, 999999);
         DB::table('customer_otps')->insert(['id' => (string) Str::uuid(), 'phone' => $phone, 'otp' => $otp,
             'expires_at' => now('UTC')->addMinutes(5)->format('Y-m-d H:i:s.u'), 'is_used' => 0]);
+        if ($viaWhatsApp) {
+            $text = WhatsApp::render(WhatsApp::OTP_TEXT, ['code' => $otp, 'site_name' => 'Zabely.com']);
+            $r = WhatsApp::sendLogged('otp', $phone, $text, null, null, true);
+            if ($r === 'not_on_whatsapp') {
+                return $this->json(['error' => 'This number does not use WhatsApp. Please use SMS.'], 400);
+            }
 
-        return $this->json(['success' => true, 'sent' => $this->sendOtpSms($phone, $otp)]);
+            return $this->json(['success' => true, 'sent' => $r === 'sent', 'channel' => 'whatsapp']);
+        }
+
+        $sent = $this->sendOtpSms($phone, $otp);
+
+        // whatsapp_available only when a WhatsApp code is possible, so the page can offer "Get the code on WhatsApp".
+        return $this->json(['success' => true, 'sent' => $sent] + (WhatsApp::otpReady() ? ['whatsapp_available' => true] : []));
     }
 
     private function sendOtpSms(string $phone, string $otp): bool

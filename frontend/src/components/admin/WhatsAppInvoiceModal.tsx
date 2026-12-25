@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { MessageCircle, Copy, ExternalLink, Check } from 'lucide-react';
+import { MessageCircle, Copy, ExternalLink, Check, Loader2, Send } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { sendOrderWhatsApp, whatsappCall } from '@/lib/whatsapp';
 import { Order } from '@/types/database';
 import { normalizeBdPhone } from '@/lib/metaPixel';
 import { getPublicOrigin } from '@/lib/utils';
@@ -39,6 +41,13 @@ const WhatsAppInvoiceModal = ({ order, open, onOpenChange }: WhatsAppInvoiceModa
   const [message, setMessage] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMsg, setCopiedMsg] = useState(false);
+  const [sending, setSending] = useState(false);
+  // The shop's linked WhatsApp (Settings → WhatsApp): when connected, the message goes out from the site in one click.
+  const linked = useQuery({
+    queryKey: ['whatsapp-ready'],
+    queryFn: () => whatsappCall<{ ready: boolean }>({ action: 'ready' }).then((r) => r.ready).catch(() => false),
+    enabled: open, staleTime: 30_000,
+  });
 
   useEffect(() => {
     if (open && order) {
@@ -60,6 +69,23 @@ const WhatsAppInvoiceModal = ({ order, open, onOpenChange }: WhatsAppInvoiceModa
       return;
     }
     window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSendNow = async () => {
+    if (!cleanedPhone) {
+      toast.error('Phone number required');
+      return;
+    }
+    setSending(true);
+    try {
+      await sendOrderWhatsApp(order.id, message, 'invoice', cleanedPhone);
+      toast.success('Sent on WhatsApp');
+      onOpenChange(false);
+    } catch (e) {
+      toast.error((e as Error).message || 'Not sent');
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleCopyLink = async () => {
@@ -144,10 +170,23 @@ const WhatsAppInvoiceModal = ({ order, open, onOpenChange }: WhatsAppInvoiceModa
 
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button onClick={handleSend} className="bg-green-600 hover:bg-green-700 text-white gap-2">
-              <MessageCircle className="h-4 w-4" />
-              Send via WhatsApp
-            </Button>
+            {linked.data ? (
+              <>
+                <Button variant="outline" onClick={handleSend} className="gap-2">
+                  <ExternalLink className="h-4 w-4" />
+                  Open WhatsApp
+                </Button>
+                <Button onClick={handleSendNow} disabled={sending} className="bg-green-600 hover:bg-green-700 text-white gap-2">
+                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  Send now
+                </Button>
+              </>
+            ) : (
+              <Button onClick={handleSend} className="bg-green-600 hover:bg-green-700 text-white gap-2">
+                <MessageCircle className="h-4 w-4" />
+                Send via WhatsApp
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

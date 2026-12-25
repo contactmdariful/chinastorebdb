@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Label } from '@/components/ui/label';
+import WhatsAppCodeButton from '@/components/auth/WhatsAppCodeButton';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Loader2, Phone, KeyRound, ShieldCheck, ArrowLeft } from 'lucide-react';
@@ -29,6 +30,7 @@ const CustomerLogin = () => {
   // OTP flow state
   const [phone, setPhone] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [waOtp, setWaOtp] = useState(false);
   const [otp, setOtp] = useState('');
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
@@ -46,6 +48,7 @@ const CustomerLogin = () => {
   // Forgot password state
   const [forgotPhone, setForgotPhone] = useState('');
   const [forgotOtpSent, setForgotOtpSent] = useState(false);
+  const [waForgotOtp, setWaForgotOtp] = useState(false);
   const [forgotOtp, setForgotOtp] = useState('');
   const [forgotOtpVerified, setForgotOtpVerified] = useState(false);
   const [resetPassword, setResetPassword] = useState('');
@@ -66,6 +69,7 @@ const CustomerLogin = () => {
       if (error) throw error;
       if (data?.success) {
         setOtpSent(true);
+        setWaOtp(data.whatsapp_available === true);
         toast.success('OTP sent to your mobile number');
       } else {
         toast.error(data?.error || 'Failed to send OTP');
@@ -188,6 +192,7 @@ const CustomerLogin = () => {
       if (error) throw error;
       if (data?.success) {
         setForgotOtpSent(true);
+        setWaForgotOtp(data.whatsapp_available === true);
         toast.success('OTP sent to your mobile number');
       } else {
         toast.error(data?.error || 'Failed to send OTP');
@@ -350,6 +355,7 @@ const CustomerLogin = () => {
                         </InputOTP>
                       </div>
                     </div>
+                    {waForgotOtp && <WhatsAppCodeButton phone={forgotPhone} />}
                     <div className="space-y-2">
                       <Label>New Password</Label>
                       <Input
@@ -456,6 +462,7 @@ const CustomerLogin = () => {
                           </InputOTPGroup>
                         </InputOTP>
                       </div>
+                      {waOtp && <WhatsAppCodeButton phone={phone} />}
                       <Button onClick={handleVerifyOtp} disabled={verifyingOtp} className="w-full">
                         {verifyingOtp ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                         Verify OTP

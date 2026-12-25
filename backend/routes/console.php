@@ -19,3 +19,6 @@ Schedule::command('zabely:sync-ad-spend')->hourlyAt(41)->withoutOverlapping(20);
 Schedule::call(fn () => \App\Support\Meta\MetaEventLog::prune(30))->dailyAt('03:17')->name('prune-meta-event-log')->withoutOverlapping(10);
 Schedule::command('zabely:catch-up-orders')->everyFiveMinutes()->withoutOverlapping(10)
     ->when(fn () => ($s = config('services.catchup_since')) && now()->lt(\Illuminate\Support\Carbon::parse($s)->addDays(3)));
+// WhatsApp: keep the connector process alive (start / restart after a deploy / stop when off), then send a few queued messages.
+Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::watch())->everyMinute()->name('whatsapp-watch')->withoutOverlapping(10);
+Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::dispatchDue())->everyMinute()->name('whatsapp-dispatch')->withoutOverlapping(10);

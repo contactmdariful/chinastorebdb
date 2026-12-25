@@ -47,4 +47,7 @@ return [
     // UTC time of the final copy at switch-over: orders the old site takes after it are copied here (3 days)
     'catchup_since' => env('CATCHUP_SINCE'),
 
+    // WhatsApp connector: private data folder (session + token) and an optional Node.js binary path
+    'whatsapp' => ['dir' => env('WHATSAPP_DIR'), 'node' => env('WHATSAPP_NODE')],
+
 ];

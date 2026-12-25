@@ -20,6 +20,8 @@ final class OrderNotifier
 
     public static function handle(mixed $input, bool $internal): array
     {
+        // The WhatsApp copy (queued, independent of the SMS settings; never throws).
+        \App\Support\WhatsApp\WhatsAppOrders::notify($input, $internal);
         try {
             return self::run($input, $internal);
         } catch (\Throwable $e) {

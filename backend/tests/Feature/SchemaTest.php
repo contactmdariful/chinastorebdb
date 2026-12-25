@@ -16,7 +16,7 @@ class SchemaTest extends TestCase
 
     /** Laravel's own tables, not copied from Supabase. */
     private const INFRA = ['users', 'password_reset_tokens', 'sessions', 'auth_sessions', 'auth_refresh_tokens', 'sequences',
-        'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'migrations', 'meta_event_queue', 'courier_payments', 'coupons', 'customer_wishlist_items', 'customer_addresses', 'return_requests', 'landing_pages', 'landing_page_revisions', 'landing_blocks', 'landing_page_views', 'landing_settings', 'landing_ai_runs', 'order_locks', 'ad_spend_daily', 'ad_report_settings', 'contact_clicks'];
+        'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'migrations', 'meta_event_queue', 'courier_payments', 'coupons', 'customer_wishlist_items', 'customer_addresses', 'return_requests', 'landing_pages', 'landing_page_revisions', 'landing_blocks', 'landing_page_views', 'landing_settings', 'landing_ai_runs', 'order_locks', 'ad_spend_daily', 'ad_report_settings', 'contact_clicks', 'whatsapp_messages'];
 
     public function test_every_supabase_table_exists_and_is_in_the_import_plan(): void
     {

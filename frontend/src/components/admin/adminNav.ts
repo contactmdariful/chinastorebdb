@@ -122,6 +122,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { title: 'Order Limits', url: '/admin/settings?tab=order-limits', perm: 'settings.view' },
       { title: 'Couriers', url: '/admin/settings?tab=couriers', perm: 'settings.view' },
       { title: 'SMS', url: '/admin/settings?tab=sms', perm: 'settings.view' },
+      { title: 'WhatsApp', url: '/admin/settings?tab=whatsapp', perm: 'settings.view' },
       { title: 'Admin Notifications', url: '/admin/settings?tab=admin-notifications', perm: 'settings.view' },
       { title: 'Inventory Alerts', url: '/admin/settings?tab=inventory-alerts', perm: 'settings.view' },
       { title: 'Fraud Check', url: '/admin/settings?tab=fraud-check', perm: 'settings.view' },

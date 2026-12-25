@@ -1,0 +1,16 @@
+{
+  "name": "zabely-whatsapp-connector",
+  "private": true,
+  "type": "module",
+  "description": "The WhatsApp linked-device connector, bundled into backend/whatsapp/dist so the server needs only a Node.js binary.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "baileys": "7.2.3",
+    "pino": "9.14.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
