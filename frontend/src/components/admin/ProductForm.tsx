@@ -37,7 +37,7 @@ interface ProductFormProps {
   product?: ProductWithDetails | null;
   /** Called after a successful save with the product id and whether it was created. */
   onSuccess: (productId: string, created: boolean) => void;
-  /** 'page' adds the sticky top action bar (Back, Active, View, Save) and unsaved-change guards. */
+  /** 'page' adds the top action bar (Back, Active, View, Save) and unsaved-change guards. */
   variant?: 'dialog' | 'page';
   /** Page mode: where "Back" goes. */
   backTo?: string;
@@ -389,10 +389,10 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         e.preventDefault();
         mutation.mutate();
       }}
-      className={variant === 'page' ? 'space-y-6 [--product-form-bar:4.25rem]' : 'space-y-6'}
+      className="space-y-6"
     >
       {variant === 'page' && (
-        <div className="sticky top-0 z-30 -mx-3 border-b bg-background/95 px-3 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6">
+        <div className="-mx-3 border-b px-3 pb-3 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6">
           <div className="flex min-h-[3rem] flex-wrap items-center gap-2 sm:gap-3">
             <Button type="button" variant="ghost" size="sm" asChild className="px-2">
               <Link
