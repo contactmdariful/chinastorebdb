@@ -36,7 +36,7 @@ final class CourierApi
         }
         $r = Http::withHeaders(['Api-Key' => $config['api_key'], 'Secret-Key' => $config['api_secret']])->asJson()
             ->post(self::STEADFAST.'/create_order', [
-                'invoice' => $req['order_id'] ?? null,
+                'invoice' => preg_replace('/[^A-Za-z0-9_\-]/', '', (string) self::or($req['invoice_ref'] ?? null, $req['order_id'] ?? '')) ?: null,
                 'recipient_name' => $req['recipient_name'] ?? null,
                 'recipient_phone' => self::normalizeBDPhone((string) ($req['recipient_phone'] ?? '')),
                 'recipient_address' => $req['recipient_address'] ?? null,

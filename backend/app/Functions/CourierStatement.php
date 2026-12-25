@@ -177,6 +177,9 @@ final class CourierStatement extends EdgeFunction
         if ($r['invoice'] !== '' && Str::isUuid($r['invoice']) && ($o = $q()->where('id', $r['invoice'])->first($cols))) {
             return $o;
         }
+        if ($r['invoice'] !== '' && ($o = $q()->where('courier_invoice', $r['invoice'])->first($cols))) {
+            return $o;
+        }
         if ($r['consignment_id'] !== '' && ($o = $q()->where('consignment_id', $r['consignment_id'])->first($cols))) {
             return $o;
         }
