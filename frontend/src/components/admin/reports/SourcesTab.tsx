@@ -31,15 +31,22 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-interface Settings { has_token: boolean; account_id: string | null; account_name: string | null; currency: string | null; last_sync_at: string | null; last_error: string | null }
+interface Settings { has_token: boolean; account_id: string | null; account_name: string | null; currency: string | null; last_sync_at: string | null; last_error: string | null; fx_rate: number | null }
+
+const useAdSettings = () => useQuery({ queryKey: ['ad-report-settings'], queryFn: () => call<{ settings: Settings }>({ action: 'settings_get' }).then((r) => r.settings) });
+
+/** Taka per 1 unit of the ad account's currency: 1 for a BDT account, the saved rate otherwise (null = not set). */
+export const fxOf = (s?: Settings | null) => (!s?.currency || s.currency === 'BDT' ? 1 : s.fx_rate ?? null);
 
 function MetaConnection() {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['ad-report-settings'], queryFn: () => call<{ settings: Settings }>({ action: 'settings_get' }).then((r) => r.settings) });
+  const { data } = useAdSettings();
   const [token, setToken] = useState('');
   const [acct, setAcct] = useState<string | null>(null);
+  const [fx, setFx] = useState<string | null>(null);
+  const foreign = !!data?.currency && data.currency !== 'BDT';
   const refresh = () => { qc.invalidateQueries({ queryKey: ['ad-report-settings'] }); qc.invalidateQueries({ queryKey: ['ad-spend'] }); };
-  const save = useMutation({ mutationFn: () => call({ action: 'settings_save', account_id: acct ?? data?.account_id ?? '', ...(token ? { token } : {}) }), onSuccess: () => { setToken(''); toast.success('Saved'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const save = useMutation({ mutationFn: () => call({ action: 'settings_save', account_id: acct ?? data?.account_id ?? '', ...(token ? { token } : {}), ...(fx !== null ? { fx_rate: fx } : {}) }), onSuccess: () => { setToken(''); toast.success('Saved'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const test = useMutation({ mutationFn: () => call<{ ok: boolean; name?: string; currency?: string; error?: string }>({ action: 'test' }), onSuccess: (r) => { if (r.ok) toast.success(`Connected: ${r.name} (${r.currency})`); else toast.error(r.error || 'Failed'); refresh(); } });
   const sync = useMutation({ mutationFn: () => call<{ ok: boolean; rows?: number; error?: string }>({ action: 'sync', days: 90 }), onSuccess: (r) => { if (r.ok) toast.success(`Ad spend updated (${r.rows} rows)`); else toast.error(r.error || 'Failed'); refresh(); } });
   return (
@@ -56,6 +63,12 @@ function MetaConnection() {
         <Input value={acct ?? data?.account_id ?? ''} onChange={(e) => setAcct(e.target.value)} placeholder="Ad account ID (digits)" inputMode="numeric" />
         <Button onClick={() => save.mutate()} disabled={save.isPending}>Save</Button>
       </div>
+      {foreign && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs dark:bg-amber-950/30">
+          <span>Your ad account is billed in <b>{data?.currency}</b>. Taka you pay for 1 {data?.currency}:</span>
+          <Input className="h-8 w-28" inputMode="decimal" value={fx ?? (data?.fx_rate ? String(data.fx_rate) : '')} onChange={(e) => setFx(e.target.value)} placeholder="e.g. 128" />
+          <span className="text-muted-foreground">then Save. Spend, cost per order and ROAS are shown in taka with this rate.</span>
+        </div>)}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => test.mutate()} disabled={test.isPending || !data?.has_token}>Test connection</Button>
         <Button size="sm" variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending || !data?.has_token}><RefreshCw className={`mr-1 h-3.5 w-3.5 ${sync.isPending ? 'animate-spin' : ''}`} />Load last 90 days now</Button>
@@ -114,7 +127,13 @@ const SourcesTab = ({ dateRange, onDateChange }: Props) => {
     queryFn: () => call<{ spend: Spend[]; clicks: { channel: string; page: string; src_channel: string; ad_key: string; clicks: number }[] }>({ action: 'data', from: dateRange.from ? day(dateRange.from) : '', to: dateRange.to ? day(dateRange.to) : '' })
       .catch(() => ({ spend: [], clicks: [] })),
   });
-  const spend = extra?.spend, clicks = extra?.clicks;
+  const { data: adSettings } = useAdSettings();
+  const fxRate = fxOf(adSettings);
+  const rawSpend = extra?.spend ?? [];
+  // Spend in taka; without a rate for a foreign-currency account, no spend is joined (cost and ROAS stay blank).
+  const spend: Spend[] = fxRate == null ? [] : rawSpend.map((x) => ({ ...x, spend: Number(x.spend || 0) * fxRate }));
+  const clicks = extra?.clicks;
+  const needRate = fxRate == null && rawSpend.length > 0;
   const channels = byChannel(data ?? []);
   const ads = byAd(data ?? [], spend ?? []);
   const totalSpend = (spend ?? []).reduce((s, x) => s + Number(x.spend || 0), 0);
@@ -129,6 +148,7 @@ const SourcesTab = ({ dateRange, onDateChange }: Props) => {
     <div className="space-y-4">
       <ReportDateFilter hideSearch search="" onSearchChange={() => {}} dateRange={dateRange} onDateChange={onDateChange}
         onExport={() => exportToCsv('orders-by-ad', ads.map((r) => ({ campaign: r.campaign, adset: r.adset, ad: r.ad, ad_id: r.ad_id, orders: r.orders, confirmed: r.confirmed, delivered: r.delivered, returned: r.returned, cancelled: r.cancelled, delivered_revenue: r.deliveredRevenue, spend: r.spend, cost_per_delivered: perDelivered(r), roas: roas(r) })) as any)} />
+      {needRate && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs dark:bg-amber-950/30">Ad spend is in {adSettings?.currency}. Enter the taka rate in "Meta ad spend" below to see spend, cost per delivered order and ROAS.</p>}
       <div className="grid gap-3 sm:grid-cols-4">
         {[['Ad spend', taka(totalSpend || null)], ['Delivered from ads', String(delivered)], ['Cost / delivered order', taka(totalSpend && delivered ? totalSpend / delivered : null)], ['Real ROAS (delivered ৳ ÷ spend)', totalSpend ? `${(revenue / totalSpend).toFixed(2)}x` : '-']].map(([k, v]) => (
           <Card key={k}><CardContent className="p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-xl font-bold">{v}</p></CardContent></Card>

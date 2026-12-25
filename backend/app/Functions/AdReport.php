@@ -61,6 +61,7 @@ final class AdReport extends EdgeFunction
             'has_token' => AdSpend::token() !== null, 'account_id' => AdSpend::account(),
             'account_name' => AdSpend::get('account_name'), 'currency' => AdSpend::get('currency'),
             'last_sync_at' => AdSpend::get('last_sync_at'), 'last_error' => AdSpend::get('last_error'),
+            'fx_rate' => ($r = AdSpend::get('fx_rate')) !== null ? (float) $r : null,
         ];
     }
 
@@ -71,6 +72,13 @@ final class AdReport extends EdgeFunction
             return $this->json(['error' => 'The ad account ID is the number after act_ (digits only)'], 422);
         }
         AdSpend::put('account_id', $acct !== '' ? $acct : null);
+        if (array_key_exists('fx_rate', $b)) {
+            $fx = is_numeric($b['fx_rate']) ? (float) $b['fx_rate'] : 0.0;
+            if ($b['fx_rate'] !== null && $b['fx_rate'] !== '' && ($fx < 1 || $fx > 1000)) {
+                return $this->json(['error' => 'Taka per 1 unit of the ad account currency must be between 1 and 1000'], 422);
+            }
+            AdSpend::put('fx_rate', $fx >= 1 ? (string) round($fx, 4) : null);
+        }
         if (array_key_exists('token', $b)) {
             $t = trim((string) $b['token']);
             if ($t !== '' && (strlen($t) < 40 || strlen($t) > 600 || preg_match('/\s/', $t))) {

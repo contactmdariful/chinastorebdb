@@ -98,6 +98,17 @@ class OrderSourceTest extends TestCase
         $this->call('POST', '/functions/v1/ad-report', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_APIKEY' => 'pk'], json_encode(['action' => 'settings_get']))->assertStatus(401);
     }
 
+    public function test_currency_rate_is_saved_and_checked(): void
+    {
+        $f = new \App\Functions\AdReport();
+        $m = new \ReflectionMethod($f, 'save');
+        $m->invoke($f, ['account_id' => '123456789', 'fx_rate' => '126.5']);
+        $this->assertSame('126.5', \App\Support\Marketing\AdSpend::get('fx_rate'));
+        $this->assertSame(422, $m->invoke($f, ['fx_rate' => '0.5'])->getStatusCode());
+        $m->invoke($f, ['fx_rate' => '']);
+        $this->assertNull(\App\Support\Marketing\AdSpend::get('fx_rate'));
+    }
+
     public function test_sync_replaces_the_days_with_what_meta_reports(): void
     {
         \App\Support\Marketing\AdSpend::put('account_id', '123456789');
