@@ -107,6 +107,53 @@ class MetaTest extends TestCase
         $this->assertArrayHasKey('client_ip_address', $ev['user_data']);
     }
 
+    private function extraPixel(string $id = '3333333', ?string $token = 'EAAG-EXTRA', array $flags = []): void
+    {
+        $row = DB::table('site_settings')->where('key', 'meta_tracking_config')->first();
+        $c = json_decode($row->value, true);
+        $c['extra_pixels'] = [$flags + ['id' => $id, 'browser' => true, 'server' => true]];
+        DB::table('site_settings')->where('key', 'meta_tracking_config')->update(['value' => json_encode($c)]);
+        if ($token !== null) {
+            DB::table('site_settings')->insert(['id' => (string) Str::uuid(), 'key' => 'meta_extra_capi_'.$id, 'value' => json_encode(['token' => $token])]);
+        }
+    }
+
+    public function test_additional_pixel_gets_the_same_server_event_and_never_affects_the_main_one(): void
+    {
+        $this->configure();
+        $this->extraPixel();
+        $this->graphFn = fn (HttpRequest $q) => str_contains($q->url(), '/3333333/') ? Http::response(['error' => ['message' => 'bad token']], 400) : Http::response($this->graph, 200);
+        $this->postJson('/functions/v1/meta-capi', ['event_name' => 'AddToCart', 'event_id' => 'atc_9', 'custom_data' => ['value' => 1, 'currency' => 'BDT']])
+            ->assertOk()->assertJsonPath('success', true);
+        $urls = Http::recorded(fn ($r) => str_contains($r->url(), 'graph.facebook.com'))->map(fn ($p) => $p[0]->url())->values()->all();
+        $this->assertCount(2, $urls);
+        $this->assertStringStartsWith('https://graph.facebook.com/v26.0/222/events?access_token=EAAG-TOKEN', $urls[0]);
+        $this->assertStringStartsWith('https://graph.facebook.com/v26.0/3333333/events?access_token=EAAG-EXTRA', $urls[1]);
+        $this->assertSame(['atc_9', 'atc_9'], array_column($this->sentEvents(), 'event_id'));
+    }
+
+    public function test_additional_pixel_is_skipped_without_token_when_server_is_off_for_it_and_for_test_events(): void
+    {
+        $this->configure();
+        $this->extraPixel('3333333', null);
+        $this->extraPixel('4444444', 'EAAG-X4', ['server' => false]);
+        \App\Support\Meta\MetaCapi::send(['event_name' => 'PageView', 'event_id' => 'pv_a'], '203.0.113.10', 'UA');
+        $this->assertCount(1, Http::recorded());
+        DB::table('site_settings')->where('key', 'like', 'meta_extra_capi_%')->delete();
+        $this->extraPixel('5555555', 'EAAG-X5');
+        \App\Support\Meta\MetaCapi::send(['event_name' => 'PageView', 'event_id' => 'pv_b'], '203.0.113.10', 'UA', null, 'TEST99');
+        $this->assertCount(2, Http::recorded()); // the test event went to the main Pixel only
+    }
+
+    public function test_main_pixel_failure_sends_nothing_to_the_additional_pixel(): void
+    {
+        $this->configure();
+        $this->extraPixel();
+        $this->graphStatus = 500;
+        \App\Support\Meta\MetaCapi::send(['event_name' => 'PageView', 'event_id' => 'pv_c'], '203.0.113.10', 'UA');
+        $this->assertCount(1, Http::recorded());
+    }
+
     public function test_test_event_code_only_from_server_code_never_from_the_request(): void
     {
         $this->configure();

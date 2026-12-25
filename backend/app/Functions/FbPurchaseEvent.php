@@ -195,6 +195,9 @@ final class FbPurchaseEvent extends EdgeFunction
             $meta = json_decode($res->body(), true);
             $meta = is_array($meta) ? $meta : [];
             $status = $res->successful() ? 'sent' : 'failed';
+            if ($res->successful()) { // the same Purchase (same event_id) to the additional Pixels
+                MetaCapi::fanOut(MetaCapi::extraTargets($config, [$pixel, $dataset]), [$event]);
+            }
             \App\Support\Meta\MetaEventLog::write([$event], 'server', $res->successful(), $res->status(), $orderId);
             self::record($orderId, $existing, $status, $event, $meta, $res->successful() ? null : json_encode($meta === [] ? new \stdClass : $meta), $eventId);
 

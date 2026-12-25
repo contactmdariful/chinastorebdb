@@ -178,7 +178,9 @@ function mem(){var m={};return{getItem:function(k){return Object.prototype.hasOw
   if(device){m.external_id=device;ids.external_id=device}
   var fbp=null;try{var ck=document.cookie.match(/(?:^|;\s*)_fbp=(fb\.[12]\.\d{13}\.[A-Za-z0-9_-]+)/);fbp=ck?ck[1]:"fb.1."+Date.now()+"."+Math.floor(Math.random()*1e10);if(!ck)document.cookie="_fbp="+fbp+"; Max-Age=7776000; Path=/; Domain=chinastorebdb.com; SameSite=Lax; Secure";}catch(e){}
   if(fbp)ids.fbp=fbp;if(o){ids.fbc="fb.1."+o.at+"."+o.id;ids.fbclid=o.id;ids.click_observed_at=o.at}
-  fbq("consent","grant");fbq("set","autoConfig",false,P);fbq("init",P,m);fbq("track","PageView",{},{eventID:id});E.fired=true;
+  fbq("consent","grant");fbq("set","autoConfig",false,P);fbq("init",P,m);
+  var X=window.__zbPixels;if(X&&X.forEach)X.forEach(function(x){if(typeof x==="string"&&/^\d{5,30}$/.test(x)&&x!==P){fbq("set","autoConfig",false,x);fbq("init",x,m);}});
+  fbq("track","PageView",{},{eventID:id});E.fired=true;
   relay("PageView",id,{},ids,hm);E.serverSent=true;
   if(E.view){var cd={content_ids:[V.id],content_name:V.name,content_type:"product",value:V.price,currency:"BDT"};fbq("track","ViewContent",cd,{eventID:E.view.id});relay("ViewContent",E.view.id,cd,ids,hm);E.view.sent=true}
  }

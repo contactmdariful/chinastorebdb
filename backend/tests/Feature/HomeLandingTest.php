@@ -118,6 +118,11 @@ class HomeLandingTest extends TestCase
         $cookie = collect($r->headers->getCookies())->first(fn ($c) => $c->getName() === '_fbc');
         $this->assertNotNull($cookie);
         $this->assertStringEndsWith('.IwAR_Ab-1', (string) $cookie->getValue());
+        $this->assertStringNotContainsString('__zbPixels', $r->getContent());
+        // additional browser Pixels are listed for the early script; the main one, bad IDs and browser-off ones are not
+        DB::table('site_settings')->where('key', 'meta_tracking_config')->update(['value' => json_encode(['pixel_id' => '1709214137264760', 'browser_pixel_enabled' => true,
+            'extra_pixels' => [['id' => '2222222'], ['id' => '1709214137264760'], ['id' => 'x9'], ['id' => '3333333', 'browser' => false]]])]);
+        $this->assertStringContainsString('window.__zbPixel="1709214137264760";window.__zbPixels=["2222222"];', $this->get('/')->getContent());
     }
 
     public function test_home_keeps_the_bare_domain_as_its_canonical_and_can_be_ab_tested(): void

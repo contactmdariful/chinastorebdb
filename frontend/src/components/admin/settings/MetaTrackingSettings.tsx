@@ -8,6 +8,7 @@ import {Label} from '@/components/ui/label';
 import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
 import {useToast} from '@/hooks/use-toast';
+import ExtraPixels from './ExtraPixels';
 
 type Config={pixel_id:string;dataset_id:string;test_event_code:string;browser_pixel_enabled:boolean;server_capi_enabled:boolean;debug_enabled:boolean;phase2_enabled:boolean;purchase_customer_matching:boolean;purchase_on_confirm:boolean;site_url:string};
 const defaults:Config={pixel_id:'',dataset_id:'',test_event_code:'',browser_pixel_enabled:false,server_capi_enabled:false,debug_enabled:false,phase2_enabled:false,purchase_customer_matching:false,purchase_on_confirm:true,site_url:'https://chinastorebdb.com'};
@@ -33,7 +34,9 @@ const MetaTrackingSettings=forwardRef<HTMLDivElement>((_,ref)=>{
   for(const [n,v] of [['Pixel ID',config.pixel_id],['Dataset ID',config.dataset_id]] as const)if(v&&!/^\d{5,30}$/.test(v))throw new Error(`${n} must contain 5–30 digits`);
   if(config.test_event_code&&!/^[A-Za-z0-9_-]{2,40}$/.test(config.test_event_code))throw new Error('Test Event Code looks invalid');
   // Keep any other stored fields so saving never wipes existing settings.
-  const {error}=await supabase.from('site_settings').upsert({key:'meta_tracking_config',value:{...raw,...config}},{onConflict:'key'});if(error)throw error;
+  const fresh=await supabase.from('site_settings').select('value').eq('key','meta_tracking_config').maybeSingle();
+  const latest=(fresh.data?.value as Record<string,unknown>|undefined)||raw;
+  const {error}=await supabase.from('site_settings').upsert({key:'meta_tracking_config',value:{...latest,...config}},{onConflict:'key'});if(error)throw error;
   const t=token.replace(/\s+/g,'');
   if(t){
    if(!/^[A-Za-z0-9]{40,}$/.test(t))throw new Error('Access token looks invalid — copy it again from Events Manager → Settings → Conversions API → Generate access token');
@@ -77,6 +80,7 @@ const MetaTrackingSettings=forwardRef<HTMLDivElement>((_,ref)=>{
  </div>
  <label className="flex items-center justify-between">Debug mode<Switch checked={config.debug_enabled} onCheckedChange={v=>setConfig({...config,debug_enabled:v})}/></label>
  <p className="text-sm">Server status: <span className={serverReady?'text-primary font-medium':'text-destructive font-medium'}>{serverReady?'Ready':!config.server_capi_enabled?'Server CAPI is off':!config.pixel_id?'Pixel ID missing':'Access token missing'}</span></p>
+ <ExtraPixels mainPixel={config.pixel_id}/>
  <div className="flex flex-wrap gap-2">
   <Button disabled={save.isPending||saved.isLoading} onClick={()=>save.mutate()}>{save.isPending?'Saving…':'Save settings'}</Button>
   <Button variant="outline" disabled={test.isPending||!serverReady||!saved.data?.test_event_code||save.isPending} title={!saved.data?.test_event_code?'Save a Test Event Code first':undefined} onClick={()=>test.mutate()}>{test.isPending?'Sending…':'Send test event'}</Button>
