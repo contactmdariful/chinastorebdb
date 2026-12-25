@@ -38,6 +38,18 @@ import CustomerDetails from '@/components/admin/CustomerDetails';
 import CustomerCardView from '@/components/admin/CustomerCardView';
 import type { Customer } from '@/types/database';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useListParams } from '@/hooks/useListParams';
+import ViewTabs from '@/components/admin/list/ViewTabs';
+import FilterChips, { type FilterChip } from '@/components/admin/list/FilterChips';
+import BulkBar from '@/components/admin/list/BulkBar';
+import Paginator, { pageRows } from '@/components/admin/list/Paginator';
+import ConfirmDialog from '@/components/admin/list/ConfirmDialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { downloadCsv } from '@/lib/csv';
+import { CUSTOMER_VIEWS, joinedWithin, matchesCustomerView, sortCustomers, statsFor, type CustomerStats } from '@/lib/customerList';
+import { Download } from 'lucide-react';
 
 const Customers = () => {
   const isMobile = useIsMobile();
@@ -55,6 +67,12 @@ const Customers = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
   const [selectedDeletedIds, setSelectedDeletedIds] = useState<Set<string>>(new Set());
+  // Active list: view, filters, sort and page live in the address; rows can be selected for bulk actions.
+  const [f, setF] = useListParams({ view: 'all', joined: '', sort: 'newest', page: '1', size: '25' });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBlockOpen, setBulkBlockOpen] = useState(false);
+  const [bulkBlockReason, setBulkBlockReason] = useState('');
+  const [bulkTrashOpen, setBulkTrashOpen] = useState(false);
   const [bulkPermanentDeleteOpen, setBulkPermanentDeleteOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -74,6 +92,17 @@ const Customers = () => {
       const { data, error } = await query;
       if (error) throw error;
       return data as Customer[];
+    },
+  });
+
+  // Real order numbers per phone (customers.total_orders is not kept up to date).
+  const { data: stats } = useQuery({
+    queryKey: ['admin-customer-stats'],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke('customer-lookup', { body: { action: 'stats' } });
+      if (error) throw error;
+      return (data?.stats ?? {}) as Record<string, CustomerStats>;
     },
   });
 
@@ -310,6 +339,58 @@ const Customers = () => {
     },
   });
 
+  const bulkBlockMutation = useMutation({
+    mutationFn: async ({ ids, block, reason }: { ids: string[]; block: boolean; reason?: string }) => {
+      const { error } = await supabase.from('customers').update({ is_blocked: block, block_reason: block ? (reason || null) : null }).in('id', ids);
+      if (error) throw error;
+      return ids.length;
+    },
+    onSuccess: (n, v) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
+      setSelected(new Set()); setBulkBlockOpen(false); setBulkBlockReason('');
+      toast.success(`${n} customer${n === 1 ? '' : 's'} ${v.block ? 'blocked' : 'unblocked'}`);
+    },
+    onError: () => toast.error('Failed to update customers'),
+  });
+
+  const bulkTrashMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const now = new Date().toISOString();
+      const { error: ordersError } = await supabase.from('orders').update({ is_deleted: true, deleted_at: now }).in('customer_id', ids);
+      if (ordersError) throw ordersError;
+      const { error } = await supabase.from('customers').update({ is_deleted: true, deleted_at: now }).in('id', ids);
+      if (error) throw error;
+      return ids.length;
+    },
+    onSuccess: (n) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customers-deleted'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      setSelected(new Set());
+      toast.success(`${n} customer${n === 1 ? '' : 's'} moved to Trash`);
+    },
+    onError: () => toast.error('Failed to move customers to Trash'),
+  });
+
+  const filteredCustomers = sortCustomers(customers.filter((c) =>
+    matchesCustomerView(c, statsFor(c, stats), f.view) && joinedWithin(c, f.joined)), f.sort, stats);
+  const viewCounts = Object.fromEntries(CUSTOMER_VIEWS.map((v) => [v.value, customers.filter((c) => matchesCustomerView(c, statsFor(c, stats), v.value)).length]));
+  const pageSize = Number(f.size) || 25;
+  const { rows: shownCustomers, page: customerPage } = pageRows(filteredCustomers, Number(f.page) || 1, pageSize);
+  const selectedIds = [...selected].filter((id) => customers.some((c) => c.id === id));
+  const pageAllSelected = shownCustomers.length > 0 && shownCustomers.every((c) => selected.has(c.id));
+  const joinedLabel: Record<string, string> = { '7': 'last 7 days', '30': 'last 30 days', '90': 'last 90 days' };
+  const customerChips: FilterChip[] = [
+    ...(searchTerm ? [{ key: 'q', label: `Search: ${searchTerm}`, onRemove: () => setSearchTerm('') }] : []),
+    ...(f.joined ? [{ key: 'joined', label: `Joined: ${joinedLabel[f.joined] ?? f.joined}`, onRemove: () => setF({ joined: '' }) }] : []),
+  ];
+  const exportCustomers = (rows: Customer[]) => downloadCsv(`customers-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((c) => {
+    const st = statsFor(c, stats);
+    return { Name: c.name, Phone: c.phone, Email: c.email || '', Address: c.address || '', Orders: st.orders, Delivered: st.delivered,
+      'Cancelled / returned': st.failed, 'Spent (delivered)': st.spent, 'Last order': st.last_order_at || '', 'Risk score': c.risk_score,
+      Blocked: c.is_blocked ? 'Yes' : 'No', Joined: c.created_at };
+  }));
+
   const toggleDeletedSelection = (customerId: string) => {
     const newSelected = new Set(selectedDeletedIds);
     if (newSelected.has(customerId)) {
@@ -367,7 +448,7 @@ const Customers = () => {
             <TabsList>
               <TabsTrigger value="active" className="gap-2">
                 <Users className="h-4 w-4" />
-                Active ({customers.length})
+                All customers ({customers.length})
               </TabsTrigger>
               <TabsTrigger value="trash" className="gap-2">
                 <Trash2 className="h-4 w-4" />
@@ -386,97 +467,139 @@ const Customers = () => {
             </div>
           </div>
 
-          <TabsContent value="active" className="mt-4">
+          <TabsContent value="active" className="mt-4 space-y-4 pb-24">
+            <ViewTabs label="Customer views" value={f.view} onChange={(view) => setF({ view })}
+              tabs={CUSTOMER_VIEWS.map((v) => ({ ...v, count: viewCounts[v.value] }))} />
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="flex flex-wrap items-center gap-2 border-b p-3">
+                <Select value={f.joined || 'any'} onValueChange={(v) => setF({ joined: v === 'any' ? '' : v })}>
+                  <SelectTrigger className="w-full sm:w-[170px]" aria-label="Joined"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">Joined: any time</SelectItem>
+                    <SelectItem value="7">Last 7 days</SelectItem>
+                    <SelectItem value="30">Last 30 days</SelectItem>
+                    <SelectItem value="90">Last 90 days</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={f.sort} onValueChange={(sort) => setF({ sort })}>
+                  <SelectTrigger className="w-full sm:w-[190px]" aria-label="Sort customers"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest">Newest first</SelectItem>
+                    <SelectItem value="orders">Most orders</SelectItem>
+                    <SelectItem value="spent">Most spent</SelectItem>
+                    <SelectItem value="last_order">Latest order</SelectItem>
+                    <SelectItem value="name">Name A–Z</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" className="sm:ml-auto" onClick={() => exportCustomers(filteredCustomers)} disabled={!filteredCustomers.length}>
+                  <Download className="mr-2 h-4 w-4" />Export CSV
+                </Button>
+              </div>
+              <FilterChips chips={customerChips} onClear={() => { setSearchTerm(''); setF({ joined: '' }); }}
+                resultLabel={`${filteredCustomers.length} customer${filteredCustomers.length === 1 ? '' : 's'}`} />
             {isLoading ? (
               <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
-            ) : customers.length === 0 ? (
-              <p className="text-center py-8 text-muted-foreground">No customers found</p>
+            ) : filteredCustomers.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground">No customers match these filters</p>
             ) : isMobile ? (
+              <div className="p-3">
               <CustomerCardView
-                customers={customers}
+                customers={shownCustomers}
                 onViewDetails={handleViewDetails}
                 onToggleBlock={handleToggleBlock}
                 onDelete={(id) => setDeleteCustomerId(id)}
                 getRiskBadge={getRiskBadge}
               />
+              </div>
             ) : (
-            <div className="border rounded-lg overflow-x-auto">
+            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-10"><Checkbox checked={pageAllSelected} aria-label="Select all on this page"
+                      onCheckedChange={(v) => setSelected((cur) => { const n = new Set(cur); shownCustomers.forEach((c) => (v === true ? n.add(c.id) : n.delete(c.id))); return n; })} /></TableHead>
                     <TableHead>Customer</TableHead>
                     <TableHead>Phone</TableHead>
                     <TableHead>Orders</TableHead>
+                    <TableHead>Spent</TableHead>
+                    <TableHead>Last order</TableHead>
                     <TableHead>Risk Score</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {customers.map((customer) => (
-                      <TableRow key={customer.id}>
+                  {shownCustomers.map((customer) => {
+                    const st = statsFor(customer, stats);
+                    return (
+                      <TableRow key={customer.id} data-state={selected.has(customer.id) ? 'selected' : undefined}>
+                        <TableCell><Checkbox checked={selected.has(customer.id)} aria-label={`Select ${customer.name}`}
+                          onCheckedChange={(v) => setSelected((cur) => { const n = new Set(cur); if (v === true) n.add(customer.id); else n.delete(customer.id); return n; })} /></TableCell>
                         <TableCell>
                           <div>
-                            <div className="font-medium">{customer.name}</div>
-                            {customer.email && (
-                              <div className="text-sm text-muted-foreground">{customer.email}</div>
-                            )}
+                            <button type="button" className="text-left font-medium hover:text-primary hover:underline" onClick={() => handleViewDetails(customer)}>{customer.name}</button>
+                            {customer.email && <div className="text-sm text-muted-foreground">{customer.email}</div>}
                           </div>
                         </TableCell>
                         <TableCell>{customer.phone}</TableCell>
                         <TableCell>
                           <div className="text-sm">
-                            <div>Total: {customer.total_orders}</div>
-                            <div className="text-green-600">Success: {customer.successful_orders}</div>
-                            <div className="text-red-600">Cancelled: {customer.cancelled_orders}</div>
+                            <div className="font-medium">{st.orders}{st.orders >= 2 && <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-800">Returning</span>}</div>
+                            {st.orders > 0 && <div className="text-xs"><span className="text-green-700">{st.delivered} delivered</span> · <span className="text-red-600">{st.failed} cancelled/returned</span></div>}
                           </div>
                         </TableCell>
+                        <TableCell className="text-sm">{st.spent ? `৳${Math.round(st.spent).toLocaleString('en-US')}` : '—'}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{st.last_order_at ? st.last_order_at.slice(0, 10) : '—'}</TableCell>
                         <TableCell>{getRiskBadge(customer.risk_score)}</TableCell>
                         <TableCell>
                           {customer.is_blocked ? (
-                            <Badge variant="destructive" className="gap-1">
-                              <Ban className="h-3 w-3" /> Blocked
-                            </Badge>
+                            <Badge variant="destructive" className="gap-1"><Ban className="h-3 w-3" /> Blocked</Badge>
                           ) : (
-                            <Badge variant="secondary" className="bg-green-500/20 text-green-700 dark:text-green-400 gap-1">
-                              <CheckCircle className="h-3 w-3" /> Active
-                            </Badge>
+                            <Badge variant="secondary" className="bg-green-500/20 text-green-700 dark:text-green-400 gap-1"><CheckCircle className="h-3 w-3" /> Active</Badge>
                           )}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleViewDetails(customer)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant={customer.is_blocked ? 'outline' : 'destructive'}
-                              size="icon"
-                              onClick={() => handleToggleBlock(customer)}
-                              title={customer.is_blocked ? 'Unblock' : 'Block'}
-                            >
-                              <Ban className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                              onClick={() => setDeleteCustomerId(customer.id)}
-                              title="Delete Customer"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <Button variant="ghost" size="icon" aria-label={`View ${customer.name}`} onClick={() => handleViewDetails(customer)}><Eye className="h-4 w-4" /></Button>
+                            <Button variant={customer.is_blocked ? 'outline' : 'destructive'} size="icon" onClick={() => handleToggleBlock(customer)}
+                              title={customer.is_blocked ? 'Unblock' : 'Block'} aria-label={customer.is_blocked ? `Unblock ${customer.name}` : `Block ${customer.name}`}><Ban className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setDeleteCustomerId(customer.id)} title="Delete Customer" aria-label={`Delete ${customer.name}`}><Trash2 className="h-4 w-4" /></Button>
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
             )}
+              {filteredCustomers.length > 0 && (
+                <Paginator page={customerPage} pageSize={pageSize} total={filteredCustomers.length} onPage={(p) => setF({ page: String(p) })} onPageSize={(sz) => setF({ size: sz })} />
+              )}
+            </div>
+            <BulkBar count={selectedIds.length} noun="customer" busy={bulkBlockMutation.isPending || bulkTrashMutation.isPending} onClear={() => setSelected(new Set())} actions={[
+              { key: 'block', label: 'Block', icon: <Ban className="h-3.5 w-3.5" />, onClick: () => setBulkBlockOpen(true) },
+              { key: 'unblock', label: 'Unblock', icon: <CheckCircle className="h-3.5 w-3.5" />, onClick: () => bulkBlockMutation.mutate({ ids: selectedIds, block: false }) },
+              { key: 'csv', label: 'Export', icon: <Download className="h-3.5 w-3.5" />, onClick: () => exportCustomers(customers.filter((c) => selected.has(c.id))) },
+              { key: 'trash', label: 'Move to Trash', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setBulkTrashOpen(true) },
+            ]} />
+            <ConfirmDialog open={bulkTrashOpen} onOpenChange={setBulkTrashOpen} danger confirmLabel="Move to Trash"
+              title={`Move ${selectedIds.length} customer${selectedIds.length === 1 ? '' : 's'} to Trash?`}
+              description="Their orders go to Trash with them. Both can be restored from the Trash tab."
+              onConfirm={() => { bulkTrashMutation.mutate(selectedIds); setBulkTrashOpen(false); }} />
+            <Dialog open={bulkBlockOpen} onOpenChange={setBulkBlockOpen}>
+              <DialogContent className="sm:max-w-sm">
+                <DialogHeader><DialogTitle>Block {selectedIds.length} customer{selectedIds.length === 1 ? '' : 's'}</DialogTitle>
+                  <DialogDescription>Blocked customers cannot place orders. Add a reason so the team knows why.</DialogDescription></DialogHeader>
+                <Textarea value={bulkBlockReason} onChange={(e) => setBulkBlockReason(e.target.value)} placeholder="Reason (e.g. fake orders, never receives parcels)" rows={3} aria-label="Block reason" />
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setBulkBlockOpen(false)}>Cancel</Button>
+                  <Button variant="destructive" disabled={!bulkBlockReason.trim() || bulkBlockMutation.isPending}
+                    onClick={() => bulkBlockMutation.mutate({ ids: selectedIds, block: true, reason: bulkBlockReason.trim() })}>Block</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           <TabsContent value="trash" className="mt-4 space-y-4">

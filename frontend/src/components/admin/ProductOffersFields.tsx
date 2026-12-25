@@ -62,7 +62,7 @@ export function CrossSellPicker({ selected, excludeId, onChange }: { selected: s
   const results = q.trim() ? shown.filter((p) => !selected.includes(p.id)).slice(0, 8) : [];
   return (
     <div className="space-y-2" data-cross-sell-picker>
-      <Label className="text-base font-semibold">সাথে কিনুন ({selected.length}/6)</Label>
+      <Label className="text-base font-semibold">Buy together ({selected.length}/6)</Label>
       {selected.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {selected.map((id) => (
@@ -75,7 +75,7 @@ export function CrossSellPicker({ selected, excludeId, onChange }: { selected: s
           ))}
         </div>
       )}
-      <Input placeholder="প্রোডাক্ট খুঁজুন" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products to suggest" disabled={selected.length >= 6} />
+      <Input placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products to suggest" disabled={selected.length >= 6} />
       {q.trim() && (
         <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-1">
           {results.map((p) => (
@@ -85,7 +85,7 @@ export function CrossSellPicker({ selected, excludeId, onChange }: { selected: s
               <span className="text-muted-foreground">৳{p.price}</span>
             </button>
           ))}
-          {!results.length && <p className="p-2 text-sm text-muted-foreground">কিছু পাওয়া যায়নি</p>}
+          {!results.length && <p className="p-2 text-sm text-muted-foreground">Nothing found</p>}
         </div>
       )}
       <p className="font-bangla text-xs text-muted-foreground">প্রোডাক্ট পেজে "এর সাথে নিতে পারেন" আর অর্ডারের পরে "একই ডেলিভারিতে এটাও নিতে পারেন" হিসেবে দেখাবে।</p>
