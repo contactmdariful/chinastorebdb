@@ -20,6 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ShippingZone } from '@/types/database';
 import { toast } from 'sonner';
 import { trackMetaEvent } from '@/lib/metaPixel';
+import { trackAd, cartAdItems } from '@/lib/trackingHub';
 import { claimCheckoutEvent, checkoutSignature } from '@/lib/metaCheckoutSession';
 import { getDeviceId } from '@/lib/deviceId';
 import { getPublicOrigin } from '@/lib/utils';
@@ -271,6 +272,7 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
         currency: 'BDT',
         num_items: items.reduce((sum, i) => sum + i.quantity, 0),
       }, {eventId:icId});
+      if(icId) trackAd('begin_checkout',{value:getCartTotal(),items:cartAdItems(items)});
 
     }
   }, [items, isCheckoutOpen, initiateCheckoutFired, getCartTotal]);

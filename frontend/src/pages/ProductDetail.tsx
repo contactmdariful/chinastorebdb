@@ -27,6 +27,7 @@ import { productOffers } from '@/lib/productOffers';
 
 import { toast } from 'sonner';
 import { trackMetaEventOnce, claimEarlyProductView } from '@/lib/metaPixel';
+import { trackAd } from '@/lib/trackingHub';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
 import {
   AlertDialog,
@@ -122,6 +123,7 @@ const ProductDetail = () => {
         content_category: productCategories.length > 0 ? productCategories[0].name_en : undefined,
       });
     }
+    if (product) trackAd('view_item', { value: product.price, items: [{ id: product.id, name: product.name_en, price: product.price }] });
   }, [product?.id, location.key]);
 
   if (isLoading) {

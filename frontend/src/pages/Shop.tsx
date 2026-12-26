@@ -4,6 +4,7 @@ import Layout from '@/components/layout/Layout';
 import ProductGrid from '@/components/product/ProductGrid';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { trackMetaEvent } from '@/lib/metaPixel';
+import { trackAd } from '@/lib/trackingHub';
 import { useProductPage, useProductPriceBounds } from '@/hooks/useProducts';
 import { PRODUCT_PAGE_SIZE } from '@/lib/productListing';
 import { useCategoriesByType } from '@/hooks/useCategories';
@@ -115,6 +116,7 @@ const Shop = () => {
   useEffect(() => {
     if (searchQuery) {
       trackMetaEvent('Search', { search_string: searchQuery });
+      trackAd('search', { search_string: searchQuery });
     }
   }, [searchQuery]);
 

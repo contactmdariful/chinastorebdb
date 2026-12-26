@@ -6,6 +6,7 @@ import { useFreeDelivery } from '@/hooks/useSettings';
 import { bnTaka } from '@/lib/bnNumber';
 import { unitPrice } from '@/lib/quantityTiers';
 import { trackMetaEvent } from '@/lib/metaPixel';
+import { trackAd } from '@/lib/trackingHub';
 import { claimCheckoutEvent, checkoutSignature, endCheckoutSession } from '@/lib/metaCheckoutSession';
 import type { LandingTheme } from '@/lib/lp/model';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
@@ -80,8 +81,10 @@ export default function InlineOrder({ product, theme: realTheme, opts = {}, pack
     started.current = product.id;
     const value = unitPrice(product.price, tiers, qty) * qty;
     void trackMetaEvent('AddToCart', { content_ids: [product.id], value, currency: 'BDT', num_items: qty });
+    trackAd('add_to_cart', { value, items: [{ id: product.id, name: product.name_en, price: unitPrice(product.price, tiers, qty), quantity: qty }] });
     const ic = claimCheckoutEvent(checkoutSignature([{ productId: product.id }]), 'ic');
     if (ic) void trackMetaEvent('InitiateCheckout', { content_ids: [product.id], content_type: 'product', value, currency: 'BDT', num_items: qty }, { eventId: ic });
+    if (ic) trackAd('begin_checkout', { value, items: [{ id: product.id, name: product.name_en, price: unitPrice(product.price, tiers, qty), quantity: qty }] });
   }, { ready: () => !!product });
   startCheckout.ready = () => !!product;
   const startRef = useRef(startCheckout);
