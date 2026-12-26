@@ -34,6 +34,7 @@ import BlockedEntriesSettings from '@/components/admin/settings/BlockedEntriesSe
 
 import ColorsSettings from '@/components/admin/settings/ColorsSettings';
 import MetaTrackingSettings from '@/components/admin/settings/MetaTrackingSettings';
+import AdSpendSettings from '@/components/admin/settings/AdSpendSettings';
 import ClaritySettings from '@/components/admin/settings/ClaritySettings';
 import PurchaseInfoSettings from '@/components/admin/settings/PurchaseInfoSettings';
 import WhatsAppSettings from '@/components/admin/settings/WhatsAppSettings';
@@ -1742,7 +1743,7 @@ const Settings = () => {
         {activeTab === 'colors' && <ColorsSettings />}
 
         {/* Meta Tracking Tab */}
-        {activeTab === 'meta-tracking' && <MetaTrackingSettings />}
+        {activeTab === 'meta-tracking' && <div className="space-y-6"><MetaTrackingSettings /><AdSpendSettings /></div>}
         {activeTab === 'clarity' && <ClaritySettings />}
         {activeTab === 'purchase-info' && <PurchaseInfoSettings />}
 
