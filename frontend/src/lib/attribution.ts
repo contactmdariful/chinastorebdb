@@ -1,7 +1,7 @@
 /**
  * Where a visitor came from: utm_* tags and the ad click ids of Google Ads (gclid) and TikTok (ttclid).
  * Saved in this browser for 30 days (last tagged visit wins) so a later order can still be matched to the ad.
- * Only runs when Admin → Marketing → Tracking hub has "UTM" on and the visitor allows Analytics.
+ * Only runs when Admin → Marketing → Campaign tags (UTM) is on and the visitor allows Analytics.
  * Meta's own click id (fbclid) is handled by the Meta code and is not touched here.
  */
 const KEY = 'zb_attr';

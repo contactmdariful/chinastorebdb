@@ -36,11 +36,16 @@ import ColorsSettings from '@/components/admin/settings/ColorsSettings';
 import MetaTrackingSettings from '@/components/admin/settings/MetaTrackingSettings';
 import AdSpendSettings from '@/components/admin/settings/AdSpendSettings';
 import ClaritySettings from '@/components/admin/settings/ClaritySettings';
-import TrackingHubSettings from '@/components/admin/settings/TrackingHubSettings';
+import Ga4Settings from '@/components/admin/settings/tracking/Ga4Settings';
+import GoogleAdsSettings from '@/components/admin/settings/tracking/GoogleAdsSettings';
+import GtmSettings from '@/components/admin/settings/tracking/GtmSettings';
+import TiktokSettings from '@/components/admin/settings/tracking/TiktokSettings';
+import UtmSettings from '@/components/admin/settings/tracking/UtmSettings';
+import { TRACKING_TABS } from '@/components/admin/settings/tracking/sections';
 import PurchaseInfoSettings from '@/components/admin/settings/PurchaseInfoSettings';
 import WhatsAppSettings from '@/components/admin/settings/WhatsAppSettings';
 import { Json } from '@/integrations/supabase/types';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 
 interface PaymentGatewayConfig {
   uddoktapay_api_key: string;
@@ -953,7 +958,7 @@ const Settings = () => {
       case 'fraud-check': return 'Fraud Check Settings';
       case 'colors': return 'Colors Management';
       case 'clarity': return 'Microsoft Clarity';
-      case 'tracking-hub': return 'Tracking hub';
+      case 'ga4': case 'google-ads': case 'gtm': case 'tiktok': case 'utm': return TRACKING_TABS[activeTab].title;
       case 'purchase-info': return 'Delivery & Guarantee';
       default: return 'Settings';
     }
@@ -974,7 +979,7 @@ const Settings = () => {
       case 'fraud-check': return 'Configure Steadfast portal credentials for fraud checking';
       case 'colors': return 'Manage product colors for your store';
       case 'clarity': return 'Visitor recordings and heatmaps for the storefront';
-      case 'tracking-hub': return 'Google Analytics, Google Ads, TikTok, Tag Manager and campaign tags';
+      case 'ga4': case 'google-ads': case 'gtm': case 'tiktok': case 'utm': return TRACKING_TABS[activeTab].description;
       case 'purchase-info': return 'Delivery time, payment and return promises on product pages';
       default: return 'Manage your store settings';
     }
@@ -1748,7 +1753,13 @@ const Settings = () => {
         {/* Meta Tracking Tab */}
         {activeTab === 'meta-tracking' && <div className="space-y-6"><MetaTrackingSettings /><AdSpendSettings /></div>}
         {activeTab === 'clarity' && <ClaritySettings />}
-        {activeTab === 'tracking-hub' && <TrackingHubSettings />}
+        {activeTab === 'ga4' && <Ga4Settings />}
+        {activeTab === 'google-ads' && <GoogleAdsSettings />}
+        {activeTab === 'gtm' && <GtmSettings />}
+        {activeTab === 'tiktok' && <TiktokSettings />}
+        {activeTab === 'utm' && <UtmSettings />}
+        {/* The old single "Tracking hub" page was split into the pages above; keep old bookmarks working. */}
+        {activeTab === 'tracking-hub' && <Navigate to="/admin/settings?tab=ga4" replace />}
         {activeTab === 'purchase-info' && <PurchaseInfoSettings />}
 
         {/* Blocked Entries Tab */}

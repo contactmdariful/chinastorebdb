@@ -82,10 +82,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: 'marketing', title: 'Marketing', icon: Megaphone,
     items: [
-      { title: 'Meta Pixel & CAPI', url: '/admin/settings?tab=meta-tracking', perm: 'settings.view' },
+      { title: 'Meta Pixel & CAPI', url: '/admin/settings?tab=meta-tracking', perm: 'settings.view', section: 'Meta' },
       { title: 'Meta events', url: '/admin/meta-events' },
+      { title: 'Google Analytics 4', url: '/admin/settings?tab=ga4', perm: 'settings.view', section: 'Google' },
+      { title: 'Google Ads', url: '/admin/settings?tab=google-ads', perm: 'settings.view' },
+      { title: 'Google Tag Manager', url: '/admin/settings?tab=gtm', perm: 'settings.view' },
+      { title: 'TikTok Pixel & API', url: '/admin/settings?tab=tiktok', perm: 'settings.view', section: 'TikTok' },
+      { title: 'Campaign tags (UTM)', url: '/admin/settings?tab=utm', perm: 'settings.view', section: 'Other' },
       { title: 'Microsoft Clarity', url: '/admin/settings?tab=clarity', perm: 'settings.view' },
-      { title: 'Tracking hub', url: '/admin/settings?tab=tracking-hub', perm: 'settings.view' },
       { title: 'Banners', url: '/admin/banners', perm: 'content.view' },
     ],
   },

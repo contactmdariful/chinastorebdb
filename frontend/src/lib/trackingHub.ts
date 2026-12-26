@@ -5,7 +5,7 @@ import { captureAttribution, getAttribution, tiktokBrowserId } from './attributi
 import { useSiteSetting } from '@/hooks/useSiteSettingsAll';
 
 /**
- * Tracking hub (Admin → Marketing → Tracking hub): Google Analytics 4, Google Ads, TikTok and Google Tag Manager.
+ * Tracking (Admin → Marketing → Google Analytics 4 / Google Ads / Google Tag Manager / TikTok / Campaign tags): Google Analytics 4, Google Ads, TikTok and Google Tag Manager.
  *
  * - Opt-in by ID: nothing loads until the switch is on AND a valid ID is saved. With the default settings no script,
  *   cookie or request is added to the site.
