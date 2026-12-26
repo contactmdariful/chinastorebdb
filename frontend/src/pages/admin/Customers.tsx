@@ -497,6 +497,12 @@ const Customers = () => {
               </div>
               <FilterChips chips={customerChips} onClear={() => { setSearchTerm(''); setF({ joined: '' }); }}
                 resultLabel={`${filteredCustomers.length} customer${filteredCustomers.length === 1 ? '' : 's'}`} />
+              <BulkBar className="m-3" count={selectedIds.length} noun="customer" busy={bulkBlockMutation.isPending || bulkTrashMutation.isPending} onClear={() => setSelected(new Set())} actions={[
+              { key: 'block', label: 'Block', icon: <Ban className="h-3.5 w-3.5" />, onClick: () => setBulkBlockOpen(true) },
+              { key: 'unblock', label: 'Unblock', icon: <CheckCircle className="h-3.5 w-3.5" />, onClick: () => bulkBlockMutation.mutate({ ids: selectedIds, block: false }) },
+              { key: 'csv', label: 'Export', icon: <Download className="h-3.5 w-3.5" />, onClick: () => exportCustomers(customers.filter((c) => selected.has(c.id))) },
+              { key: 'trash', label: 'Move to Trash', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setBulkTrashOpen(true) },
+            ]} />
             {isLoading ? (
               <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
             ) : filteredCustomers.length === 0 ? (
@@ -578,12 +584,6 @@ const Customers = () => {
                 <Paginator page={customerPage} pageSize={pageSize} total={filteredCustomers.length} onPage={(p) => setF({ page: String(p) })} onPageSize={(sz) => setF({ size: sz })} />
               )}
             </div>
-            <BulkBar count={selectedIds.length} noun="customer" busy={bulkBlockMutation.isPending || bulkTrashMutation.isPending} onClear={() => setSelected(new Set())} actions={[
-              { key: 'block', label: 'Block', icon: <Ban className="h-3.5 w-3.5" />, onClick: () => setBulkBlockOpen(true) },
-              { key: 'unblock', label: 'Unblock', icon: <CheckCircle className="h-3.5 w-3.5" />, onClick: () => bulkBlockMutation.mutate({ ids: selectedIds, block: false }) },
-              { key: 'csv', label: 'Export', icon: <Download className="h-3.5 w-3.5" />, onClick: () => exportCustomers(customers.filter((c) => selected.has(c.id))) },
-              { key: 'trash', label: 'Move to Trash', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setBulkTrashOpen(true) },
-            ]} />
             <ConfirmDialog open={bulkTrashOpen} onOpenChange={setBulkTrashOpen} danger confirmLabel="Move to Trash"
               title={`Move ${selectedIds.length} customer${selectedIds.length === 1 ? '' : 's'} to Trash?`}
               description="Their orders go to Trash with them. Both can be restored from the Trash tab."

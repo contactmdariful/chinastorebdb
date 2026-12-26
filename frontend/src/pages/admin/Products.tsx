@@ -275,6 +275,16 @@ const Products = () => {
             </Select>
           </div>
           <FilterChips chips={chips} onClear={() => setF({ q: '', category: '', brand: '' })} resultLabel={`${filtered.length} product${filtered.length === 1 ? '' : 's'}`} />
+          <BulkBar className="m-3" count={selectedIds.length} noun="product" busy={busy} onClear={() => setSelected(new Set())} actions={[
+        { key: 'on', label: 'Activate', icon: <Eye className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_active: true } }) },
+        { key: 'off', label: 'Deactivate', icon: <EyeOff className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_active: false } }) },
+        { key: 'feat', label: 'Feature', icon: <Star className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_featured: true } }) },
+        { key: 'unfeat', label: 'Unfeature', icon: <StarOff className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_featured: false } }) },
+        { key: 'cat', label: 'Add category', icon: <Tags className="h-3.5 w-3.5" />, onClick: () => setCategoryDialog(true) },
+        { key: 'price', label: 'Change price', icon: <Percent className="h-3.5 w-3.5" />, onClick: () => setPriceDialog(true) },
+        { key: 'csv', label: 'Export', icon: <Download className="h-3.5 w-3.5" />, onClick: () => exportCsv(all.filter((p) => selected.has(p.id))) },
+        { key: 'del', label: 'Delete', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setConfirmDelete(selectedIds) },
+      ]} />
 
           {isLoading ? (
             <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>
@@ -361,16 +371,6 @@ const Products = () => {
         </div>
       </div>
 
-      <BulkBar count={selectedIds.length} noun="product" busy={busy} onClear={() => setSelected(new Set())} actions={[
-        { key: 'on', label: 'Activate', icon: <Eye className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_active: true } }) },
-        { key: 'off', label: 'Deactivate', icon: <EyeOff className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_active: false } }) },
-        { key: 'feat', label: 'Feature', icon: <Star className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_featured: true } }) },
-        { key: 'unfeat', label: 'Unfeature', icon: <StarOff className="h-3.5 w-3.5" />, onClick: () => bulkUpdate.mutate({ ids: selectedIds, patch: { is_featured: false } }) },
-        { key: 'cat', label: 'Add category', icon: <Tags className="h-3.5 w-3.5" />, onClick: () => setCategoryDialog(true) },
-        { key: 'price', label: 'Change price', icon: <Percent className="h-3.5 w-3.5" />, onClick: () => setPriceDialog(true) },
-        { key: 'csv', label: 'Export', icon: <Download className="h-3.5 w-3.5" />, onClick: () => exportCsv(all.filter((p) => selected.has(p.id))) },
-        { key: 'del', label: 'Delete', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setConfirmDelete(selectedIds) },
-      ]} />
 
       <ConfirmDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)} danger confirmLabel="Delete"
         title={confirmDelete && confirmDelete.length > 1 ? `Delete ${confirmDelete.length} products?` : 'Delete this product?'}

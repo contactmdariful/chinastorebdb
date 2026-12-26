@@ -198,6 +198,11 @@ const Reviews = () => {
         <Card>
           <CardContent className="p-0">
             <FilterChips chips={chips} onClear={() => setF({ q: '', rating: '', product: '' })} resultLabel={`${filteredReviews?.length ?? 0} review${filteredReviews?.length === 1 ? '' : 's'}`} />
+            <BulkBar className="m-3" count={selectedIds.length} noun="review" busy={bulk.isPending} onClear={() => setSelected(new Set())} actions={[
+          { key: 'approve', label: 'Approve', icon: <Check className="h-3.5 w-3.5" />, onClick: () => bulk.mutate({ ids: selectedIds, action: 'approve' }) },
+          { key: 'hide', label: 'Hide', icon: <EyeOff className="h-3.5 w-3.5" />, onClick: () => bulk.mutate({ ids: selectedIds, action: 'hide' }) },
+          { key: 'delete', label: 'Delete', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setBulkDeleteOpen(true) },
+        ]} />
             {isLoading ? (
               <div className="p-6 space-y-4">
                 {[1, 2, 3].map((i) => (
@@ -310,11 +315,6 @@ const Reviews = () => {
           </CardContent>
         </Card>
 
-        <BulkBar count={selectedIds.length} noun="review" busy={bulk.isPending} onClear={() => setSelected(new Set())} actions={[
-          { key: 'approve', label: 'Approve', icon: <Check className="h-3.5 w-3.5" />, onClick: () => bulk.mutate({ ids: selectedIds, action: 'approve' }) },
-          { key: 'hide', label: 'Hide', icon: <EyeOff className="h-3.5 w-3.5" />, onClick: () => bulk.mutate({ ids: selectedIds, action: 'hide' }) },
-          { key: 'delete', label: 'Delete', icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => setBulkDeleteOpen(true) },
-        ]} />
         <ConfirmDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen} danger confirmLabel="Delete"
           title={`Delete ${selectedIds.length} review${selectedIds.length === 1 ? '' : 's'}?`} description="Deleted reviews cannot be brought back. To keep one off the site, use Hide instead."
           onConfirm={() => { bulk.mutate({ ids: selectedIds, action: 'delete' }); setBulkDeleteOpen(false); }} />
