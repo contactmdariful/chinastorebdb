@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { REPORT_GROUPS, REPORT_PAGES } from './reports/reportPages';
 import {
   LayoutDashboard, ShoppingCart, Package, Users, Megaphone, BarChart3, Wallet, Store, Settings,
   ScrollText, UsersRound, LayoutTemplate,
@@ -21,6 +22,8 @@ export interface AdminNavItem {
   badge?: 'incomplete';
   /** Opens in a new tab (the storefront). */
   external?: boolean;
+  /** A small heading shown above this item (it starts a new section of the sub-menu). */
+  section?: string;
 }
 
 export interface AdminNavGroup {
@@ -87,9 +90,12 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
   {
     key: 'analytics', title: 'Analytics', icon: BarChart3,
+    // The report pages live here (no second menu inside the page); the list is shared with Reports.tsx.
     items: [
-      { title: 'Reports', url: '/admin/reports', perm: 'accounting.view' },
-      { title: 'Accounting Overview', url: '/admin/accounting', perm: 'accounting.view' },
+      ...REPORT_GROUPS.flatMap((g) => g.items.map((r, n): AdminNavItem => ({
+        title: r.label, url: `/admin/reports?tab=${r.key}`, perm: 'accounting.view', ...(n === 0 ? { section: g.title } : {}),
+      }))),
+      { title: 'Accounting Overview', url: '/admin/accounting', perm: 'accounting.view', section: 'Accounting' },
     ],
   },
   {
@@ -173,6 +179,8 @@ export function isNavItemActive(url: string, pathname: string, search: string, s
       if (current.get(k) !== v) {
         // Settings without ?tab opens Store Info.
         if (path === '/admin/settings' && k === 'tab' && v === 'site-info' && !current.get('tab')) continue;
+        // Reports without ?tab (or an unknown one) opens Overview.
+        if (path === '/admin/reports' && k === 'tab' && v === 'overview' && !REPORT_PAGES.some((r) => r.key === current.get('tab'))) continue;
         return false;
       }
     }
