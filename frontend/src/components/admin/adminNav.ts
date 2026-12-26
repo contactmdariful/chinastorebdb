@@ -90,7 +90,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { title: 'TikTok Pixel & API', url: '/admin/settings?tab=tiktok', perm: 'settings.view', section: 'TikTok' },
       { title: 'Campaign tags (UTM)', url: '/admin/settings?tab=utm', perm: 'settings.view', section: 'Other' },
       { title: 'Microsoft Clarity', url: '/admin/settings?tab=clarity', perm: 'settings.view' },
-      { title: 'Banners', url: '/admin/banners', perm: 'content.view' },
     ],
   },
   {
@@ -114,6 +113,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: 'store', title: 'Online Store', icon: Store,
     items: [
       { title: 'Homepage', url: '/admin/content', perm: 'content.view' },
+      { title: 'Banners', url: '/admin/banners', perm: 'content.view' },
       { title: 'Footer', url: '/admin/content?tab=footer', perm: 'content.view' },
       { title: 'Static Pages', url: '/admin/pages', perm: 'content.view' },
       { title: 'Menus', url: '/admin/menus', perm: 'content.view' },
