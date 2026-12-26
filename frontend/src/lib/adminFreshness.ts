@@ -11,7 +11,7 @@ import type { QueryClient } from '@tanstack/react-query';
  */
 const READ_RPCS = new Set([
   'get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number', 'staff_product_costs',
-  'admin_list_review_phones', 'public_order_lookup_secure', 'admin_finance_report', 'admin_order_finance', 'admin_courier_payments',
+  'admin_list_review_phones', 'public_order_lookup_secure', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_order_finance', 'admin_courier_payments',
   'admin_orders_finance', 'admin_coupons', 'public_coupon_quote', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_stock_orders',
 ]);
 

@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -721,6 +721,82 @@ final class Functions
         }
 
         return \App\Support\Finance\OrderFinance::report($from, $to, (bool) ($a['_with_orders'] ?? false));
+    }
+
+    /** Day / week / month rows of the same profit numbers, with a total row (Reports → Profit & Loss). */
+    public function admin_finance_series(array $a): array
+    {
+        $this->requireAccounting();
+        $day = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
+        $to = $day($a['_to'] ?? null) ?? now('Asia/Dhaka')->toDateString();
+        $from = $day($a['_from'] ?? null) ?? now('Asia/Dhaka')->startOfMonth()->toDateString();
+
+        return \App\Support\Finance\OrderFinance::series(min($from, $to), max($from, $to), (string) ($a['_by'] ?? 'day'));
+    }
+
+    /** Products, ads or courier money for a range (Reports pages). */
+    public function admin_finance_breakdown(array $a): array
+    {
+        $this->requireAccounting();
+        $day = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
+        $from = $day($a['_from'] ?? null) ?? now('Asia/Dhaka')->startOfMonth()->toDateString();
+        $to = $day($a['_to'] ?? null) ?? now('Asia/Dhaka')->toDateString();
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        $kind = (string) ($a['_kind'] ?? '');
+
+        return match ($kind) {
+            'products' => \App\Support\Finance\OrderFinance::products($from, $to),
+            'ads' => \App\Support\Finance\OrderFinance::ads($from, $to),
+            'courier' => \App\Support\Finance\OrderFinance::courier($from, $to),
+            default => $this->fail('Unknown report', '22023'),
+        };
+    }
+
+    /** Closed months, newest first (month, net profit, who and when). */
+    public function admin_finance_closings(array $a): array
+    {
+        $this->requireAccounting();
+        $rows = DB::table('finance_closings')->orderByDesc('month')->limit(60)->get();
+        $names = DB::table('users')->whereIn('id', $rows->pluck('closed_by')->filter()->all())->pluck('email', 'id');
+
+        return $rows->map(fn ($r) => ['month' => $r->month, 'net_profit' => (float) $r->net_profit, 'closed_at' => $r->closed_at, 'closed_by' => $names[$r->closed_by] ?? null,
+            'snapshot' => json_decode((string) $r->snapshot, true)])->all();
+    }
+
+    /** Close a finished month (keeps its numbers as they are now) or reopen it. Admins only; both are written to the activity log. */
+    public function admin_finance_close(array $a): array
+    {
+        $acc = $this->user?->access();
+        if (! $acc || ! $acc->hasRole('super_admin', 'admin')) {
+            $this->fail('Only an admin can close a month', '42501');
+        }
+        $month = (string) ($a['_month'] ?? '');
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            $this->fail('Month must look like 2026-11', '22023');
+        }
+        $first = $month.'-01';
+        $last = \Carbon\CarbonImmutable::parse($first, 'Asia/Dhaka')->endOfMonth()->format('Y-m-d');
+        $log = fn (string $action) => DB::table('activity_logs')->insert(['id' => (string) Str::uuid(), 'user_id' => $this->user->id, 'action' => $action,
+            'entity_type' => 'finance_month', 'details' => json_encode(['month' => $month])]);
+
+        if (($a['_reopen'] ?? false) === true) {
+            DB::table('finance_closings')->where('month', $month)->delete();
+            $log('finance_month_reopened');
+
+            return ['month' => $month, 'closed' => false];
+        }
+        if ($last >= now('Asia/Dhaka')->toDateString()) {
+            $this->fail('A month can be closed only after its last day', '22023');
+        }
+        $report = \App\Support\Finance\OrderFinance::report($first, $last);
+        $report['courier'] = \App\Support\Finance\OrderFinance::courier($first, $last);
+        $row = ['snapshot' => json_encode($report, JSON_UNESCAPED_UNICODE), 'net_profit' => $report['net_profit'], 'closed_by' => $this->user->id, 'closed_at' => now('UTC')->format('Y-m-d H:i:s')];
+        DB::table('finance_closings')->updateOrInsert(['month' => $month], $row);
+        $log('finance_month_closed');
+
+        return ['month' => $month, 'closed' => true, 'net_profit' => $report['net_profit']];
     }
 
     /** Money breakdown of one order (order details). */
