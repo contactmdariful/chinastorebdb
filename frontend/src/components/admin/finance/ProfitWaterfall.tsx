@@ -19,6 +19,7 @@ export default function ProfitWaterfall({ report, loading }: { report?: FinanceR
     { label: 'Returned parcels', hint: `${r.returned_orders} returned — courier charge + packaging lost`, value: -r.return_loss, sign: '−' },
     { label: 'Other income', value: r.other_income, sign: '+' },
     { label: 'Expenses', value: r.expenses, sign: '−' },
+    { label: 'Ad spend (Meta)', hint: r.ad_spend_unconverted > 0 ? 'Some spend is not counted: save the dollar rate in Sources & Ads' : undefined, value: r.ad_spend, sign: '−' },
     { label: 'Net profit', value: r.net_profit, sign: '=', strong: true },
   ] : [];
 

@@ -10,7 +10,8 @@ describe('isBackendWrite', () => {
   });
   it('ignores reads, including read-only RPCs (no refresh loop)', () => {
     expect(isBackendWrite('/rest/v1/products?select=*', 'GET')).toBe(false);
-    expect(isBackendWrite('/rest/v1/rpc/admin_finance_report', 'POST')).toBe(false);
+    for (const rpc of ['admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings']) expect(isBackendWrite(`/rest/v1/rpc/${rpc}`, 'POST')).toBe(false);
+    expect(isBackendWrite('/rest/v1/rpc/admin_finance_close', 'POST')).toBe(true);
     expect(isBackendWrite('/rest/v1/rpc/staff_product_costs', 'POST')).toBe(false);
     expect(isBackendWrite('/functions/v1/fraud-check', 'POST')).toBe(false);
     expect(isBackendWrite('/auth/v1/token?grant_type=refresh_token', 'POST')).toBe(false);
