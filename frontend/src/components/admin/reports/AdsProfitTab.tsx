@@ -31,7 +31,7 @@ export default function AdsProfitTab({ dateRange, onDateChange }: { dateRange: D
         ])} />
       {(data?.ad_spend_unconverted ?? 0) > 0 && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
-          Ad spend is in dollars and no rate is saved, so it is not counted. Save the dollar rate in <Link className="underline" to="/admin/reports?tab=sources">Sources &amp; Ads</Link>.
+          Ad spend is in dollars and no rate is saved, so it is not counted. Save the dollar rate in <Link className="underline" to="/admin/settings?tab=meta-tracking">Meta Pixel &amp; CAPI settings</Link>.
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">

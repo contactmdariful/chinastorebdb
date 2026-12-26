@@ -25,7 +25,7 @@ export function previousRange(from: string, to: string): { from: string; to: str
 
 /** What is missing from a period's numbers (shown as a yellow note on Overview, Profit & Loss and before closing a month). */
 export const needsAttention = (f: FinanceReport): { text: string; to: string }[] => [
-  f.ad_spend_unconverted > 0 ? { text: 'Ad spend is not counted yet: save the dollar rate in Sources & Ads.', to: '/admin/reports?tab=sources' } : null,
+  f.ad_spend_unconverted > 0 ? { text: 'Ad spend is not counted yet: save the dollar rate in Meta Pixel & CAPI settings.', to: '/admin/settings?tab=meta-tracking' } : null,
   f.missing_cost_orders > 0 ? { text: `${f.missing_cost_orders} delivered order${f.missing_cost_orders === 1 ? ' has' : 's have'} no product cost.`, to: '/admin/products' } : null,
   f.estimated_courier_orders > 0 ? { text: `${f.estimated_courier_orders} order${f.estimated_courier_orders === 1 ? ' uses' : 's use'} an estimated courier charge.`, to: '/admin/reports?tab=courier' } : null,
 ].filter((x): x is { text: string; to: string } => x !== null);

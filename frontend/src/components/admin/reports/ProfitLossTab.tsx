@@ -1,5 +1,6 @@
 import { useProfitLossReport, type DateRange } from '@/hooks/useReports';
 import { useFinanceReport, useFinanceSeries, taka, type SeriesBy } from '@/hooks/useFinance';
+import { Link } from 'react-router-dom';
 import PeriodTable from './PeriodTable';
 import { periodLabel } from '@/lib/financePeriod';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -97,7 +98,7 @@ const ProfitLossTab = ({ dateRange, onDateChange }: Props) => {
         <div className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <ul className="space-y-0.5">
-            {f.ad_spend_unconverted > 0 && <li>Ad spend of {f.ad_spend_unconverted.toLocaleString()} (account currency) is not in the profit: save the dollar rate in Sources &amp; Ads.</li>}
+            {f.ad_spend_unconverted > 0 && <li>Ad spend of {f.ad_spend_unconverted.toLocaleString()} (account currency) is not in the profit: save the dollar rate in <Link className="underline" to="/admin/settings?tab=meta-tracking">Meta Pixel &amp; CAPI settings</Link>.</li>}
             {f.missing_cost_orders > 0 && <li>{f.missing_cost_orders} delivered order{f.missing_cost_orders === 1 ? ' has' : 's have'} no product cost, so profit looks higher than it is.</li>}
             {f.estimated_courier_orders > 0 && <li>{f.estimated_courier_orders} order{f.estimated_courier_orders === 1 ? ' uses' : 's use'} an estimated courier charge (not yet confirmed by Steadfast).</li>}
           </ul>
