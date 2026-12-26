@@ -173,6 +173,9 @@ export default function AdminNavTree({ collapsed = false, onNavigate, onExpandRe
                   );
                   return (
                     <li key={i.url}>
+                      {i.section && (
+                        <p className="px-2.5 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">{i.section}</p>
+                      )}
                       {i.external ? (
                         <a href={i.url} target="_blank" rel="noopener noreferrer" className={cls} onClick={onNavigate}>
                           <span className="truncate">{i.title}</span>
