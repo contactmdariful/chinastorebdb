@@ -47,3 +47,11 @@ describe('saving one tracking page', () => {
     expect(next.utm).toEqual(TRACKING_HUB_DEFAULTS.utm);
   });
 });
+
+describe('Banners belong to the Online Store (they are the homepage hero)', () => {
+  it('is under Online Store, right after Homepage, and not under Marketing', () => {
+    const store = ADMIN_NAV.find((g) => g.key === 'store')!.items!.map((i) => i.title);
+    expect(store.indexOf('Banners')).toBe(store.indexOf('Homepage') + 1);
+    expect(marketing.map((i) => i.title)).not.toContain('Banners');
+  });
+});
