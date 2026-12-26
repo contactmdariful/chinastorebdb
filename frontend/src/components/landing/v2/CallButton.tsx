@@ -15,9 +15,9 @@ export default function CallButton({ compact = false }: { compact?: boolean }) {
   return (
     <a href={`tel:${tel}`} data-testid="lp-call" aria-label={`কল করুন ${tel}`}
       className={compact
-        ? 'flex h-[52px] w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-white text-xs font-bold leading-tight no-underline'
-        : 'lp-call bg-white no-underline'}
-      style={{ borderColor: 'var(--lp-accent, #16a34a)', color: 'var(--lp-accent, #15803d)' }}>
+        ? 'flex h-[52px] w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl border-2 text-xs font-bold leading-tight no-underline'
+        : 'lp-call no-underline'}
+      style={{ background: 'var(--lp-surface, #fff)', borderColor: 'var(--lp-accent, #16a34a)', color: 'var(--lp-accent, #15803d)' }}>
       <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />{compact ? 'কল' : 'কল করুন'}
     </a>
   );
