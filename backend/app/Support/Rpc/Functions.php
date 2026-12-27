@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -273,6 +273,88 @@ final class Functions
         return ['offer_id' => $b['offer']->id, 'product_id' => $b['product']->id, 'name' => $b['product']->name_en, 'image_url' => $img,
             'price' => round($b['price_paisa'] / 100, 2), 'regular_price' => round((float) $b['product']->price, 2),
             'headline' => \App\Support\Orders\Offers::config($b['offer'])['headline'] ?? ''];
+    }
+
+    /** The popups the storefront may show now (the browser applies pages, audience, trigger and frequency). */
+    public function public_popups(array $a): array
+    {
+        return array_map(fn ($p) => \App\Support\Popups::shape($p), \App\Support\Popups::active());
+    }
+
+    /** One view, click or close of a popup, counted per day. Anyone may send it; unknown ids are ignored. */
+    public function public_popup_event(array $a): array
+    {
+        \App\Support\Popups::count((string) ($a['_popup_id'] ?? ''), (string) ($a['_event'] ?? ''));
+
+        return ['ok' => true];
+    }
+
+    /** All popups with their counters for the last _days days. */
+    public function admin_popups(array $a): array
+    {
+        $this->requireStaff();
+        $days = max(1, min(365, (int) ($a['_days'] ?? 30)));
+        $from = now('Asia/Dhaka')->subDays($days - 1)->format('Y-m-d');
+        $stats = DB::table('popup_stats')->where('day', '>=', $from)->groupBy('popup_id')->selectRaw('popup_id, SUM(views) v, SUM(clicks) c, SUM(closes) x')->get()->keyBy('popup_id');
+        $iso = fn ($t) => $t ? str_replace(' ', 'T', substr($t, 0, 19)).'Z' : null;
+
+        return ['days' => $days, 'popups' => DB::table('popups')->orderByDesc('is_active')->orderByDesc('priority')->orderByDesc('created_at')->get()->map(fn ($p) => [
+            'id' => $p->id, 'name' => $p->name, 'is_active' => (bool) $p->is_active, 'priority' => (int) $p->priority,
+            'starts_at' => $iso($p->starts_at), 'ends_at' => $iso($p->ends_at), 'image_desktop' => $p->image_desktop, 'image_mobile' => $p->image_mobile,
+            'alt_text' => $p->alt_text, 'link_url' => $p->link_url, 'rules' => json_decode((string) $p->rules, true) ?: [],
+            'views' => (int) ($stats[$p->id]->v ?? 0), 'clicks' => (int) ($stats[$p->id]->c ?? 0), 'closes' => (int) ($stats[$p->id]->x ?? 0),
+        ])->all()];
+    }
+
+    /** Create (no _id) or change a popup. Popups are switched off, not deleted, so the numbers stay. */
+    public function admin_popup_save(array $a): array
+    {
+        $this->requireStaff();
+        if (! $this->user->access()->hasRole('admin', 'super_admin', 'manager')) {
+            $this->fail('Only a manager or admin can change popups');
+        }
+        $name = is_string($a['_name'] ?? null) ? trim($a['_name']) : '';
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+            $this->fail('Give the popup a name (2 to 120 characters)');
+        }
+        try {
+            $rules = \App\Support\Popups::normalize(is_array($a['_rules'] ?? null) ? $a['_rules'] : []);
+            $link = \App\Support\Popups::cleanLink($a['_link_url'] ?? null);
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($e->getMessage());
+        }
+        $image = function ($v) {
+            $v = is_string($v) ? trim($v) : '';
+
+            return $v !== '' && strlen($v) <= 1000 && preg_match('#^(https?://|/)[^\s]+$#', $v) ? $v : null;
+        };
+        $time = function ($v) {
+            $t = is_string($v) && $v !== '' ? strtotime($v) : false;
+
+            return $t ? gmdate('Y-m-d H:i:s', $t) : null;
+        };
+        $row = ['name' => $name, 'is_active' => ($a['_is_active'] ?? true) !== false, 'priority' => max(-100, min(100, (int) ($a['_priority'] ?? 0))),
+            'starts_at' => $time($a['_starts_at'] ?? null), 'ends_at' => $time($a['_ends_at'] ?? null),
+            'image_desktop' => $image($a['_image_desktop'] ?? null), 'image_mobile' => $image($a['_image_mobile'] ?? null),
+            'alt_text' => is_string($a['_alt_text'] ?? null) ? mb_substr(trim($a['_alt_text']), 0, 160) ?: null : null,
+            'link_url' => $link, 'rules' => json_encode($rules), 'updated_at' => $this->now()];
+        if ($row['starts_at'] && $row['ends_at'] && $row['ends_at'] <= $row['starts_at']) {
+            $this->fail('The end must be after the start');
+        }
+        if ($row['is_active'] && ! $row['image_desktop'] && ! $row['image_mobile']) {
+            $this->fail('Add a popup image before switching it on');
+        }
+        $id = is_string($a['_id'] ?? null) && Str::isUuid($a['_id']) ? $a['_id'] : null;
+        if ($id) {
+            if (! DB::table('popups')->where('id', $id)->update($row) && ! DB::table('popups')->where('id', $id)->exists()) {
+                $this->fail('Popup not found');
+            }
+        } else {
+            $id = (string) Str::uuid();
+            DB::table('popups')->insert($row + ['id' => $id, 'created_at' => $this->now()]);
+        }
+
+        return ['success' => true, 'id' => $id];
     }
 
     /** The offer rules with how often each was used, the discount given, and the average order value with and without it (last _days days). */

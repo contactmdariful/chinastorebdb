@@ -198,6 +198,8 @@ const performSubmission = async (input: OrderSubmissionInput): Promise<OrderSubm
     checkoutRequestEvent('acknowledged', performance.now() - startedAt);
     void trackSavedOrder({ orderId: result.orderId, orderNumber: result.orderNumber, total: result.total, contentIds: result.contentIds||[...new Set(input.items.map((i) => i.productId))], numItems: result.numItems??input.items.reduce((n, i) => n + i.quantity, 0), sourceUrl, customer:input, serverOwned: result.metaServerOrderPlaced === true, purchase: result.metaPurchase === true }).catch(() => {});
     void rememberCompletedCustomer(input).catch(() => {});
+    // Lets an offer popup leave past buyers out (the server's returning-customer cookie is not readable here).
+    try { localStorage.setItem('zb_has_ordered', '1'); } catch { /* private mode */ }
     endCheckoutSession();
     return result;
   } catch (error) {

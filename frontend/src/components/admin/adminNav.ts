@@ -115,6 +115,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { title: 'Homepage', url: '/admin/content', perm: 'content.view' },
       { title: 'Banners', url: '/admin/banners', perm: 'content.view' },
+      { title: 'Popups', url: '/admin/popups', perm: 'content.view' },
       { title: 'Footer', url: '/admin/content?tab=footer', perm: 'content.view' },
       { title: 'Static Pages', url: '/admin/pages', perm: 'content.view' },
       { title: 'Menus', url: '/admin/menus', perm: 'content.view' },
