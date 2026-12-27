@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'staff_order_risk', 'admin_risk_rules', 'admin_risk_rules_save', 'my_security', 'two_factor_begin', 'two_factor_confirm', 'two_factor_disable', 'admin_security_overview', 'admin_two_factor_reset', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_stock_count_apply', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'staff_order_risk', 'admin_risk_rules', 'admin_risk_rules_save', 'my_security', 'two_factor_begin', 'two_factor_confirm', 'two_factor_disable', 'admin_security_overview', 'admin_two_factor_reset', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -1447,6 +1447,65 @@ final class Functions
             OrderTriggers::event($o->id, 'item_added', null, $p->name_en.' x'.$qty, null, 'admin', $this->user->id);
 
             return $this->recalcOrderTotals($o);
+        });
+    }
+
+    /**
+     * Stock count: staff count what is physically there (units waiting for courier pickup included) and the
+     * differences are written in one go. Each line carries what the screen showed as "expected"; if the stock
+     * moved since (an order, a return), that line is skipped so a fresh count is never applied on stale numbers.
+     * Super Admin, Admin and Manager only. Every change is in the stock history as reason "stock_count".
+     */
+    public function admin_stock_count_apply(array $a): array
+    {
+        $acc = $this->user?->access();
+        if (! $acc || ! $acc->hasRole('super_admin', 'admin', 'manager')) {
+            $this->fail('Only Super Admin, Admin or Manager can apply a stock count', '42501');
+        }
+        $lines = $a['_lines'] ?? null;
+        if (! is_array($lines) || $lines === [] || count($lines) > 500) {
+            $this->fail('Send between 1 and 500 counted lines');
+        }
+        $note = trim((string) ($a['_note'] ?? ''));
+        $note = 'Stock count'.($note !== '' ? ': '.mb_substr($note, 0, 200) : '');
+
+        return DB::transaction(function () use ($lines, $note) {
+            $applied = [];
+            $skipped = [];
+            $seen = [];
+            $heldAll = \App\Support\Orders\OrderStock::heldByVariant();
+            foreach ($lines as $l) {
+                $l = is_array($l) ? $l : [];
+                $id = (string) ($l['variant_id'] ?? '');
+                $counted = $l['counted'] ?? null;
+                $expected = $l['expected'] ?? null;
+                if (! Str::isUuid($id) || isset($seen[$id]) || ! is_numeric($counted) || (int) $counted != $counted || (int) $counted < 0 || (int) $counted > 1000000
+                    || ! is_numeric($expected) || (int) $expected != $expected) {
+                    $this->fail('A counted line is not valid');
+                }
+                $seen[$id] = true;
+                $v = DB::table('product_variants')->where('id', $id)->lockForUpdate()->first(['id', 'product_id', 'stock']);
+                if (! $v) {
+                    $skipped[] = ['variant_id' => $id, 'reason' => 'missing'];
+
+                    continue;
+                }
+                $held = $heldAll[$id] ?? 0;
+                if ((int) $v->stock + $held !== (int) $expected) {
+                    $skipped[] = ['variant_id' => $id, 'reason' => 'changed', 'now' => (int) $v->stock + $held];
+
+                    continue;
+                }
+                $new = max(0, (int) $counted - $held);
+                if ($new === (int) $v->stock) {
+                    continue;
+                }
+                DB::table('product_variants')->where('id', $id)->update(['stock' => $new]);
+                \App\Support\Orders\Inventory::log($id, $v->product_id, (int) $v->stock + $held, $new + $held, 'stock_count', $note, $this->user->id);
+                $applied[] = ['variant_id' => $id, 'change' => $new - (int) $v->stock];
+            }
+
+            return ['applied' => $applied, 'skipped' => $skipped];
         });
     }
 
