@@ -10,6 +10,27 @@ use Illuminate\Support\Facades\Cache;
 /** Shared by the pages Laravel serves itself (landing pages): the app shell, public reads, a page's code files. */
 trait ServesAppShell
 {
+    /** A page that moved (see Redirects): a 301 to the new address with the visitor's query string (utm, fbclid…) kept. */
+    protected function movedTo(string $path): ?\Symfony\Component\HttpFoundation\Response
+    {
+        try {
+            $to = \App\Support\Seo\Redirects::resolve($path);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+        if ($to === null) {
+            return null;
+        }
+        $qs = request()->getQueryString();
+        if ($qs) {
+            $to .= (str_contains($to, '?') ? '&' : '?').$qs;
+        }
+
+        return redirect($to, 301)->withHeaders(['Cache-Control' => 'public, max-age=600']);
+    }
+
     /**
      * The saved theme inside the page itself: the shell's <link href="/theme-vars"> becomes an inline <style> (no extra
      * request), and a dark theme gets its class on <html>, so the first paint already has the real colours and fonts.

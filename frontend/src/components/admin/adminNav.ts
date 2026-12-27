@@ -120,6 +120,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { title: 'Footer', url: '/admin/content?tab=footer', perm: 'content.view' },
       { title: 'Static Pages', url: '/admin/pages', perm: 'content.view' },
       { title: 'Menus', url: '/admin/menus', perm: 'content.view' },
+      { title: 'Redirects', url: '/admin/redirects', perm: 'content.view' },
       { title: 'Theme', url: '/admin/settings?tab=theme', perm: 'settings.view' },
       { title: 'Branding', url: '/admin/settings?tab=branding', perm: 'settings.view' },
       { title: 'View Store', url: '/', external: true },

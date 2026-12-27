@@ -43,6 +43,9 @@ class LandingPageController extends Controller
         $abCookie = null;
         try {
             $page = $slug !== null ? DB::table('landing_pages')->where('slug', $slug)->first() : null;
+            if ($slug !== null && ! $page && ($moved = $this->movedTo('/lp/'.$slug))) {
+                return $moved;
+            }
             // A/B test: each visitor is put on one side once (cookie) and stays there. ?ab=off shows this page itself.
             if ($page && request()->query('ab') !== 'off' && ($target = LandingPages::abTarget($page))) {
                 $name = 'zb_ab_'.substr(md5($slug.'|'.$target.'|'.($page->ab_started_at ?? '')), 0, 10);
