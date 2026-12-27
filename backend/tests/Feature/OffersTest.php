@@ -182,4 +182,84 @@ class OffersTest extends TestCase
         $this->assertEquals(6998 + 80 - 349, $r['offers'][0]['aov']);
         $this->assertEquals(3499 + 80, $r['baseline_aov']);
     }
+    private function bumpProduct(int $stock = 20, string $slug = 'cover'): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('products')->insert(['id' => $id, 'name_en' => 'Cover', 'slug' => $slug, 'price' => 399, 'cost_price' => 150]);
+        DB::table('product_variants')->insert(['id' => (string) Str::uuid(), 'product_id' => $id, 'stock' => $stock]);
+
+        return $id;
+    }
+
+    private function saveBump(array $admin, string $product, array $over = [])
+    {
+        return $this->save($admin, array_merge(['_name' => 'Cover add-on', '_type' => 'order_bump',
+            '_config' => ['product_id' => $product, 'price' => 99, 'headline' => 'Add a cover for 99', 'min' => 0]], $over));
+    }
+
+    public function test_bump_is_validated_when_saved(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct();
+        $this->saveBump($admin, 'not-a-uuid')->assertStatus(400);
+        $this->saveBump($admin, (string) Str::uuid())->assertStatus(400);
+        $this->saveBump($admin, $cover, ['_config' => ['product_id' => $cover, 'price' => 0]])->assertStatus(400);
+        $many = $this->bumpProduct(5, 'many');
+        DB::table('product_variants')->insert(['id' => (string) Str::uuid(), 'product_id' => $many, 'stock' => 5]);
+        $this->saveBump($admin, $many)->assertStatus(400);
+        $this->saveBump($admin, $cover)->assertOk();
+    }
+
+    public function test_bump_is_shown_priced_and_charged_by_the_server_only_when_ticked(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct();
+        $this->saveBump($admin, $cover)->assertOk();
+        $offerId = DB::table('offers')->value('id');
+        $q = $this->postJson('/rest/v1/rpc/public_order_bump', ['_product_ids' => [$this->rack], '_subtotal' => 3499], ['apikey' => 'pk'])->assertOk()->json();
+        $this->assertSame([$offerId, $cover, 99, 399], [$q['offer_id'], $q['product_id'], (int) $q['price'], (int) $q['regular_price']]);
+        // already in the cart: nothing to offer
+        $this->assertSame('null', $this->postJson('/rest/v1/rpc/public_order_bump', ['_product_ids' => [$cover], '_subtotal' => 399], ['apikey' => 'pk'])->assertOk()->getContent());
+
+        $plain = $this->place()->assertOk()->json();
+        $this->assertEquals(6998, $plain['subtotal']);
+        $this->assertSame(0, DB::table('offer_uses')->count());
+
+        $j = $this->place(['bump_offer_id' => $offerId, 'items' => [['product_id' => $this->rack, 'quantity' => 1, 'size' => null, 'color' => null]]])->assertOk()->json();
+        $this->assertEquals(3499 + 99, $j['subtotal']);
+        $this->assertEquals(3499 + 99 + 80, $j['total']);
+        $line = DB::table('order_items')->where('order_id', $j['orderId'])->where('product_id', $cover)->first();
+        $this->assertSame([1, 99.0], [(int) $line->quantity, (float) $line->product_price]);
+        $this->assertSame(19, (int) DB::table('product_variants')->where('product_id', $cover)->value('stock'));
+        $this->assertSame(1, DB::table('offer_uses')->where('offer_id', $offerId)->count());
+    }
+
+    public function test_bump_is_ignored_when_not_valid_and_not_offered_when_out_of_stock(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct(0);
+        $this->saveBump($admin, $cover)->assertOk();
+        $offerId = DB::table('offers')->value('id');
+        $this->assertSame('null', $this->postJson('/rest/v1/rpc/public_order_bump', ['_product_ids' => [$this->rack], '_subtotal' => 3499], ['apikey' => 'pk'])->assertOk()->getContent());
+        // out of stock, a made-up id, and a different offer id: the order is just the cart
+        $j = $this->place(['bump_offer_id' => $offerId, 'items' => [['product_id' => $this->rack, 'quantity' => 1, 'size' => null, 'color' => null]]])->assertOk()->json();
+        $this->assertEquals(3499, $j['subtotal']);
+        $j = $this->place(['bump_offer_id' => (string) Str::uuid(), 'items' => [['product_id' => $this->rack, 'quantity' => 1, 'size' => null, 'color' => null]]])->assertOk()->json();
+        $this->assertEquals(3499, $j['subtotal']);
+        $this->assertSame(0, DB::table('order_items')->where('product_id', $cover)->count());
+    }
+
+    public function test_bump_minimum_cart_and_cart_discount_count_the_add_on(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct();
+        $this->saveBump($admin, $cover, ['_config' => ['product_id' => $cover, 'price' => 99, 'min' => 5000]])->assertOk();
+        $offerId = DB::table('offers')->value('id');
+        $this->assertSame('null', $this->postJson('/rest/v1/rpc/public_order_bump', ['_product_ids' => [$this->rack], '_subtotal' => 3499], ['apikey' => 'pk'])->assertOk()->getContent());
+        $this->postJson('/rest/v1/rpc/public_order_bump', ['_product_ids' => [$this->rack], '_subtotal' => 6998], ['apikey' => 'pk'])->assertOk()->assertJsonPath('product_id', $cover);
+        $this->save($admin)->assertOk(); // 5% from 5000
+        $j = $this->place(['bump_offer_id' => $offerId])->assertOk()->json();
+        $this->assertEquals(6998 + 99, $j['subtotal']);
+        $this->assertEquals(floor((6998 + 99) * 5 / 100), $j['discount']);
+    }
 }

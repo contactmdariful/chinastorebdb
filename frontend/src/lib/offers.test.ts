@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeOffer, nextStepText, progressPercent } from './offers';
+import { bumpText, describeOffer, nextStepText, progressPercent } from './offers';
 
 const taka = (n: number) => `৳${n}`;
 
@@ -18,5 +18,17 @@ describe('offers helpers', () => {
     expect(describeOffer({ type: 'free_shipping', config: { min: 1500, zone: 'outside_dhaka' } })).toBe('Free delivery from ৳1500 (outside Dhaka)');
     expect(describeOffer({ type: 'cart_discount', config: { tiers: [{ min: 2000, kind: 'percent', value: 5 }, { min: 3500, kind: 'amount', value: 200 }] } }))
       .toBe('৳2000+ → 5% off · ৳3500+ → ৳200 off');
+  });
+});
+
+describe('order bump text', () => {
+  const taka = (n: number) => `৳${n}`;
+  it('uses the admin headline, else a default line with the price', () => {
+    expect(bumpText({ headline: 'কভার যোগ করুন', price: 99 }, taka)).toBe('কভার যোগ করুন');
+    expect(bumpText({ headline: '  ', price: 99 }, taka)).toBe('৳99-এ এটাও যোগ করুন');
+  });
+  it('describes an add-on for the admin list', () => {
+    expect(describeOffer({ type: 'order_bump', config: { product_id: 'x', price: 99, min: 2000 } }, 'Cover')).toBe('Add-on "Cover" for ৳99, when the cart is ৳2000+');
+    expect(describeOffer({ type: 'order_bump', config: { product_id: 'x', price: 99 } })).toBe('Add-on for ৳99');
   });
 });
