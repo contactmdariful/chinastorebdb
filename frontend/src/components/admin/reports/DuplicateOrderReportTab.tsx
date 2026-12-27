@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/table';
 import { AlertTriangle, Copy, CheckCircle, XCircle, RotateCcw, TrendingUp } from 'lucide-react';
 import ReportDateFilter, { getPresetRange } from './ReportDateFilter';
+import { useCustomerExport } from '@/lib/dataExport';
 import type { DateRange } from '@/hooks/useReports';
 import { exportToCsv } from '@/lib/exportCsv';
 import { format , bdDayStartIso, bdDayEndIso } from '@/lib/bdDate';
@@ -80,6 +81,7 @@ const ACTIVE_STATUSES: string[] = [
 
 
 const DuplicateOrderReportTab = ({ dateRange, onDateChange }: Props) => {
+  const { allowed: canExport, guard } = useCustomerExport();
   const [search, setSearch] = useState('');
 
   const { data: rawData, isLoading } = useQuery({
@@ -258,7 +260,8 @@ const DuplicateOrderReportTab = ({ dateRange, onDateChange }: Props) => {
         onDateChange={onDateChange}
         search={search}
         onSearchChange={setSearch}
-        onExport={handleExport}
+        exportLocked={!canExport}
+        onExport={() => guard('duplicate-orders', filtered.length, handleExport)}
       />
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

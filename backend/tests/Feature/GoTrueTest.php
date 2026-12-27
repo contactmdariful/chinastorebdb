@@ -175,6 +175,6 @@ class GoTrueTest extends TestCase
 
         DB::table('user_roles')->insert(['id' => (string) Str::uuid(), 'user_id' => $u->id, 'role' => 'super_admin']);
         $this->getJson('/test-only/perm', $this->as($token))->assertOk();
-        $this->assertSame(['landing.manage', 'landing.view', 'orders.edit', 'orders.view', 'reports.view'], User::find($u->id)->access()->permissions);
+        $this->assertSame(['data.export', 'landing.manage', 'landing.view', 'orders.edit', 'orders.view', 'reports.view'], User::find($u->id)->access()->permissions);
     }
 }

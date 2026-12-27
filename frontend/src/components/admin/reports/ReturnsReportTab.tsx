@@ -1,6 +1,7 @@
 import { customerNote } from "@/lib/orderNotes";
 import { useReturnsReport, type DateRange } from '@/hooks/useReports';
 import { exportToCsv } from '@/lib/exportCsv';
+import { useCustomerExport } from '@/lib/dataExport';
 import { exportToPdf } from '@/lib/exportPdf';
 import ReportDateFilter from './ReportDateFilter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const ReturnsReportTab = ({ dateRange, onDateChange }: Props) => {
+  const { allowed: canExport, guard } = useCustomerExport();
   const [search, setSearch] = useState('');
   const { data, isLoading } = useReturnsReport(dateRange);
 
@@ -50,7 +52,7 @@ const ReturnsReportTab = ({ dateRange, onDateChange }: Props) => {
 
   return (
     <div className="space-y-4 report-print-area">
-      <ReportDateFilter dateRange={dateRange} onDateChange={onDateChange} search={search} onSearchChange={setSearch} onExport={handleExport} onExportPdf={() => exportToPdf('Returns Report')} />
+      <ReportDateFilter dateRange={dateRange} onDateChange={onDateChange} search={search} onSearchChange={setSearch} exportLocked={!canExport} onExport={() => guard('returns-report', filtered.length, handleExport)} onExportPdf={() => guard('returns-report-pdf', filtered.length, () => exportToPdf('Returns Report'))} />
 
       <div className="flex gap-4 text-sm">
         <span className="text-muted-foreground">Total Returns/Cancels: <strong className="text-foreground">{filtered.length}</strong></span>

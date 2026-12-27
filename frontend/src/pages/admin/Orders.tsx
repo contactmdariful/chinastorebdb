@@ -1,3 +1,4 @@
+import { useCustomerExport } from '@/lib/dataExport';
 import { orderPath } from '@/lib/adminPaths';
 import { WORK_STAGES } from '@/lib/workStages';
 import PhoneLink from '@/components/admin/PhoneLink';
@@ -968,7 +969,10 @@ const Orders = () => {
     else assignBulk.mutate({ order_ids: ids, user_id: v === '__none' ? null : v }, { onSuccess: done, onError: fail });
   };
 
-  const exportToCSV = (ordersToExport: Order[]) => {
+  const { allowed: canExportData, guard: guardExport } = useCustomerExport();
+  /** Order lists hold names, phones and addresses: needs the download permission and is logged first. */
+  const exportToCSV = (rows: Order[]) => (rows.length ? guardExport('orders', rows.length, () => doExportCSV(rows)) : doExportCSV(rows));
+  const doExportCSV = (ordersToExport: Order[]) => {
     if (!ordersToExport.length) {
       toast({ title: 'No orders to export', variant: 'destructive' });
       return;
@@ -1059,7 +1063,7 @@ const Orders = () => {
                 {syncDeliveryStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 <span className="hidden sm:inline">Sync Courier</span>
               </Button>
-              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => exportToCSV(filteredOrders || [])} disabled={!filteredOrders?.length || hasNextPage} title="Export the orders shown to CSV">
+              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => exportToCSV(filteredOrders || [])} disabled={!filteredOrders?.length || hasNextPage || !canExportData} title="Export the orders shown to CSV">
                 <Download className="h-4 w-4" />
                 <span className="hidden sm:inline">Export</span>
               </Button>

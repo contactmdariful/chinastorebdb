@@ -14,6 +14,8 @@ interface Props {
   onSearchChange: (v: string) => void;
   onExport: () => void;
   onExportPdf?: () => void;
+  /** Customer data in this report: the buttons are off for people without the download permission. */
+  exportLocked?: boolean;
   exportLabel?: string;
   hideSearch?: boolean;
 }
@@ -44,7 +46,7 @@ function getPresetRange(preset: Preset): DateRange {
   }
 }
 
-const ReportDateFilter = ({ dateRange, onDateChange, search, onSearchChange, onExport, onExportPdf, exportLabel = 'Export CSV', hideSearch }: Props) => {
+const ReportDateFilter = ({ dateRange, onDateChange, search, onSearchChange, onExport, onExportPdf, exportLabel = 'Export CSV', hideSearch, exportLocked }: Props) => {
   const [active, setActive] = useState<Preset>('month');
 
   const handlePreset = (p: Preset) => {
@@ -101,12 +103,12 @@ const ReportDateFilter = ({ dateRange, onDateChange, search, onSearchChange, onE
             />
           </div>
         )}
-        <Button size="sm" variant="outline" onClick={onExport} className="h-8 text-xs gap-1.5">
+        <Button size="sm" variant="outline" onClick={onExport} disabled={exportLocked} title={exportLocked ? 'You need the "Download customer data" permission' : undefined} className="h-8 text-xs gap-1.5">
           <Download className="h-3.5 w-3.5" />
           {exportLabel}
         </Button>
         {onExportPdf && (
-          <Button size="sm" variant="outline" onClick={onExportPdf} className="h-8 text-xs gap-1.5">
+          <Button size="sm" variant="outline" onClick={onExportPdf} disabled={exportLocked} title={exportLocked ? 'You need the "Download customer data" permission' : undefined} className="h-8 text-xs gap-1.5">
             <FileText className="h-3.5 w-3.5" />
             Export PDF
           </Button>
