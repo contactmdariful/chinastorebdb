@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { CANCEL_REASONS } from '@/components/admin/orders/CancelReasonDialog';
 import { useToast } from '@/hooks/use-toast';
 import { useSendOrderNotification } from '@/hooks/useSmsNotification';
 import { Loader2, AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
@@ -67,12 +68,13 @@ const BulkStatusModal = ({
   onComplete,
 }: BulkStatusModalProps) => {
   const [targetStatus, setTargetStatus] = useState<OrderStatus | ''>('');
+  const [cancelReason, setCancelReason] = useState<string>('');
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const sendNotification = useSendOrderNotification();
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ orderIds, status }: { orderIds: string[]; status: OrderStatus }) => {
+    mutationFn: async ({ orderIds, status, reason }: { orderIds: string[]; status: OrderStatus; reason?: string }) => {
       // Only orders whose current status allows the move are sent; each write is compare-and-set and the
       // server guard re-validates it. Cancellation with a reason stays a per-order action.
       const targets = selectedOrders.filter((o) => orderIds.includes(o.id));
@@ -80,7 +82,7 @@ const BulkStatusModal = ({
         targets.map(async (o) => {
           await applyStatusChange({
             update: async (id, from, to) => {
-              const { data, error } = await supabase.from('orders').update({ status: to as OrderStatus }).eq('id', id).eq('status', from as OrderStatus).select('id');
+              const { data, error } = await supabase.from('orders').update({ status: to as OrderStatus, ...(to === 'cancelled' && reason ? { cancel_reason: reason } : {}) } as never).eq('id', id).eq('status', from as OrderStatus).select('id');
               return { rows: data?.length ?? 0, error };
             },
           }, o as unknown as TransitionOrder, status as Status, { lifecycle: LIFECYCLE_3C_ENABLED });
@@ -123,6 +125,7 @@ const BulkStatusModal = ({
       onComplete();
       onOpenChange(false);
       setTargetStatus('');
+      setCancelReason('');
     },
     onError: (error) => {
       toast({
@@ -138,7 +141,8 @@ const BulkStatusModal = ({
 
     const orderIds = eligible.map((o) => o.id);
     if (orderIds.length === 0) return;
-    updateStatusMutation.mutate({ orderIds, status: targetStatus });
+    if (targetStatus === 'cancelled' && !cancelReason) return;
+    updateStatusMutation.mutate({ orderIds, status: targetStatus, reason: targetStatus === 'cancelled' ? cancelReason : undefined });
   };
 
   const getStatusBreakdown = () => {
@@ -234,6 +238,18 @@ const BulkStatusModal = ({
             </Select>
           </div>
 
+          {targetStatus === 'cancelled' && (
+            <div>
+              <p className="text-sm font-medium mb-2">Why are they cancelled?</p>
+              <Select value={cancelReason} onValueChange={setCancelReason}>
+                <SelectTrigger aria-label="Cancel reason"><SelectValue placeholder="Select a reason" /></SelectTrigger>
+                <SelectContent>
+                  {CANCEL_REASONS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           {/* Preview of changes */}
           {targetStatus && (
             <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
@@ -253,7 +269,7 @@ const BulkStatusModal = ({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={!targetStatus || eligible.length === 0 || updateStatusMutation.isPending}
+            disabled={!targetStatus || (targetStatus === 'cancelled' && !cancelReason) || eligible.length === 0 || updateStatusMutation.isPending}
           >
             {updateStatusMutation.isPending ? (
               <>

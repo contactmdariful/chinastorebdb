@@ -511,7 +511,7 @@ final class LandingPages extends EdgeFunction
         'stickyBar' => ['enabled' => false, 'label' => ''],
         'floating' => ['whatsapp' => '', 'call' => '', 'message' => '', 'mobile' => true, 'desktop' => true],
         'keepCart' => false,
-        'autoEvents' => true,
+        'autoEvents' => false,
         'defaultOg' => '',
         'defaultButton' => '',
     ];
@@ -542,7 +542,7 @@ final class LandingPages extends EdgeFunction
                 'mobile' => ! empty($in['floating']['mobile']), 'desktop' => ! empty($in['floating']['desktop']),
             ],
             'keepCart' => ! empty($in['keepCart']),
-            'autoEvents' => ! array_key_exists('autoEvents', $in) || ! empty($in['autoEvents']),
+            'autoEvents' => ! empty($in['autoEvents']),
             'defaultOg' => mb_substr(trim((string) ($in['defaultOg'] ?? '')), 0, 500),
             'defaultButton' => mb_substr(trim((string) ($in['defaultButton'] ?? '')), 0, 40),
         ];

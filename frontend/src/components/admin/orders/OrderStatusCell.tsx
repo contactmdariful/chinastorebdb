@@ -82,8 +82,8 @@ export default function OrderStatusCell({ order, ctx, busy, onAction, compact, c
         ) : null}
       </div>
       {cancelReason && (
-        <span className="rounded bg-red-50 px-1.5 py-1 text-[11px] leading-tight text-red-700 dark:bg-red-950/40 dark:text-red-300" title="Cancel reason">
-          কারণ: {cancelReasonLabel(cancelReason) ?? cancelReason}
+        <span className="rounded bg-red-50 px-1.5 py-1 text-[11px] leading-tight text-red-700 dark:bg-red-950/40 dark:text-red-300" title={(order as { cancel_note?: string | null }).cancel_note || 'Cancel reason'}>
+          Reason: {cancelReasonLabel(cancelReason) ?? cancelReason}
         </span>
       )}
       {stage && stage !== status && <span className="text-xs font-medium text-foreground/80">{stage}</span>}

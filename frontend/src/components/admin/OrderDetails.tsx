@@ -77,6 +77,7 @@ import ReturnInspectionCard from './ReturnInspectionCard';
 import CustomerReturnRequestCard from './CustomerReturnRequestCard';
 import { canReceiveReturn } from '@/lib/orderTransitions';
 import OrderTimeline from './OrderTimeline';
+import SourceBadge, { sourceRows } from '@/components/admin/orders/SourceBadge';
 
 interface Courier {
   id: string;
@@ -664,10 +665,18 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
           {LIFECYCLE_3C_ENABLED && lifecycleLabel(order as LifecycleOrder).toLowerCase() !== order.status.replace('_', ' ') && (
             <Badge variant="outline">Stage: {lifecycleLabel(order as LifecycleOrder)}</Badge>
           )}
+          {(() => {
+            const src = order as unknown as Parameters<typeof sourceRows>[0];
+            const detail = sourceRows(src).filter(([k]) => k === 'Campaign' || k === 'Ad set' || k === 'Ad').map(([k, v]) => `${k}: ${v}`).join(' · ');
+            return src.src_channel && src.src_channel !== 'direct' ? <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" data-testid="order-source-line"><SourceBadge order={src} />{detail}</span> : null;
+          })()}
           {order.status === 'cancelled' && (order as { cancel_reason?: string | null }).cancel_reason && (
             <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">
               Cancel reason: {cancelReasonLabel((order as { cancel_reason?: string | null }).cancel_reason) ?? (order as { cancel_reason?: string | null }).cancel_reason}
             </Badge>
+          )}
+          {order.status === 'cancelled' && (order as { cancel_note?: string | null }).cancel_note && (
+            <span className="text-sm text-muted-foreground">“{(order as { cancel_note?: string | null }).cancel_note}”</span>
           )}
           <Badge className={paymentColors[order.payment_status]}>
             Payment: {order.payment_status.charAt(0).toUpperCase() + order.payment_status.slice(1)}

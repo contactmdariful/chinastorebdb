@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
-/** Why an order is cancelled: recorded with the cancellation so reports can show what loses orders. */
+/** Why an order is cancelled: recorded with the cancellation so the Cancel reasons report can show what loses orders. */
 export const CANCEL_REASONS = [
-  { value: 'no_answer', label: 'ফোন ধরেনি / বন্ধ' },
-  { value: 'fake', label: 'ভুয়া / ভুল নম্বর' },
-  { value: 'changed_mind', label: 'নিতে চায় না / মত পাল্টেছে' },
-  { value: 'price', label: 'দাম বা ডেলিভারি চার্জ বেশি মনে হয়েছে' },
-  { value: 'duplicate', label: 'একই অর্ডার দুবার' },
-  { value: 'out_of_stock', label: 'স্টক নেই' },
-  { value: 'delivery_time', label: 'ডেলিভারিতে দেরি' },
-  { value: 'other', label: 'অন্য কারণ' },
+  { value: 'price', label: 'Price or delivery charge felt too high' },
+  { value: 'mistake', label: 'Ordered by mistake' },
+  { value: 'trust', label: 'Does not trust it yet / wants to see the product first' },
+  { value: 'cheaper_elsewhere', label: 'Found it cheaper elsewhere' },
+  { value: 'changed_mind', label: 'Changed their mind / does not want it' },
+  { value: 'no_answer', label: 'Did not pick up / phone off' },
+  { value: 'fake', label: 'Fake order / wrong number' },
+  { value: 'duplicate', label: 'Same order placed twice' },
+  { value: 'out_of_stock', label: 'Out of stock' },
+  { value: 'delivery_time', label: 'Delivery would take too long' },
+  { value: 'other', label: 'Other reason' },
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number]['value'];
 export const cancelReasonLabel = (v: string | null | undefined) => CANCEL_REASONS.find((r) => r.value === v)?.label ?? null;
@@ -20,20 +24,22 @@ export const cancelReasonLabel = (v: string | null | undefined) => CANCEL_REASON
 interface Props {
   open: boolean;
   busy?: boolean;
-  onCancel: (reason: CancelReason) => void;
+  onCancel: (reason: CancelReason, note: string) => void;
   onClose: () => void;
 }
 
 export default function CancelReasonDialog({ open, busy, onCancel, onClose }: Props) {
   const [reason, setReason] = useState<CancelReason | null>(null);
+  const [note, setNote] = useState('');
+  const reset = () => { setReason(null); setNote(''); };
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) { setReason(null); onClose(); } }}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Cancel order</DialogTitle>
-          <DialogDescription className="font-bangla">কেন বাতিল হচ্ছে? (রিপোর্টে দেখাবে)</DialogDescription>
+          <DialogDescription>Why is it being cancelled? It is saved with the order and counted in Reports → Cancel reasons.</DialogDescription>
         </DialogHeader>
-        <div role="radiogroup" aria-label="Cancel reason" className="grid gap-2 font-bangla">
+        <div role="radiogroup" aria-label="Cancel reason" className="grid max-h-[50vh] gap-2 overflow-y-auto">
           {CANCEL_REASONS.map((r) => (
             <button key={r.value} type="button" role="radio" aria-checked={reason === r.value} onClick={() => setReason(r.value)}
               className={cn('rounded-lg border px-3 py-2.5 text-left text-sm', reason === r.value ? 'border-destructive bg-destructive/5 font-semibold' : 'border-border')}>
@@ -41,9 +47,11 @@ export default function CancelReasonDialog({ open, busy, onCancel, onClose }: Pr
             </button>
           ))}
         </div>
+        <Textarea aria-label="Cancel note" maxLength={500} rows={2} value={note} onChange={(e) => setNote(e.target.value)}
+          placeholder="Optional: what the customer said, in a few words" />
         <DialogFooter>
-          <Button variant="outline" onClick={() => { setReason(null); onClose(); }}>Keep order</Button>
-          <Button variant="destructive" disabled={!reason || busy} onClick={() => reason && onCancel(reason)}>Cancel order</Button>
+          <Button variant="outline" onClick={() => { reset(); onClose(); }}>Keep order</Button>
+          <Button variant="destructive" disabled={!reason || busy} onClick={() => { if (reason) { const n = note.trim(); reset(); onCancel(reason, n); } }}>Cancel order</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

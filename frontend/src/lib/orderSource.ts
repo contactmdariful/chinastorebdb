@@ -61,6 +61,9 @@ export const CHANNEL_LABEL: Record<string, string> = {
   comment: 'Page comment', email: 'Email', sms: 'SMS', referral: 'Other website', direct: 'Direct / unknown', manual: 'Staff (manual)', other: 'Other',
 };
 
+/** The sources the Orders list can be filtered by, most useful first. */
+export const SOURCE_FILTER_CHANNELS = ['facebook_ad', 'facebook', 'instagram', 'google_ad', 'google', 'tiktok_ad', 'tiktok', 'youtube', 'whatsapp', 'messenger', 'call', 'comment', 'email', 'sms', 'referral', 'manual', 'other', 'direct'] as const;
+
 export const MANUAL_CHANNELS = ['messenger', 'whatsapp', 'call', 'comment', 'manual', 'other'] as const;
 
 /** Which contact channel a link opens, or null. */

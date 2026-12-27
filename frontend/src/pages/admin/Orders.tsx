@@ -27,6 +27,7 @@ import { logActivity } from '@/lib/activityLogger';
 import AdminLayout from '@/components/admin/AdminLayout';
 import LandingBadge from '@/components/admin/orders/LandingBadge';
 import SourceBadge from '@/components/admin/orders/SourceBadge';
+import { CHANNEL_LABEL, SOURCE_FILTER_CHANNELS } from '@/lib/orderSource';
 import OrderLockBadge from '@/components/admin/orders/OrderLockBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -170,6 +171,7 @@ const Orders = () => {
     return st && WORK_STAGES.some((w) => w.key === st) ? st : 'all';
   });
   const [advancePaymentFilter, setAdvancePaymentFilter] = useState<string>('all');
+  const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   // Full order page; the old pop-up is gone.
@@ -430,7 +432,7 @@ const Orders = () => {
   const showSkeleton = !pageReady;
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ id, status, reason }: { id: string; status: OrderStatus; reason?: string }) => {
+    mutationFn: async ({ id, status, reason, note }: { id: string; status: OrderStatus; reason?: string; note?: string }) => {
       // Compare-and-set against the status staff saw; the server guard re-validates the move.
       let current = (orders ?? []).find((o) => o.id === id) as unknown as TransitionOrder | undefined;
       if (!current) {
@@ -440,7 +442,7 @@ const Orders = () => {
       }
       await applyStatusChange({
         update: async (oid, from, to) => {
-          const patch = { status: to as OrderStatus, ...(to === 'cancelled' && reason ? { cancel_reason: reason } : {}) };
+          const patch = { status: to as OrderStatus, ...(to === 'cancelled' && reason ? { cancel_reason: reason, cancel_note: note || null } : {}) };
           const { data, error } = await supabase.from('orders').update(patch as never).eq('id', oid).eq('status', from as OrderStatus).select('id');
           return { rows: data?.length ?? 0, error };
         },
@@ -752,7 +754,7 @@ const Orders = () => {
     courier_note: !!courierEvidence.data?.get(row.id)?.note,
     delivered_today: deliveredTodaySet.has(row.id),
   });
-  const orderFilters = { search, status: statusFilter, advancePayment: advancePaymentFilter, stage: stageFilter, start: startDate, end: endDate };
+  const orderFilters = { search, status: statusFilter, advancePayment: advancePaymentFilter, source: sourceFilter, stage: stageFilter, start: startDate, end: endDate };
   const filteredOrders = orders?.filter((order) => matchesActiveOrderFilters(withCourierStage(order) as unknown as OrderSummaryRow, orderFilters));
   const orderCounts = orderSummary
     ? countOrders(orderSummary.map(withCourierStage), orderFilters)
@@ -836,7 +838,7 @@ const Orders = () => {
   });
   const orderProducts = (order: Order) => productsForOrder(order, productMap ?? new Map());
   useEffect(() => { setDisplayPage(0); setSelectedOrderIds(new Set()); },
-    [search, statusFilter, stageFilter, advancePaymentFilter, startDate, endDate, activeTab]);
+    [search, statusFilter, stageFilter, advancePaymentFilter, sourceFilter, startDate, endDate, activeTab]);
 
   const [datePreset, setDatePreset] = useState<string>('all');
   const clearDateFilter = () => {
@@ -1094,7 +1096,7 @@ const Orders = () => {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Search number, name or phone…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 pl-9" aria-label="Search in orders" />
+            <Input placeholder="Search number, name, phone, campaign or ad…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 pl-9" aria-label="Search in orders" />
           </div>
           {dateControl}
           <Select value={advancePaymentFilter} onValueChange={setAdvancePaymentFilter}>
@@ -1110,6 +1112,15 @@ const Orders = () => {
               ))}
             </SelectContent>
           </Select>
+          <Select value={sourceFilter} onValueChange={setSourceFilter}>
+            <SelectTrigger className="h-9 w-[150px]" aria-label="Order source">
+              <SelectValue placeholder="Source" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Any source</SelectItem>
+              {SOURCE_FILTER_CHANNELS.map((ch) => <SelectItem key={ch} value={ch}>{CHANNEL_LABEL[ch]}</SelectItem>)}
+            </SelectContent>
+          </Select>
           {statusFilter !== 'all' && (
             <Badge variant="secondary" className="h-9 gap-1 rounded-md px-2.5 text-sm font-normal">
               Status: {STATUS_LABELS[statusFilter as OrderStatus] ?? statusFilter}
@@ -1119,8 +1130,8 @@ const Orders = () => {
           {hasDateFilter && (stageFilter === 'delivered' || stageFilter === 'partial' || statusFilter === 'delivered' || statusFilter === 'partial_delivered') && (
             <span className="text-xs text-muted-foreground">Date = delivery date</span>
           )}
-          {(hasDateFilter || statusFilter !== 'all' || advancePaymentFilter !== 'all' || search) && (
-            <Button variant="ghost" size="sm" className="h-9" onClick={() => { clearDateFilter(); setStatusFilter('all'); setAdvancePaymentFilter('all'); setSearch(''); }}>
+          {(hasDateFilter || statusFilter !== 'all' || advancePaymentFilter !== 'all' || sourceFilter !== 'all' || search) && (
+            <Button variant="ghost" size="sm" className="h-9" onClick={() => { clearDateFilter(); setStatusFilter('all'); setAdvancePaymentFilter('all'); setSourceFilter('all'); setSearch(''); }}>
               Clear filters
             </Button>
           )}
@@ -1954,7 +1965,7 @@ const Orders = () => {
       />
       <CancelReasonDialog open={!!reasonCancelId} busy={updateStatusMutation.isPending}
         onClose={() => setReasonCancelId(null)}
-        onCancel={(reason) => { if (reasonCancelId) updateStatusMutation.mutate({ id: reasonCancelId, status: 'cancelled', reason }); setReasonCancelId(null); }} />
+        onCancel={(reason, note) => { if (reasonCancelId) updateStatusMutation.mutate({ id: reasonCancelId, status: 'cancelled', reason, note }); setReasonCancelId(null); }} />
     </AdminLayout>
   );
 };

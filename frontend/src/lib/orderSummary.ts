@@ -8,7 +8,7 @@ import { FOLLOW_UP_ENABLED, LIFECYCLE_3C_ENABLED } from '@/lib/lifecycleFeature'
  * while the full order rows keep loading in the background.
  */
 export const ORDER_SUMMARY_COLUMNS =
-  'id, order_number, customer_name, customer_phone, status, advance_payment_status, created_at, delivered_at, packing_status, booking_status, return_status, consignment_id, landing_slug'
+  'id, order_number, customer_name, customer_phone, status, advance_payment_status, created_at, delivered_at, packing_status, booking_status, return_status, consignment_id, landing_slug, src_channel, utm_campaign, utm_term, utm_content'
   + (LIFECYCLE_3C_ENABLED || FOLLOW_UP_ENABLED ? ', call_status, follow_up_at' : '');
 
 export const ORDER_SUMMARY_BATCH = 1000;
@@ -20,6 +20,11 @@ export interface OrderSummaryRow extends StageOrder {
   customer_phone: string;
   advance_payment_status?: string | null;
   landing_slug?: string | null;
+  /** Where the order came from (see lib/orderSource.ts) and its ad tags: campaign / ad set (utm_term) / ad (utm_content). */
+  src_channel?: string | null;
+  utm_campaign?: string | null;
+  utm_term?: string | null;
+  utm_content?: string | null;
   created_at: string;
   /** When the order became delivered / partly delivered (set by the server). */
   delivered_at?: string | null;
@@ -30,6 +35,8 @@ export interface OrderFilters {
   status: string;
   advancePayment: string;
   stage: string;
+  /** A source channel ("facebook_ad", …), or "all". Orders with no source count as "direct". */
+  source?: string;
   start?: Date;
   end?: Date;
 }
@@ -45,8 +52,11 @@ export function matchesActiveOrderFilters(order: OrderSummaryRow, f: OrderFilter
   const matchesSearch = !q
     || order.order_number.toLowerCase().includes(q)
     || order.customer_name.toLowerCase().includes(q)
-    || order.customer_phone.includes(f.search);
+    || order.customer_phone.includes(f.search)
+    // the search box also finds an order by its campaign, ad set or ad name
+    || [order.utm_campaign, order.utm_term, order.utm_content].some((v) => !!v && v.toLowerCase().includes(q));
   if (!matchesSearch) return false;
+  if (f.source && f.source !== 'all' && (order.src_channel || 'direct') !== f.source) return false;
   if (f.status !== 'all' && order.status !== f.status) return false;
   if (f.advancePayment !== 'all' && order.advance_payment_status !== f.advancePayment) return false;
   // In the Delivered / Partial delivered views the date range means the day it was delivered,

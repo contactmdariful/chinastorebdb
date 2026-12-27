@@ -18,8 +18,8 @@ const MAX_QTY = 10;
 /**
  * The order block that sits inside the landing page. The visitor picks colour and quantity, then fills the shop's own
  * order form right here (same form, delivery rules, coupons, fraud checks and order saving as the pop-up checkout).
- * AddToCart and InitiateCheckout are sent once per visit: right after the page's other events when the page opens
- * (LandingPage fires `zb:lp-order`, unless switched off in Landing settings), or when the visitor first touches the block.
+ * AddToCart and InitiateCheckout are sent once per visit, when the visitor first clicks or types in this block
+ * (or right after the page's other events when the page opens, only if "autoEvents" is switched on in Landing settings).
  */
 const VAR_THEME = { surface: 'var(--lp-surface)', text: 'var(--lp-text)', muted: 'var(--lp-muted)', accent: 'var(--lp-accent)', accentText: 'var(--lp-accentText)', radius: 14 };
 const MUTED = (pct: number) => `color-mix(in srgb, var(--lp-muted) ${pct}%, transparent)`;
