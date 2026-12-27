@@ -18,9 +18,11 @@ import { getPublicOrigin } from '@/lib/utils';
 interface Coupon {
   id: string; code: string; discount_type: 'percent' | 'fixed'; value: number; min_subtotal: number | null; max_discount: number | null;
   starts_at: string | null; ends_at: string | null; usage_limit: number | null; used_count: number; is_active: boolean; note: string | null; orders: number;
+  first_order_only: boolean; per_customer_limit: number | null; customer_phone: string | null;
 }
-type Form = { id?: string; code: string; discount_type: 'percent' | 'fixed'; value: string; min_subtotal: string; max_discount: string; starts_at: string; ends_at: string; usage_limit: string; is_active: boolean; note: string };
-const empty: Form = { code: '', discount_type: 'percent', value: '', min_subtotal: '', max_discount: '', starts_at: '', ends_at: '', usage_limit: '', is_active: true, note: '' };
+type Form = { id?: string; code: string; discount_type: 'percent' | 'fixed'; value: string; min_subtotal: string; max_discount: string; starts_at: string; ends_at: string; usage_limit: string; is_active: boolean; note: string;
+  first_order_only: boolean; per_customer_limit: string; customer_phone: string };
+const empty: Form = { code: '', discount_type: 'percent', value: '', min_subtotal: '', max_discount: '', starts_at: '', ends_at: '', usage_limit: '', is_active: true, note: '', first_order_only: false, per_customer_limit: '', customer_phone: '' };
 // datetime-local works in local (Dhaka) time; the server stores UTC.
 const toLocal = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 6 * 3600_000).toISOString().slice(0, 16) : '');
 const fromLocal = (v: string) => (v ? `${v}:00+06:00` : null);
@@ -43,6 +45,7 @@ export default function Coupons() {
         _id: f.id ?? null, _code: f.code, _discount_type: f.discount_type, _value: Number(f.value), _min_subtotal: f.min_subtotal || null,
         _max_discount: f.max_discount || null, _starts_at: fromLocal(f.starts_at), _ends_at: fromLocal(f.ends_at), _usage_limit: f.usage_limit || null,
         _is_active: f.is_active, _note: f.note || null,
+        _first_order_only: f.first_order_only, _per_customer_limit: f.per_customer_limit || null, _customer_phone: f.customer_phone || null,
       } as never);
       if (error) throw error;
     },
@@ -50,7 +53,8 @@ export default function Coupons() {
     onError: (e: Error) => toast.error(e.message),
   });
   const edit = (c: Coupon) => setForm({ id: c.id, code: c.code, discount_type: c.discount_type, value: String(c.value), min_subtotal: c.min_subtotal?.toString() ?? '',
-    max_discount: c.max_discount?.toString() ?? '', starts_at: toLocal(c.starts_at), ends_at: toLocal(c.ends_at), usage_limit: c.usage_limit?.toString() ?? '', is_active: c.is_active, note: c.note ?? '' });
+    max_discount: c.max_discount?.toString() ?? '', starts_at: toLocal(c.starts_at), ends_at: toLocal(c.ends_at), usage_limit: c.usage_limit?.toString() ?? '', is_active: c.is_active, note: c.note ?? '',
+    first_order_only: c.first_order_only, per_customer_limit: c.per_customer_limit?.toString() ?? '', customer_phone: c.customer_phone ? `0${c.customer_phone.replace(/^880/, '')}` : '' });
   const link = (code: string) => `${getPublicOrigin()}/?coupon=${code}`;
 
   return (
@@ -77,6 +81,13 @@ export default function Coupons() {
                   </div>
                   <div className="text-sm">
                     <p className="font-semibold">{c.discount_type === 'percent' ? `${c.value}% off` : `৳${c.value} off`}{c.max_discount ? ` (max ৳${c.max_discount})` : ''}</p>
+                    {(c.first_order_only || c.per_customer_limit || c.customer_phone) && (
+                      <p className="flex flex-wrap gap-1 py-0.5">
+                        {c.first_order_only && <Badge variant="outline">First order only</Badge>}
+                        {c.per_customer_limit ? <Badge variant="outline">{c.per_customer_limit} per customer</Badge> : null}
+                        {c.customer_phone && <Badge variant="outline">Only {`0${c.customer_phone.replace(/^880/, '')}`}</Badge>}
+                      </p>
+                    )}
                     <p className="text-muted-foreground">{c.min_subtotal ? `Min ৳${c.min_subtotal} · ` : ''}{c.ends_at ? `Until ${new Date(c.ends_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No end date'}</p>
                   </div>
                   <div className="text-sm">
@@ -136,6 +147,18 @@ export default function Coupons() {
                   <Input id="cp-end" type="datetime-local" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} />
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-per">Uses per customer (optional)</Label>
+                  <Input id="cp-per" type="number" min={1} value={form.per_customer_limit} onChange={(e) => setForm({ ...form, per_customer_limit: e.target.value })} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cp-phone">Only for this phone (optional)</Label>
+                  <Input id="cp-phone" inputMode="tel" placeholder="01712345678" value={form.customer_phone} onChange={(e) => setForm({ ...form, customer_phone: e.target.value })} />
+                </div>
+              </div>
+              <div className="flex items-center gap-2"><Switch id="cp-first" checked={form.first_order_only} onCheckedChange={(v) => setForm({ ...form, first_order_only: v })} /><Label htmlFor="cp-first">First order only (customer has no earlier order)</Label></div>
+              <p className="text-xs text-muted-foreground">Customer rules are checked with the phone number typed at checkout, so the discount appears once the phone is entered.</p>
               <div className="space-y-1.5">
                 <Label htmlFor="cp-note">Note (staff only)</Label>
                 <Textarea id="cp-note" rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />

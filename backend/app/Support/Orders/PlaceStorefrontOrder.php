@@ -220,7 +220,7 @@ final class PlaceStorefrontOrder
         $couponCode = null;
         $notes = [];
         if (is_string($request['coupon_code'] ?? null) && $request['coupon_code'] !== '') {
-            $q = Coupons::quote($request['coupon_code'], $subtotal, true);
+            $q = Coupons::quote($request['coupon_code'], $subtotal, true, $v['phone']);
             if ($q['ok']) {
                 $discount = $q['discount_paisa'];
                 $couponCode = $q['coupon']->code;
@@ -260,6 +260,9 @@ final class PlaceStorefrontOrder
             'admin_notes' => $v['suspectNote'] ?? null,
         ]);
 
+        if ($couponCode !== null) {
+            Coupons::recordUse((string) $q['coupon']->id, $order['id'], $v['phone']);
+        }
         Offers::recordUse($order['id'], $offerDiscount > 0 ? $offer['discount_offer'] : null, $offerDiscount, $freeOffer, $bump['offer'] ?? null);
 
         foreach ($v['items'] as $item) {
