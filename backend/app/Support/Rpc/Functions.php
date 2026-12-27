@@ -233,10 +233,10 @@ final class Functions
     public function public_coupon_quote(array $a): array
     {
         $sub = is_numeric($a['_subtotal'] ?? null) ? max(0, (int) round((float) $a['_subtotal'] * 100)) : 0;
-        $q = \App\Support\Orders\Coupons::quote(is_string($a['_code'] ?? null) ? $a['_code'] : null, $sub);
+        $q = \App\Support\Orders\Coupons::quote(is_string($a['_code'] ?? null) ? $a['_code'] : null, $sub, false, is_string($a['_phone'] ?? null) ? $a['_phone'] : null);
 
         return ['valid' => $q['ok'], 'code' => $q['coupon']->code ?? \App\Support\Orders\Coupons::normalize($a['_code'] ?? ''),
-            'discount' => round($q['discount_paisa'] / 100, 2), 'message' => $q['ok'] ? null : $q['message']];
+            'discount' => round($q['discount_paisa'] / 100, 2), 'message' => $q['ok'] ? null : $q['message'], 'needs_phone' => $q['needs_phone'] ?? false, 'customer_rule' => $q['customer_rule'] ?? false];
     }
 
     /**
@@ -580,6 +580,8 @@ final class Functions
             'ends_at' => $c->ends_at ? str_replace(' ', 'T', substr($c->ends_at, 0, 19)).'Z' : null,
             'usage_limit' => $c->usage_limit === null ? null : (int) $c->usage_limit, 'used_count' => (int) $c->used_count,
             'is_active' => (bool) $c->is_active, 'note' => $c->note,
+            'first_order_only' => (bool) $c->first_order_only, 'per_customer_limit' => $c->per_customer_limit === null ? null : (int) $c->per_customer_limit,
+            'customer_phone' => $c->customer_phone,
             'orders' => DB::table('orders')->where(fn ($q) => $q->where('discount_note', 'Coupon '.$c->code)->orWhere('discount_note', 'like', 'Coupon '.$c->code.' + %'))->where('is_deleted', 0)->count(),
         ])->all();
     }
@@ -606,10 +608,20 @@ final class Functions
 
             return $t ? gmdate('Y-m-d H:i:s', $t) : null;
         };
+        $customerPhone = null;
+        if (is_string($a['_customer_phone'] ?? null) && trim($a['_customer_phone']) !== '') {
+            $customerPhone = \App\Support\Orders\Coupons::normalizePhone($a['_customer_phone']);
+            if (! preg_match('/^8801[3-9][0-9]{8}$/', $customerPhone)) {
+                $this->fail('Customer phone: a Bangladesh mobile number like 01712345678');
+            }
+        }
         $row = ['code' => $code, 'discount_type' => $type, 'value' => $value, 'min_subtotal' => $num($a['_min_subtotal'] ?? null),
             'max_discount' => $num($a['_max_discount'] ?? null), 'starts_at' => $time($a['_starts_at'] ?? null), 'ends_at' => $time($a['_ends_at'] ?? null),
             'usage_limit' => is_numeric($a['_usage_limit'] ?? null) && (int) $a['_usage_limit'] > 0 ? (int) $a['_usage_limit'] : null,
             'is_active' => ($a['_is_active'] ?? true) !== false, 'note' => is_string($a['_note'] ?? null) ? mb_substr($a['_note'], 0, 500) : null,
+            'first_order_only' => ($a['_first_order_only'] ?? false) === true,
+            'per_customer_limit' => is_numeric($a['_per_customer_limit'] ?? null) && (int) $a['_per_customer_limit'] > 0 ? (int) $a['_per_customer_limit'] : null,
+            'customer_phone' => $customerPhone,
             'updated_at' => $this->now()];
         $id = is_string($a['_id'] ?? null) && Str::isUuid($a['_id']) ? $a['_id'] : null;
         $taken = DB::table('coupons')->where('code', $code)->when($id, fn ($q) => $q->where('id', '!=', $id))->exists();

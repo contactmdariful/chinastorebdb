@@ -241,13 +241,15 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
   const subtotal = cartSubtotal + (bumpApplied ? bumpApplied.price : 0);
   // Coupon from the ad link: shown here, checked again by the server when the order is placed.
   const couponCode = getCoupon();
+  // Some coupons depend on the customer (first order, per customer, personal): they are checked once a full phone number is typed.
+  const couponPhone = /^(?:\+?88)?01[3-9]\d{8}$/.test((phoneValue || '').replace(/[\s-]/g, '')) ? phoneValue : '';
   const { data: couponQuote } = useQuery({
-    queryKey: ['coupon-quote', couponCode, subtotal],
+    queryKey: ['coupon-quote', couponCode, subtotal, couponPhone],
     enabled: isCheckoutOpen && !!couponCode && subtotal > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase.rpc('public_coupon_quote' as never, { _code: couponCode, _subtotal: subtotal } as never);
-      return data as { valid: boolean; code: string; discount: number; message: string | null } | null;
+      const { data } = await supabase.rpc('public_coupon_quote' as never, { _code: couponCode, _subtotal: subtotal, _phone: couponPhone || null } as never);
+      return data as { valid: boolean; code: string; discount: number; message: string | null; needs_phone?: boolean; customer_rule?: boolean } | null;
     },
   });
   const couponDiscount = couponQuote?.valid ? couponQuote.discount : 0;
@@ -543,6 +545,9 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
                           <p className="text-center text-sm text-muted-foreground" data-order-summary>
                             {[bumpApplied ? `${bumpApplied.name} ${bnTaka(bumpApplied.price)} সহ` : '', !(freeShipping || offerFreeShipping) && shippingCost > 0 ? `ডেলিভারি চার্জ ${bnTaka(shippingCost)} সহ` : '', couponDiscount > 0 ? `কুপন ছাড় ${bnTaka(couponDiscount)}` : '', offerDiscount > 0 ? `${offerQuote.discount_name || 'অফার'} ছাড় ${bnTaka(offerDiscount)}` : ''].filter(Boolean).join(' · ')}
                           </p>
+                        )}
+                        {couponDiscount === 0 && couponQuote?.customer_rule && couponQuote.message && (
+                          <p className="text-center text-xs text-muted-foreground" data-coupon-hint>কুপন {couponQuote.code}: {couponQuote.message}</p>
                         )}
                         {nudge && (
                           <div data-offer-nudge>
