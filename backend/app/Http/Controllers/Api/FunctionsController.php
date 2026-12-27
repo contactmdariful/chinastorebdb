@@ -17,6 +17,7 @@ use App\Functions\ManageTeam;
 use App\Functions\OrderLock;
 use App\Functions\OrderNotes;
 use App\Functions\RecoveryAdmin;
+use App\Functions\SiteMailAdmin;
 use App\Functions\PaymentGateway;
 use App\Functions\TiktokEvents;
 use App\Functions\Uddoktapay;
@@ -71,6 +72,7 @@ class FunctionsController extends Controller
         'order-lock' => OrderLock::class,
         'order-notes' => OrderNotes::class,
         'recovery' => RecoveryAdmin::class,
+        'site-mail' => SiteMailAdmin::class,
         'uddoktapay' => Uddoktapay::class,
         'payment-gateway' => PaymentGateway::class,
         'tiktok-events' => TiktokEvents::class,

@@ -29,6 +29,7 @@ final class OrderNotifier
         // The WhatsApp copy, after the SMS (an admin alert may first look up the courier rating). Queued,
         // independent of the SMS settings, never throws.
         \App\Support\WhatsApp\WhatsAppOrders::notify($input, $internal);
+        \App\Support\Mail\SiteMail::notifyOrder($input, $internal);
 
         return $result;
     }

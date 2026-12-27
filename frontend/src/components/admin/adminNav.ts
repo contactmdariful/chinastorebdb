@@ -136,6 +136,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { title: 'Couriers', url: '/admin/settings?tab=couriers', perm: 'settings.view' },
       { title: 'SMS', url: '/admin/settings?tab=sms', perm: 'settings.view' },
       { title: 'WhatsApp', url: '/admin/settings?tab=whatsapp', perm: 'settings.view' },
+      { title: 'E-mail', url: '/admin/settings?tab=email', perm: 'settings.view' },
       { title: 'Admin Notifications', url: '/admin/settings?tab=admin-notifications', perm: 'settings.view' },
       { title: 'Inventory Alerts', url: '/admin/settings?tab=inventory-alerts', perm: 'settings.view' },
       { title: 'Fraud Check', url: '/admin/settings?tab=fraud-check', perm: 'settings.view' },
