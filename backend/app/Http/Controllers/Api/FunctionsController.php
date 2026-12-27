@@ -16,6 +16,7 @@ use App\Functions\LowStockNotification;
 use App\Functions\ManageTeam;
 use App\Functions\OrderLock;
 use App\Functions\OrderNotes;
+use App\Functions\BackupAdmin;
 use App\Functions\RecoveryAdmin;
 use App\Functions\SiteMailAdmin;
 use App\Functions\PaymentGateway;
@@ -72,6 +73,7 @@ class FunctionsController extends Controller
         'order-lock' => OrderLock::class,
         'order-notes' => OrderNotes::class,
         'recovery' => RecoveryAdmin::class,
+        'backup' => BackupAdmin::class,
         'site-mail' => SiteMailAdmin::class,
         'uddoktapay' => Uddoktapay::class,
         'payment-gateway' => PaymentGateway::class,

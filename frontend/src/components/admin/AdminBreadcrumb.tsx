@@ -53,6 +53,7 @@ const settingsTabLabels: Record<string, { en: string; bn: string }> = {
   'payment': { en: 'Payment Gateway', bn: 'পেমেন্ট গেটওয়ে' },
   'advance-payment': { en: 'Advance Payment', bn: 'অগ্রিম পেমেন্ট' },
   'security': { en: 'Sign-in Security', bn: 'সাইন-ইন সিকিউরিটি' },
+  'backups': { en: 'Backups', bn: 'ব্যাকআপ' },
   'risk': { en: 'Risk Advice', bn: 'ঝুঁকি পরামর্শ' },
   'recovery': { en: 'Recovery Messages', bn: 'রিকভারি মেসেজ' },
   'email': { en: 'E-mail', bn: 'ইমেইল' },

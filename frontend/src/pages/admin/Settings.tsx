@@ -36,6 +36,7 @@ import ColorsSettings from '@/components/admin/settings/ColorsSettings';
 import RecoverySettings from '@/components/admin/settings/RecoverySettings';
 import RiskSettings from '@/components/admin/settings/RiskSettings';
 import SecuritySettings from '@/components/admin/settings/SecuritySettings';
+import BackupSettings from '@/components/admin/settings/BackupSettings';
 import EmailSettings from '@/components/admin/settings/EmailSettings';
 import OrderTeamSettingsCard from '@/components/admin/settings/OrderTeamSettings';
 import MetaTrackingSettings from '@/components/admin/settings/MetaTrackingSettings';
@@ -1762,6 +1763,7 @@ const Settings = () => {
         {activeTab === 'recovery' && <RecoverySettings />}
         {activeTab === 'risk' && <RiskSettings />}
         {activeTab === 'security' && <SecuritySettings />}
+        {activeTab === 'backups' && <BackupSettings />}
         {activeTab === 'email' && <EmailSettings />}
         {activeTab === 'order-team' && <OrderTeamSettingsCard />}
         {activeTab === 'clarity' && <ClaritySettings />}

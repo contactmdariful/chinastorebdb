@@ -32,3 +32,7 @@ Schedule::call(fn () => \App\Support\Mail\SiteMail::dispatchDue())->everyMinute(
 
 // Sign-in attempt log: keep 90 days.
 Schedule::call(fn () => \App\Support\Auth\LoginLog::prune(90))->dailyAt('03:41')->name('prune-login-events')->withoutOverlapping(10);
+
+// Backups: the nightly database backup (Sundays also the uploads), a requested "Back up now", and a morning check that a good one exists.
+Schedule::call(fn () => \App\Support\Backup\Backup::nightly())->timezone('Asia/Dhaka')->dailyAt('03:10')->name('backup-nightly')->withoutOverlapping(120);
+Schedule::call(fn () => \App\Support\Backup\Backup::runIfRequested())->everyMinute()->name('backup-requested')->withoutOverlapping(60);
