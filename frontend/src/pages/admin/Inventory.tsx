@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import StockCountDialog from '@/components/admin/StockCountDialog';
+import { useAuth } from '@/contexts/AuthContext';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -159,6 +161,7 @@ const Inventory = () => {
   const [isSendingAlert, setIsSendingAlert] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { userRoles } = useAuth();
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-inventory'],
@@ -269,6 +272,10 @@ const Inventory = () => {
             <p className="text-xs sm:text-sm text-muted-foreground">Ship হলে স্টক কমে, মাল রিসিভ করলে ফেরে।</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
+            <StockCountDialog
+              canApply={(userRoles ?? []).some((r) => ['super_admin', 'admin', 'manager'].includes(r))}
+              variants={rows.map((r) => ({ id: r.variant_id, stock: r.available, held: r.reserved, label: [r.name, [r.size, r.color].filter(Boolean).join(' / ')].filter(Boolean).join(' — ') }))}
+            />
             <Button variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}><Download className="mr-2 h-4 w-4" />CSV</Button>
             <Button variant="outline" size="sm" onClick={handleSendLowStockAlert} disabled={isSendingAlert || sum.low + sum.out === 0}>
               {isSendingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
