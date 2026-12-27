@@ -2,7 +2,9 @@
 
 namespace App\Support\Purchasing;
 
+use App\Support\Orders\Inventory;
 use App\Support\Orders\OrderStock;
+use App\Support\Rest\Hooks\WriteHooks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -190,7 +192,11 @@ final class Purchasing
                 $onHand = (int) DB::table('product_variants')->where('product_id', $i->product_id)->sum('stock');
                 $prev = $product->cost_price === null ? null : (float) $product->cost_price;
                 $new = $prev === null || $onHand <= 0 ? $landed : round(($onHand * $prev + (int) $i->qty * $landed) / ($onHand + (int) $i->qty), 2);
-                OrderStock::move($variant, (int) $i->qty, 'purchase_received', $i->product_id, null, 'PO #'.$po->po_number, $userId);
+                // Same as a manual stock "add": history is in on-hand units (sellable stock plus what orders are holding).
+                $held = OrderStock::heldByVariant()[$variant->id] ?? 0;
+                Inventory::log($variant->id, $i->product_id, (int) $variant->stock + $held, (int) $variant->stock + $held + (int) $i->qty, 'purchase_received', 'PO #'.$po->po_number, $userId);
+                DB::table('product_variants')->where('id', $variant->id)->update(['stock' => (int) $variant->stock + (int) $i->qty]);
+                WriteHooks::afterWrite('product_variants');
                 DB::table('products')->where('id', $i->product_id)->update(['cost_price' => $new]);
                 DB::table('purchase_items')->where('id', $i->id)->update(['landed_unit_cost' => $landed, 'prev_avg_cost' => $prev, 'new_avg_cost' => $new]);
                 $moved[] = ['product_id' => $i->product_id, 'qty' => (int) $i->qty, 'landed' => $landed, 'avg' => $new];
