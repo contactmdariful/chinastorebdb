@@ -9,6 +9,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useCart } from '@/contexts/CartContext';
 import { ProductWithDetails } from '@/types/database';
 import SizeSelectionModal from './SizeSelectionModal';
+import { fromPrice, hasOwnPrices, pickVariant } from '@/lib/variantOptions';
 import ProductOfferBadges from './ProductOfferBadges';
 import { ShoppingCart, Star, Cpu } from 'lucide-react';
 import { toast } from 'sonner';
@@ -50,12 +51,15 @@ const ProductCard = ({ product, ratingData, priority = false, cartOnly = true }:
 
   const name = product.name_en;
   const mainImage = product.images?.[0]?.image_url;
+  // Packs with their own prices show "from ৳X" and no single discount.
+  const ownPrices = hasOwnPrices(product.variants || []);
   const comparePrice = product.compare_price ?? 0;
-  const hasDiscount = comparePrice > product.price;
+  const hasDiscount = !ownPrices && comparePrice > product.price;
   const discountPercent = hasDiscount
     ? Math.round(((comparePrice - product.price) / comparePrice) * 100)
     : 0;
 
+  const shownPrice = ownPrices ? fromPrice(product.price, product.variants || []) : product.price;
   const totalStock = (product.variants || []).reduce((acc, v) => acc + v.stock, 0);
 
   // Extract unique in-stock colors with their variant image
@@ -80,11 +84,15 @@ const ProductCard = ({ product, ratingData, priority = false, cartOnly = true }:
     ? (uniqueColors.find(c => c.name === hoveredColor)?.imageUrl || mainImage)
     : mainImage;
 
-  const canSkipModal = (): { skip: boolean; color?: string } => {
+  const canSkipModal = (): { skip: boolean; color?: string; size?: string } => {
     const variants = product.variants || [];
     if (variants.length === 0) return { skip: true };
     const inStock = variants.filter(v => v.stock > 0);
     if (inStock.length === 0) return { skip: true };
+    // Sizes / packs: only one thing to buy skips the dialog, otherwise the customer picks.
+    if (inStock.some(v => v.size)) {
+      return inStock.length === 1 ? { skip: true, color: inStock[0].color?.name, size: inStock[0].size?.name } : { skip: false };
+    }
     const hasColors = inStock.some(v => v.color_id);
     if (!hasColors) return { skip: true };
     const uniqueColors = [...new Set(inStock.flatMap(v => v.color ? [v.color.name] : []))];
@@ -92,13 +100,15 @@ const ProductCard = ({ product, ratingData, priority = false, cartOnly = true }:
     return { skip: false };
   };
 
-  const directAdd = (color?: string, mode: 'buy' | 'cart' = 'buy') => {
+  const directAdd = (color?: string, mode: 'buy' | 'cart' = 'buy', size?: string) => {
     const colorData = color ? product.variants?.find(v => v.color?.name === color)?.color : null;
+    const own = size && ownPrices ? pickVariant(product.variants || [], size, color) : null;
     addItem({
       productId: product.id,
       productName: product.name_en,
-      price: product.price,
-      comparePrice: product.compare_price,
+      price: own?.price && own.price > 0 ? own.price : product.price,
+      comparePrice: own?.price && own.price > 0 ? own.compare_price ?? undefined : product.compare_price,
+      size,
       color,
       colorHex: colorData?.hex_code,
       quantity: 1,
@@ -112,24 +122,25 @@ const ProductCard = ({ product, ratingData, priority = false, cartOnly = true }:
   };
 
   const handleAddToCart = () => {
-    const { skip, color } = canSkipModal();
-    if (skip) { directAdd(color, 'cart'); return; }
+    const { skip, color, size } = canSkipModal();
+    if (skip) { directAdd(color, 'cart', size); return; }
     setModalMode('cart'); setShowModal(true);
   };
 
   const handleBuyNow = () => {
-    const { skip, color } = canSkipModal();
-    if (skip) { directAdd(color, 'buy'); return; }
+    const { skip, color, size } = canSkipModal();
+    if (skip) { directAdd(color, 'buy', size); return; }
     setModalMode('buy'); setShowModal(true);
   };
 
-  const handleModalSelect = (_size: string, quantity: number, color?: string) => {
+  const handleModalSelect = (size: string, quantity: number, color?: string, price?: number, compare?: number | null) => {
     const colorData = color ? product.variants?.find(v => v.color?.name === color)?.color : null;
     addItem({
       productId: product.id,
       productName: product.name_en,
-      price: product.price,
-      comparePrice: product.compare_price,
+      price: price ?? product.price,
+      comparePrice: price !== undefined && price !== product.price ? compare ?? undefined : product.compare_price,
+      size: size === 'Default' ? undefined : size,
       color,
       colorHex: colorData?.hex_code,
       quantity,
@@ -211,7 +222,7 @@ const ProductCard = ({ product, ratingData, priority = false, cartOnly = true }:
 
           <div className="flex items-baseline gap-2 flex-wrap">
             <span className="text-base font-bold text-primary">
-              <span className="text-xs font-medium">{t('common.taka')}</span>{Math.round(product.price).toLocaleString('en-US')}
+              <span className="text-xs font-medium">{t('common.taka')}</span>{Math.round(shownPrice).toLocaleString('en-US')}
             </span>
             {hasDiscount && (
               <span className="text-xs text-muted-foreground line-through">

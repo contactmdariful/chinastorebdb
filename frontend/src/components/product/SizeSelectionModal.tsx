@@ -9,12 +9,13 @@ import { Button } from '@/components/ui/button';
 import { ProductVariant } from '@/types/database';
 import { Minus, Plus, Package, Check } from 'lucide-react';
 import { getOptimizedImageUrl } from '@/lib/imageUtils';
+import { hasOwnPrices, isNoSize, pickVariant, sizeOptions, variantComparePrice, variantPrice } from '@/lib/variantOptions';
 
 interface SizeSelectionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   variants?: ProductVariant[];
-  onSelect: (size: string, quantity: number, color?: string) => void;
+  onSelect: (size: string, quantity: number, color?: string, price?: number, comparePrice?: number | null) => void;
   productName?: string;
   productPrice?: number;
   productImage?: string;
@@ -30,6 +31,7 @@ const SizeSelectionModal = ({
   productImage,
 }: SizeSelectionModalProps) => {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
 
   const getAvailableColors = () => {
@@ -54,7 +56,21 @@ const SizeSelectionModal = ({
 
   const availableColors = getAvailableColors();
 
+  const hasSizes = variants.some(v => v.size);
+  // Sizes on offer for the picked colour; a colour comes first when the product has colours.
+  const sizeChoices = hasSizes && (availableColors.length === 0 || selectedColor) ? sizeOptions(variants, selectedColor) : [];
+  const picked = pickVariant(variants, selectedSize, selectedColor);
+  const ownPrices = hasOwnPrices(variants);
+  const unitPrice = productPrice === undefined ? undefined : ownPrices && (selectedSize || !hasSizes) ? variantPrice(productPrice, picked) : productPrice;
+  const unitCompare = productPrice === undefined || !ownPrices || !selectedSize ? null : variantComparePrice(null, picked);
+
   const getSelectedStock = () => {
+    if (hasSizes) {
+      if (!selectedSize) return 0;
+      return variants
+        .filter(v => v.size?.name === selectedSize && (!selectedColor || !v.color || v.color.name === selectedColor))
+        .reduce((sum, v) => sum + v.stock, 0);
+    }
     if (selectedColor) {
       return variants
         .filter(v => v.color?.name === selectedColor)
@@ -70,23 +86,26 @@ const SizeSelectionModal = ({
 
   const canConfirm = () => {
     if (availableColors.length > 0 && !selectedColor) return false;
+    if (hasSizes && !selectedSize) return false;
     return selectedStock > 0 && quantity > 0;
+  };
+
+  const reset = () => {
+    setSelectedColor(null);
+    setSelectedSize(null);
+    setQuantity(1);
   };
 
   const handleConfirm = () => {
     if (canConfirm()) {
-      onSelect('Default', quantity, selectedColor || undefined);
+      onSelect(selectedSize && !isNoSize(selectedSize) ? selectedSize : 'Default', quantity, selectedColor || undefined, unitPrice, unitCompare);
       onOpenChange(false);
-      setSelectedColor(null);
-      setQuantity(1);
+      reset();
     }
   };
 
   const handleClose = (isOpen: boolean) => {
-    if (!isOpen) {
-      setSelectedColor(null);
-      setQuantity(1);
-    }
+    if (!isOpen) reset();
     onOpenChange(isOpen);
   };
 
@@ -111,8 +130,11 @@ const SizeSelectionModal = ({
             )}
             <div className="min-w-0 flex-1">
               <h3 className="font-semibold text-sm line-clamp-2 text-foreground">{productName}</h3>
-              {productPrice !== undefined && (
-                <p className="text-primary font-bold text-lg mt-0.5">৳{productPrice}</p>
+              {unitPrice !== undefined && (
+                <p className="text-primary font-bold text-lg mt-0.5">
+                  ৳{unitPrice}
+                  {unitCompare ? <span className="ml-2 text-xs font-normal text-muted-foreground line-through">৳{unitCompare}</span> : null}
+                </p>
               )}
             </div>
           </div>
@@ -133,7 +155,7 @@ const SizeSelectionModal = ({
                   return (
                     <button
                       key={colorInfo.name}
-                      onClick={() => { setSelectedColor(colorInfo.name); setQuantity(1); }}
+                      onClick={() => { setSelectedColor(colorInfo.name); setSelectedSize(null); setQuantity(1); }}
                       className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border-2 transition-all text-left ${
                         isSelected 
                           ? 'border-primary bg-primary/5 shadow-sm' 
@@ -163,8 +185,37 @@ const SizeSelectionModal = ({
             </div>
           )}
 
+          {/* Size / pack selection */}
+          {sizeChoices.length > 0 && (
+            <div className="space-y-2.5">
+              <p className="text-sm font-medium text-muted-foreground">Size / Pack</p>
+              <div className="grid grid-cols-2 gap-2">
+                {sizeChoices.map((opt) => {
+                  const isSelected = selectedSize === opt.name;
+                  const out = opt.stock <= 0;
+                  return (
+                    <button
+                      key={opt.name}
+                      type="button"
+                      disabled={out}
+                      onClick={() => { setSelectedSize(opt.name); setQuantity(1); }}
+                      className={`flex flex-col rounded-xl border-2 px-3 py-2 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isSelected ? 'border-primary bg-primary/5 shadow-sm' : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                      }`}
+                    >
+                      <span className="text-sm font-medium">{opt.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {out ? 'Out of stock' : opt.price != null ? `৳${opt.price}` : `${opt.stock} in stock`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Quantity Selection */}
-          {(availableColors.length === 0 || selectedColor) && selectedStock > 0 && (
+          {(availableColors.length === 0 || selectedColor) && (!hasSizes || selectedSize) && selectedStock > 0 && (
             <div className="space-y-3 pt-3 border-t border-border">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-muted-foreground">Quantity</p>
@@ -187,8 +238,8 @@ const SizeSelectionModal = ({
 
           <Button className="w-full h-11 rounded-xl font-semibold" disabled={!canConfirm()} onClick={handleConfirm}>
             Confirm Selection
-            {canConfirm() && productPrice && (
-              <span className="ml-2 opacity-80">• ৳{productPrice * quantity}</span>
+            {canConfirm() && unitPrice && (
+              <span className="ml-2 opacity-80">• ৳{unitPrice * quantity}</span>
             )}
           </Button>
         </div>

@@ -75,7 +75,7 @@ function snapshotFromProduct(product?: ProductWithDetails | null): string {
   return productFormSnapshot({
     form: initialFormData(product),
     simpleStock: product?.variants?.find(v => !v.size_id && !v.color_id)?.stock?.toString() || '0',
-    variants: (product?.variants || []).map(v => ({ sizeId: v.size_id, colorId: v.color_id, stock: v.stock, imageUrl: v.image_url || null })),
+    variants: (product?.variants || []).map(v => ({ sizeId: v.size_id, colorId: v.color_id, stock: v.stock, imageUrl: v.image_url || null, price: v.price ?? null, comparePrice: v.compare_price ?? null, weightG: v.weight_g ?? null })),
     specs: (product?.specifications || []).map(s => ({ spec_key: s.spec_key, spec_value: s.spec_value })),
     categories: product?.categories?.map((c) => c.id) || [],
     images: product?.images?.map((i) => ({ url: i.image_url, alt: i.alt_text || '' })) || [],
@@ -129,6 +129,9 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
         colorHex: v.color?.hex_code || null,
         stock: v.stock,
         imageUrl: v.image_url || null,
+        price: v.price ?? null,
+        comparePrice: v.compare_price ?? null,
+        weightG: v.weight_g ?? null,
       })));
     }
   }, [existingVariants]);
@@ -269,7 +272,7 @@ const ProductForm = ({ product, onSuccess, variant = 'dialog', backTo = '/admin/
 
       if (!productId) throw new Error('Product save returned no ID');
       await saveProductRelations(productId, product, {
-        variants: variants.length > 0 ? variants.map(v => ({ size_id: v.sizeId, color_id: v.colorId, stock: v.stock, image_url: v.imageUrl }))
+        variants: variants.length > 0 ? variants.map(v => ({ size_id: v.sizeId, color_id: v.colorId, stock: v.stock, image_url: v.imageUrl, price: v.price ?? null, compare_price: v.comparePrice ?? null, weight_g: v.weightG ?? null }))
           : [{ size_id: null, color_id: null, stock: parseInt(simpleStock) || 0 }],
         categories: selectedCategories,
         images,

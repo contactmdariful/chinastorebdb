@@ -20,7 +20,7 @@ const listingColumns = `
     video_url, is_active, is_featured, brand_id, created_at, updated_at,
     product_images (id, product_id, image_url, alt_text, sort_order),
     product_variants (
-      id, product_id, size_id, color_id, stock, sku_suffix, image_url,
+      id, product_id, size_id, color_id, stock, sku_suffix, image_url, price, compare_price, weight_g,
       size:sizes(id, name, sort_order), color:colors(id, name, hex_code)
     ),
     product_categories (category_id, categories (id, name_en, slug, type, parent_id))

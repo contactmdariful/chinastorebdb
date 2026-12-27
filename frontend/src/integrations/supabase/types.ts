@@ -1931,33 +1931,42 @@ export type Database = {
       product_variants: {
         Row: {
           color_id: string | null
+          compare_price: number | null
           created_at: string
           id: string
           image_url: string | null
+          price: number | null
           product_id: string
           size_id: string | null
           sku_suffix: string | null
           stock: number
+          weight_g: number | null
         }
         Insert: {
           color_id?: string | null
+          compare_price?: number | null
           created_at?: string
           id?: string
           image_url?: string | null
+          price?: number | null
           product_id: string
           size_id?: string | null
           sku_suffix?: string | null
           stock?: number
+          weight_g?: number | null
         }
         Update: {
           color_id?: string | null
+          compare_price?: number | null
           created_at?: string
           id?: string
           image_url?: string | null
+          price?: number | null
           product_id?: string
           size_id?: string | null
           sku_suffix?: string | null
           stock?: number
+          weight_g?: number | null
         }
         Relationships: [
           {

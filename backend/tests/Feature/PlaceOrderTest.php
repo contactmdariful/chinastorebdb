@@ -246,6 +246,83 @@ class PlaceOrderTest extends TestCase
         $this->postJson('/functions/v1/not-a-function')->assertStatus(404);
     }
 
+    public function test_pack_sizes_have_their_own_price_and_stock(): void
+    {
+        $kg = (string) Str::uuid();
+        $half = (string) Str::uuid();
+        DB::table('sizes')->insert([['id' => $kg, 'name' => '1 kg'], ['id' => $half, 'name' => '500 g']]);
+        $kgVariant = (string) Str::uuid();
+        $halfVariant = (string) Str::uuid();
+        DB::table('product_variants')->where('id', $this->rackVariant)->delete();
+        DB::table('product_variants')->insert([
+            ['id' => $kgVariant, 'product_id' => $this->rack, 'size_id' => $kg, 'stock' => 10, 'price' => '900.00', 'weight_g' => 1000],
+            ['id' => $halfVariant, 'product_id' => $this->rack, 'size_id' => $half, 'stock' => 4, 'price' => '480.00', 'weight_g' => 500],
+        ]);
+        // A "buy more" tier on the product must not touch a pack that has its own price.
+        DB::table('products')->where('id', $this->rack)->update(['quantity_tiers' => json_encode([['qty' => 2, 'price' => 100]])]);
+
+        $j = $this->place($this->body(['items' => [['product_id' => $this->rack, 'quantity' => 2, 'size' => '500 g']]]))->assertOk()->json();
+
+        $this->assertSame(960, $j['subtotal']);
+        $this->assertSame(2, (int) DB::table('product_variants')->where('id', $halfVariant)->value('stock'));
+        $this->assertSame(10, (int) DB::table('product_variants')->where('id', $kgVariant)->value('stock'));
+        $item = DB::table('order_items')->where('order_id', $j['orderId'])->first();
+        $this->assertSame('480.00', $item->product_price);
+        $this->assertSame('500 g', $item->size);
+    }
+
+    public function test_pack_without_enough_stock_is_refused_even_when_another_pack_has_plenty(): void
+    {
+        $kg = (string) Str::uuid();
+        $half = (string) Str::uuid();
+        DB::table('sizes')->insert([['id' => $kg, 'name' => '1 kg'], ['id' => $half, 'name' => '500 g']]);
+        DB::table('product_variants')->where('id', $this->rackVariant)->delete();
+        DB::table('product_variants')->insert([
+            ['id' => (string) Str::uuid(), 'product_id' => $this->rack, 'size_id' => $kg, 'stock' => 10],
+            ['id' => (string) Str::uuid(), 'product_id' => $this->rack, 'size_id' => $half, 'stock' => 1],
+        ]);
+
+        $r = $this->place($this->body(['items' => [['product_id' => $this->rack, 'quantity' => 2, 'size' => '500 g']]]));
+
+        $r->assertStatus(409)->assertJson(["error_code" => "OUT_OF_STOCK"]);
+        $this->assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_placeholder_default_size_is_treated_as_no_size(): void
+    {
+        $kg = (string) Str::uuid();
+        DB::table('sizes')->insert([['id' => $kg, 'name' => '1 kg']]);
+        DB::table('product_variants')->where('id', $this->rackVariant)->delete();
+        $variant = (string) Str::uuid();
+        DB::table('product_variants')->insert(['id' => $variant, 'product_id' => $this->rack, 'size_id' => $kg, 'stock' => 5, 'price' => '900.00']);
+
+        // The quick-add dialog sends "Default" when no size was picked.
+        $j = $this->place($this->body(['items' => [['product_id' => $this->rack, 'quantity' => 1, 'size' => 'Default']]]))->assertOk()->json();
+
+        // No real size was named, so the product's price applies and the stock still comes off a variant.
+        $this->assertSame(3499, $j['subtotal']);
+        $this->assertSame(4, (int) DB::table('product_variants')->where('id', $variant)->value('stock'));
+    }
+
+    public function test_a_line_with_no_size_is_not_charged_one_packs_price(): void
+    {
+        $kg = (string) Str::uuid();
+        DB::table('sizes')->insert([['id' => $kg, 'name' => '1 kg']]);
+        DB::table('product_variants')->where('id', $this->rackVariant)->delete();
+        DB::table('product_variants')->insert(['id' => (string) Str::uuid(), 'product_id' => $this->rack, 'size_id' => $kg, 'stock' => 5, 'price' => '900.00']);
+
+        // A landing page or old cart sends no size: the product's own price applies.
+        $j = $this->place($this->body())->assertOk()->json();
+
+        $this->assertSame(6998, $j['subtotal']);
+    }
+
+    public function test_a_variant_without_its_own_price_uses_the_product_price(): void
+    {
+        $j = $this->place($this->body())->assertOk()->json(); // the plain variant, no price column set
+        $this->assertSame(6998, $j['subtotal']);
+    }
+
     public function test_quantity_offer_sets_the_unit_price(): void
     {
         DB::table('products')->where('id', $this->rack)->update(['quantity_tiers' => json_encode([['qty' => 2, 'price' => 3299], ['qty' => 3, 'price' => 3199], ['qty' => 4, 'price' => 3600]])]);

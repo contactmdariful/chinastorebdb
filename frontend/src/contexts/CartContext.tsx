@@ -4,6 +4,7 @@ import { trackMetaEvent } from '@/lib/metaPixel';
 import { trackAd } from '@/lib/trackingHub';
 import { applyCartAddition } from '@/lib/cartAddition';
 import { lineTotal, normalizeTiers } from '@/lib/quantityTiers';
+import { pickVariant, type OptionVariant } from '@/lib/variantOptions';
 import { supabase } from '@/integrations/supabase/client';
 import { useSiteSetting } from '@/hooks/useSiteSettingsAll';
 
@@ -110,24 +111,29 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     void (async () => {
       const { data, error } = await supabase
         .from('products')
-        .select('id,name_en,price,compare_price,is_active,quantity_tiers,product_images(image_url,sort_order)')
+        .select('id,name_en,price,compare_price,is_active,quantity_tiers,product_images(image_url,sort_order),product_variants(price,compare_price,stock,size:sizes(name),color:colors(name))')
         .in('id', productKey.split(','));
       if (error || !Array.isArray(data)) return;
-      type Row = { id: string; name_en: string | null; price: number | string; compare_price?: number | string | null; is_active: boolean | null; quantity_tiers?: unknown; product_images?: { image_url: string | null; sort_order: number | null }[] | null };
+      type Row = { id: string; name_en: string | null; price: number | string; compare_price?: number | string | null; is_active: boolean | null; quantity_tiers?: unknown; product_variants?: OptionVariant[] | null; product_images?: { image_url: string | null; sort_order: number | null }[] | null };
       const byId = new Map((data as unknown as Row[]).map((p) => [p.id, p]));
       setItems((current) => {
         let changed = false;
         const next = current.flatMap((item) => {
           const p = byId.get(item.productId);
           if (!p || p.is_active === false) { changed = true; return []; }
-          const price = Number(p.price);
+          // A pack / size with its own price keeps that price (and no "buy more" tiers).
+          const variant = pickVariant(p.product_variants ?? [], item.size, item.color);
+          const own = !!variant && variant.price != null && Number(variant.price) > 0;
+          const price = own ? Number(variant!.price) : Number(p.price);
           const firstImage = [...(p.product_images || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))[0]?.image_url || undefined;
           const staleImage = !item.imageUrl || /\.supabase\.co\//.test(item.imageUrl);
           const updated = {
             ...item,
             price: Number.isFinite(price) ? price : item.price,
-            comparePrice: p.compare_price == null ? null : Number(p.compare_price),
-            tiers: normalizeTiers(p.quantity_tiers),
+            comparePrice: own
+              ? (variant!.compare_price != null && Number(variant!.compare_price) > price ? Number(variant!.compare_price) : null)
+              : p.compare_price == null ? null : Number(p.compare_price),
+            tiers: own ? [] : normalizeTiers(p.quantity_tiers),
             productName: p.name_en || item.productName,
             imageUrl: staleImage && firstImage ? firstImage : item.imageUrl,
           };
