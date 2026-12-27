@@ -125,8 +125,8 @@ function LandingView({ slug }: { slug: string }) {
     return startEngagement(() => (productId.current ? [productId.current] : []));
   }, [page?.id, page?.live]);
   // Once per visit, in order, after the PageView: LandingPageView (this page), ViewContent (its product), then — because
-  // the whole page is a checkout page — AddToCart and InitiateCheckout, which the order block sends once per visit
-  // (the event ids keep them from counting twice). A direct visit already sent PageView and ViewContent from the HTML.
+  // the whole page is a checkout page — AddToCart and InitiateCheckout, which the order block sends once per visit, when the
+  // visitor first clicks or types in the form (or on open when "autoEvents" is switched on; the event ids keep them from counting twice). A direct visit already sent PageView and ViewContent from the HTML.
   useEffect(() => {
     if (!page?.live) return;
     let dead = false;
@@ -137,7 +137,8 @@ function LandingView({ slug }: { slug: string }) {
       if (!claimEarlyProductView(product.id)) {
         await trackMetaEventOnce('ViewContent', { content_ids: [product.id], content_name: product.name_en, content_type: 'product', value: product.price, currency: 'BDT', content_category: product.categories?.[0]?.name_en });
       }
-      if (dead || settings?.autoEvents === false) return;
+      // AddToCart / InitiateCheckout on page open only when the owner switched that on; by default they wait for the form to be touched.
+      if (dead || settings?.autoEvents !== true) return;
       try {
         const key = `zb:lp-auto:${product.id}`;
         if (sessionStorage.getItem(key)) return;

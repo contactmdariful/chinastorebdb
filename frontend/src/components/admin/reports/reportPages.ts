@@ -14,6 +14,7 @@ export const REPORT_GROUPS: { title: string; items: ReportPage[] }[] = [
   { title: 'Orders & stock', items: [
     { key: 'sales', label: 'Sales', hint: 'Orders and products sold' },
     { key: 'sources', label: 'Sources & Ads', hint: 'Which ads bring orders, Meta connection' },
+    { key: 'cancels', label: 'Cancel reasons', hint: 'Why orders are cancelled' },
     { key: 'couriers', label: 'Courier outcomes', hint: 'Delivered / returned by courier' },
     { key: 'returns', label: 'Returns', hint: 'Parcels that came back' },
     { key: 'stock', label: 'Stock', hint: 'What is on the shelf' },

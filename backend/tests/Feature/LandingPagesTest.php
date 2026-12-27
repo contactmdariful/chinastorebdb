@@ -154,6 +154,10 @@ class LandingPagesTest extends TestCase
         $this->assertSame('+8801712345678', $pub['floating']['whatsapp']);
         $this->assertTrue($pub['keepCart']);
         $this->assertTrue($pub['stickyBar']['enabled'] === false); // not sent, so off
+        // AddToCart / InitiateCheckout wait for the first touch of the order form unless the owner switches page-open events on
+        $this->assertFalse($pub['autoEvents']);
+        $this->lp(['action' => 'settings_save', 'settings' => ['autoEvents' => true]], $h)->assertOk();
+        $this->assertTrue($this->lp(['action' => 'get', 'slug' => 'css-page'])->json('settings.autoEvents'));
     }
 
     public function test_stats_count_orders_from_exactly_that_page(): void

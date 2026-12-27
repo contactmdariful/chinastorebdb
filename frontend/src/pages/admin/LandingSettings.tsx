@@ -34,7 +34,7 @@ function GeneralCard() {
       <CardContent className="space-y-4">
         <Toggle label="Sticky order bar on phones" hint="A bar at the bottom with the price that scrolls to the order form." checked={s.stickyBar.enabled} onChange={(v) => set({ stickyBar: { ...s.stickyBar, enabled: v } })} />
         {s.stickyBar.enabled && <Field label="Bar button text"><Input value={s.stickyBar.label} onChange={(e) => set({ stickyBar: { ...s.stickyBar, label: e.target.value } })} placeholder="অর্ডার করুন" /></Field>}
-        <Toggle label="Send the order-flow events when a visitor opens the page" hint="PageView, LandingPageView, ViewContent, AddToCart and InitiateCheckout are sent automatically once per visit (no click needed). Turn off to send AddToCart and InitiateCheckout only when the visitor touches the order form." checked={s.autoEvents !== false} onChange={(v) => set({ autoEvents: v })} />
+        <Toggle label="Send AddToCart and InitiateCheckout when a visitor opens the page" hint="Off (recommended): they are sent once per visit when the visitor first clicks or types in the order form, so your audiences and reports hold people who started an order. On: they are sent on page open with no click. PageView, LandingPageView and ViewContent are always sent on open." checked={s.autoEvents === true} onChange={(v) => set({ autoEvents: v })} />
         <div className="space-y-3 rounded-lg border p-3">
           <p className="text-sm font-semibold">Floating contact buttons</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
