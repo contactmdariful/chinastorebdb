@@ -25,3 +25,5 @@ Schedule::call(fn () => \App\Support\Courier\RatingWarmup::sweep(10))->everyFive
 // WhatsApp: keep the connector process alive (start / restart after a deploy / stop when off), then send a few queued messages.
 Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::watch())->everyMinute()->name('whatsapp-watch')->withoutOverlapping(10);
 Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::dispatchDue())->everyMinute()->name('whatsapp-dispatch')->withoutOverlapping(10);
+// Incomplete-order recovery messages (WhatsApp / SMS), only when switched on in Settings.
+Schedule::call(fn () => \App\Support\Recovery\Recovery::sweep())->everyMinute()->name('recovery-sweep')->withoutOverlapping(10);

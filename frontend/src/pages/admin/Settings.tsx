@@ -33,6 +33,7 @@ import AdminNotificationSettings from '@/components/admin/settings/AdminNotifica
 import BlockedEntriesSettings from '@/components/admin/settings/BlockedEntriesSettings';
 
 import ColorsSettings from '@/components/admin/settings/ColorsSettings';
+import RecoverySettings from '@/components/admin/settings/RecoverySettings';
 import OrderTeamSettingsCard from '@/components/admin/settings/OrderTeamSettings';
 import MetaTrackingSettings from '@/components/admin/settings/MetaTrackingSettings';
 import AdSpendSettings from '@/components/admin/settings/AdSpendSettings';
@@ -1753,6 +1754,7 @@ const Settings = () => {
 
         {/* Meta Tracking Tab */}
         {activeTab === 'meta-tracking' && <div className="space-y-6"><MetaTrackingSettings /><AdSpendSettings /></div>}
+        {activeTab === 'recovery' && <RecoverySettings />}
         {activeTab === 'order-team' && <OrderTeamSettingsCard />}
         {activeTab === 'clarity' && <ClaritySettings />}
         {activeTab === 'ga4' && <Ga4Settings />}

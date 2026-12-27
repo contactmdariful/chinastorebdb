@@ -3,6 +3,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import { useSearchParams } from 'react-router-dom';
 import SourcesTab from '@/components/admin/reports/SourcesTab';
+import RecoveryTab from '@/components/admin/reports/RecoveryTab';
 import CancelReasonsTab from '@/components/admin/reports/CancelReasonsTab';
 import { getPresetRange } from '@/components/admin/reports/ReportDateFilter';
 import type { DateRange } from '@/hooks/useReports';
@@ -41,6 +42,7 @@ const Reports = () => {
         {tab === 'courier' && <CourierMoneyTab dateRange={dateRange} onDateChange={setDateRange} />}
         {tab === 'close' && <MonthCloseTab />}
         {tab === 'sources' && <SourcesTab dateRange={dateRange} onDateChange={setDateRange} />}
+        {tab === 'recovery' && <RecoveryTab dateRange={dateRange} onDateChange={setDateRange} />}
         {tab === 'cancels' && <CancelReasonsTab dateRange={dateRange} onDateChange={setDateRange} />}
         {tab === 'sales' && <SalesReportTab dateRange={dateRange} onDateChange={setDateRange} />}
         {tab === 'stock' && <StockReportTab />}

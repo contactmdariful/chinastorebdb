@@ -30,7 +30,7 @@ const WHEN = [
 ] as const;
 
 interface Props {
-  order: { id: string; order_number?: string; customer_name?: string; customer_phone?: string } | null;
+  order: { id: string; order_number?: string | null; status?: string; customer_name?: string; customer_phone?: string } | null;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }
@@ -74,7 +74,7 @@ export default function FollowUpDialog({ order, onOpenChange, onSaved }: Props) 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><PhoneCall className="h-5 w-5 text-primary" />Follow-up call</DialogTitle>
           <DialogDescription>
-            Order #{order?.order_number} · {order?.customer_name} {order?.customer_phone ? `· ${order.customer_phone}` : ''}. It stays Pending and moves to the Follow-up queue.
+            {order?.order_number ? `Order #${order.order_number}` : 'Incomplete order'} · {order?.customer_name} {order?.customer_phone ? `· ${order.customer_phone}` : ''}. {order?.status === 'abandoned' ? 'It stays Incomplete and comes back to the top of the list at that time.' : 'It stays Pending and moves to the Follow-up queue.'}
           </DialogDescription>
         </DialogHeader>
 

@@ -218,7 +218,11 @@ class RpcAndTriggersTest extends TestCase
         // Back to New.
         $this->rpc('staff_set_follow_up', ['_order_id' => $id, '_clear' => true], $h)->assertOk();
         $this->assertNull(DB::table('orders')->where('id', $id)->value('call_status'));
-        // Only pending orders.
+        // An incomplete (abandoned) checkout can also be set for a call-back; it stays Incomplete.
+        $inc = $this->order(['status' => 'abandoned', 'order_number' => null]);
+        $this->rpc('staff_set_follow_up', ['_order_id' => $inc, '_reason' => 'call_back', '_follow_up_at' => $at->toIso8601String()], $h)->assertOk();
+        $this->assertSame(['abandoned', 'waiting_for_call'], array_values((array) DB::table('orders')->where('id', $inc)->first(['status', 'call_status'])));
+        // Only pending or incomplete orders.
         $done = $this->order(['status' => 'confirmed']);
         $this->rpc('staff_set_follow_up', ['_order_id' => $done, '_reason' => 'busy', '_follow_up_at' => $at->toIso8601String()], $h)->assertStatus(400);
     }

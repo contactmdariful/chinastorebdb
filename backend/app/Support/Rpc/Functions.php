@@ -880,7 +880,7 @@ final class Functions
     public const FOLLOW_UP_REASONS = ['no_answer', 'busy', 'switched_off', 'call_back', 'other'];
 
     /**
-     * Move a Pending order to Follow-up calls (with the next call time) or back to New (_follow_up_at null, _clear true).
+     * Move a Pending or Incomplete order to Follow-up calls (with the next call time) or back to New (_follow_up_at null, _clear true).
      * Only changes call_status / follow_up_at / follow_up_note, never the status; logs an order event.
      */
     public function staff_set_follow_up(array $a): array
@@ -915,8 +915,8 @@ final class Functions
             if (! $o || $o->is_deleted) {
                 $this->fail('Order unavailable or in Trash');
             }
-            if ($o->status !== 'pending') {
-                $this->fail('Only pending orders can be moved to follow-up');
+            if (! in_array($o->status, ['pending', 'abandoned'], true)) {
+                $this->fail('Only pending or incomplete orders can be moved to follow-up');
             }
             $changes = $clear
                 ? ['call_status' => null, 'follow_up_at' => null, 'follow_up_note' => null]

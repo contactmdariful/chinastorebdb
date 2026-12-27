@@ -30,9 +30,11 @@ import SourceBadge from '@/components/admin/orders/SourceBadge';
 import { CHANNEL_LABEL, SOURCE_FILTER_CHANNELS } from '@/lib/orderSource';
 import OrderLockBadge from '@/components/admin/orders/OrderLockBadge';
 import OrderRowTeam from '@/components/admin/orders/OrderRowTeam';
+import PriorityBadge, { CallBackBadge } from '@/components/admin/orders/PriorityBadge';
 import StatusNoteDialog from '@/components/admin/orders/StatusNoteDialog';
 import { useAssignOrders, useIsOrderBoss, useOrderTeamSettings, useTeamMembers } from '@/hooks/useOrderTeam';
 import { overdueCount } from '@/lib/orderTeam';
+import { historyByPhone, incompletePriority, sortByPriority } from '@/lib/recoveryPriority';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -223,9 +225,9 @@ const Orders = () => {
       if (error) throw error;
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
-      toast({ title: 'লিমিট রিসেট হয়েছে', description: `${phone} এখন নতুন অর্ডার করতে পারবে` });
+      toast({ title: 'Limit reset', description: `${phone} can place a new order now` });
     } catch (err: any) {
-      toast({ title: 'রিসেট ব্যর্থ', description: err.message, variant: 'destructive' });
+      toast({ title: 'Reset failed', description: err.message, variant: 'destructive' });
     } finally {
       setResettingLimitPhone(null);
     }
@@ -638,7 +640,7 @@ const Orders = () => {
     onSuccess: (_, orderId) => {
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
-      toast({ title: 'অর্ডার ডিলিট করা হয়েছে' });
+      toast({ title: 'Order deleted' });
       setDeleteOrderId(null);
       logActivity({ action: 'delete', entityType: 'order', entityId: orderId });
     },
@@ -658,7 +660,7 @@ const Orders = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
-      toast({ title: `${selectedOrderIds.size}টি অর্ডার ডিলিট করা হয়েছে` });
+      toast({ title: `${selectedOrderIds.size} orders deleted` });
       setBulkDeleteOpen(false);
       clearSelection();
     },
@@ -679,7 +681,7 @@ const Orders = () => {
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['admin-orders-deleted'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
-      toast({ title: 'অর্ডার রিস্টোর করা হয়েছে' });
+      toast({ title: 'Order restored' });
     },
     onError: (error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -702,7 +704,7 @@ const Orders = () => {
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['admin-orders-deleted'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
-      toast({ title: 'অর্ডার ট্র্যাশে সরানো হয়েছে' });
+      toast({ title: 'Order moved to Trash' });
       setPermanentDeleteOrderId(null);
     },
     onError: (error) => {
@@ -724,12 +726,12 @@ const Orders = () => {
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
       const units = res.deleted.reduce((n, d) => n + (d.stock_returned || 0), 0);
       toast({
-        title: `${res.deleted.length}টি অর্ডার স্থায়ীভাবে মুছে ফেলা হয়েছে`,
-        description: [units > 0 ? `${units}টি প্রোডাক্ট স্টকে ফেরত গেছে।` : '', res.skipped.length > 0 ? `${res.skipped.length}টি মোছা যায়নি (নিয়ম অনুযায়ী রাখা হয়েছে)।` : ''].filter(Boolean).join(' ') || undefined,
+        title: `${res.deleted.length} orders deleted for good`,
+        description: [units > 0 ? `${units} products went back to stock.` : '', res.skipped.length > 0 ? `${res.skipped.length} could not be deleted (kept by the rules).` : ''].filter(Boolean).join(' ') || undefined,
       });
     },
     onError: (error) => {
-      toast({ title: 'মোছা যায়নি', description: error.message, variant: 'destructive' });
+      toast({ title: 'Not deleted', description: error.message, variant: 'destructive' });
       setBulkPermanentDeleteOpen(false);
     },
   });
@@ -770,10 +772,18 @@ const Orders = () => {
     ? countOrders(orderSummary.map(withCourierStage), orderFilters)
     : orders ? countOrders(orders.map(withCourierStage) as unknown as Parameters<typeof countOrders>[0], orderFilters) : undefined;
 
-  const abandonedOrders = orders?.filter((order) => order.status === 'abandoned' &&
+  const [incompleteSort, setIncompleteSort] = useState<'newest' | 'priority'>('priority');
+  const phoneHistory = useMemo(() => historyByPhone(orders ?? []), [orders]);
+  const abandonedFiltered = orders?.filter((order) => order.status === 'abandoned' &&
     (!startDate || new Date(order.created_at) >= startOfDay(startDate)) &&
     (!endDate || new Date(order.created_at) <= endOfDay(endDate)) &&
     (!search || [order.order_number, order.customer_name, order.customer_phone].some(value => value?.toLowerCase().includes(search.toLowerCase())))) || [];
+  const abandonedSorted = incompleteSort === 'priority' ? sortByPriority(abandonedFiltered as never[], phoneHistory) as typeof abandonedFiltered : abandonedFiltered;
+  // Call-backs that are due go to the very top, the ones set for later go below the rest.
+  const callBackRank = (o: { follow_up_at?: string | null }) => (!o.follow_up_at ? 1 : new Date(o.follow_up_at).getTime() <= Date.now() ? 0 : 2);
+  const abandonedOrders = [...abandonedSorted].sort((a, b) => callBackRank(a) - callBackRank(b));
+  const priorityOf = (o: { total: unknown; customer_name?: string | null; customer_address?: string | null; risk_score?: number | null; created_at: string; customer_phone: string }) =>
+    incompletePriority({ ...o, total: Number(o.total) }, phoneHistory.get(o.customer_phone));
   const visibleCount = activeTab === 'abandoned' ? abandonedOrders.length : filteredOrders?.length ?? 0;
   const pageCount = Math.max(1, Math.ceil(visibleCount / ORDER_CHUNK_SIZE));
   const currentPage = Math.min(displayPage, pageCount - 1);
@@ -1439,6 +1449,10 @@ const Orders = () => {
               <Input aria-label="Search incomplete orders" placeholder="Search incomplete orders…" value={search} onChange={e => setSearch(e.target.value)} className="h-9 max-w-sm" />
               {dateControl}
               {hasDateFilter && <Button variant="ghost" size="sm" className="h-9" onClick={clearDateFilter}>Clear dates</Button>}
+              <Select value={incompleteSort} onValueChange={(v) => { setIncompleteSort(v as 'newest' | 'priority'); setDisplayPage(0); }}>
+                <SelectTrigger className="h-9 w-[170px]" aria-label="Sort incomplete orders"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="priority">Call first: best</SelectItem><SelectItem value="newest">Newest first</SelectItem></SelectContent>
+              </Select>
             </div>
             {showSkeleton ? <Skeleton className="h-48 w-full" /> : abandonedOrders.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
@@ -1449,7 +1463,7 @@ const Orders = () => {
             ) : (
               isMobile ? <div className="space-y-3">
                 {displayedAbandonedOrders.map(order => <div key={order.id} className="rounded-lg border bg-card p-4 space-y-3">
-                  <div className="flex justify-between gap-2"><span className="inline-flex items-center gap-1.5 font-semibold">#{order.order_number}<LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} /></span><span className="font-semibold text-primary">৳{order.total}</span></div>
+                  <div className="flex justify-between gap-2"><span className="inline-flex flex-wrap items-center gap-1.5 font-semibold">#{order.order_number}<LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} /><OrderRowTeam order={order as never} /><PriorityBadge p={priorityOf(order as never)} /><CallBackBadge at={(order as { follow_up_at?: string | null }).follow_up_at} /></span><span className="font-semibold text-primary">৳{order.total}</span></div>
                   <Badge variant="outline">Incomplete</Badge>
                   <div><p className="font-medium break-words">{order.customer_name}</p><p className="text-sm"><PhoneLink phone={order.customer_phone} /></p>
                     <CourierRatingSummary row={ratingMap.get(courierPhone(order.customer_phone))} loading={ratingLoadingFor(order.customer_phone)} error={!!ratingsError} onDetails={() => setRatingDetailPhone(order.customer_phone)} /><ReturningCustomerBadge counts={historyOf(order.customer_phone)} status={order.status} /></div>
@@ -1457,6 +1471,7 @@ const Orders = () => {
                   <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                     <Button size="sm" onClick={() => confirmAbandonedOrder(order)} disabled={confirmingAbandonedId === order.id}><Check className="h-4 w-4 mr-1" />Confirm</Button>
                     <Button size="sm" variant="outline" onClick={() => requestStatusChange({ id: order.id, status: 'cancelled' })} disabled={updateStatusMutation.isPending}><X className="h-4 w-4 mr-1" />Cancel</Button>
+                    <Button size="sm" variant="outline" onClick={() => setFollowUpOrder(order)}><PhoneCall className="h-4 w-4 mr-1" />Call later</Button>
                     <Button size="sm" variant="outline" onClick={() => resetOrderLimit(order.customer_phone)} disabled={resettingLimitPhone === order.customer_phone}><Unlock className="h-4 w-4 mr-1" />Reset limit</Button>
                     <Button size="icon" variant="ghost" aria-label="View incomplete order" onClick={() => openOrder(order)}><Eye className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" className="text-destructive" aria-label="Move incomplete order to Trash" onClick={() => setPermanentDeleteOrderId(order.id)}><Trash2 className="h-4 w-4" /></Button>
@@ -1489,7 +1504,7 @@ const Orders = () => {
                       return (
                         <TableRow key={order.id} className="bg-cyan-50/30 dark:bg-cyan-950/10">
                           <TableCell>
-                            <span className="inline-flex items-center gap-1.5"><span className="font-medium">#{order.order_number}</span><LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} /><OrderLockBadge orderId={order.id} /></span>
+                            <span className="inline-flex flex-wrap items-center gap-1.5"><span className="font-medium">#{order.order_number}</span><LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} /><OrderLockBadge orderId={order.id} /><OrderRowTeam order={order as never} /><PriorityBadge p={priorityOf(order as never)} /><CallBackBadge at={(order as { follow_up_at?: string | null }).follow_up_at} /></span>
                           </TableCell>
                           <TableCell>
                             <div>
@@ -1529,13 +1544,17 @@ const Orders = () => {
                                 <X className="h-3 w-3" />
                                 Cancel
                               </Button>
+                              <Button size="sm" variant="outline" className="gap-1" onClick={() => setFollowUpOrder(order)} title="Schedule the next call">
+                                <PhoneCall className="h-3 w-3" />
+                                Call later
+                              </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
                                 className="gap-1"
                                 onClick={() => resetOrderLimit(order.customer_phone)}
                                 disabled={resettingLimitPhone === order.customer_phone}
-                                title="কাস্টমারের ২৪ ঘণ্টার লিমিট রিসেট করুন"
+                                title="Reset this customer's 24-hour order limit"
                               >
                                 {resettingLimitPhone === order.customer_phone ? <Loader2 className="h-3 w-3 animate-spin" /> : <Unlock className="h-3 w-3" />}
                                 Reset Limit
@@ -1552,7 +1571,7 @@ const Orders = () => {
                                 size="icon"
                                 className="text-red-600 hover:text-red-700 hover:bg-red-50"
                                 onClick={() => setPermanentDeleteOrderId(order.id)}
-                                title="ট্র্যাশে সরান"
+                                title="Move to Trash"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -1574,12 +1593,12 @@ const Orders = () => {
           <TabsContent value="trash" className="mt-4 space-y-4">
             {selectedDeletedOrderIds.size > 0 && (
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 bg-muted rounded-lg">
-                <span className="text-sm font-medium">{selectedDeletedOrderIds.size}টি সিলেক্টেড</span>
+                <span className="text-sm font-medium">{selectedDeletedOrderIds.size} selected</span>
                 <div className="flex items-center gap-2">
                   {canPurge && (
                     <Button variant="destructive" size="sm" className="gap-1" onClick={() => setBulkPermanentDeleteOpen(true)}>
                       <Trash2 className="h-4 w-4" />
-                      স্থায়ীভাবে মুছুন
+                      Delete for good
                     </Button>
                   )}
                   <Button
@@ -1587,7 +1606,7 @@ const Orders = () => {
                     size="sm"
                     onClick={() => setSelectedDeletedOrderIds(new Set())}
                   >
-                    বাতিল
+                    Cancel
                   </Button>
                 </div>
               </div>
@@ -1673,11 +1692,11 @@ const Orders = () => {
                                   variant="outline"
                                   size="sm"
                                   className="gap-1 text-destructive"
-                                  aria-label="স্থায়ীভাবে মুছুন"
+                                  aria-label="Delete for good"
                                   onClick={() => { setSelectedDeletedOrderIds(new Set([order.id])); setBulkPermanentDeleteOpen(true); }}
                                 >
                                   <Trash2 className="h-4 w-4" />
-                                  <span className="hidden sm:inline">মুছুন</span>
+                                  <span className="hidden sm:inline">Delete</span>
                                 </Button>
                               );
                             })()}
@@ -1717,7 +1736,7 @@ const Orders = () => {
         order={followUpOrder}
         onOpenChange={(o) => { if (!o) setFollowUpOrder(null); }}
         onSaved={() => {
-          toast({ title: 'Moved to Follow-up calls' });
+          toast({ title: followUpOrder?.status === 'abandoned' ? 'Call-back scheduled' : 'Moved to Follow-up calls' });
           queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
           queryClient.invalidateQueries({ queryKey: ['pending-orders-count'] });
         }}
@@ -1769,13 +1788,13 @@ const Orders = () => {
       <AlertDialog open={!!deleteOrderId} onOpenChange={() => setDeleteOrderId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>অর্ডার ডিলিট করুন</AlertDialogTitle>
+            <AlertDialogTitle>Delete order</AlertDialogTitle>
             <AlertDialogDescription>
-              আপনি কি নিশ্চিত যে এই অর্ডারটি ডিলিট করতে চান? এটি সফট ডিলিট হবে এবং পরে রিস্টোর করা যাবে।
+              Delete this order? It goes to Trash and can be restored later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
@@ -1786,7 +1805,7 @@ const Orders = () => {
               disabled={deleteOrderMutation.isPending}
             >
               {deleteOrderMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              ডিলিট করুন
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1796,20 +1815,20 @@ const Orders = () => {
       <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>একাধিক অর্ডার ডিলিট করুন</AlertDialogTitle>
+            <AlertDialogTitle>Delete several orders</AlertDialogTitle>
             <AlertDialogDescription>
-              আপনি কি নিশ্চিত যে {selectedOrderIds.size}টি অর্ডার ডিলিট করতে চান? এগুলো সফট ডিলিট হবে।
+              Delete {selectedOrderIds.size} orders? They go to Trash and can be restored.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => bulkDeleteMutation.mutate(Array.from(selectedOrderIds))}
               disabled={bulkDeleteMutation.isPending}
             >
               {bulkDeleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {selectedOrderIds.size}টি ডিলিট করুন
+              Delete {selectedOrderIds.size}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1819,13 +1838,13 @@ const Orders = () => {
       <AlertDialog open={!!permanentDeleteOrderId} onOpenChange={() => setPermanentDeleteOrderId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ট্র্যাশে সরান</AlertDialogTitle>
+            <AlertDialogTitle>Move to Trash</AlertDialogTitle>
             <AlertDialogDescription>
-              অর্ডারটি ট্র্যাশে যাবে, পরে Restore করা যাবে। কোনো অর্ডার স্থায়ীভাবে মোছা হয় না।
+              The order goes to Trash and can be restored later. Nothing is deleted for good here.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
@@ -1836,7 +1855,7 @@ const Orders = () => {
               disabled={permanentDeleteOrderMutation.isPending}
             >
               {permanentDeleteOrderMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              ট্র্যাশে সরান
+              Move to Trash
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1846,19 +1865,19 @@ const Orders = () => {
       <AlertDialog open={bulkPermanentDeleteOpen} onOpenChange={setBulkPermanentDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">স্থায়ীভাবে মুছে ফেলুন</AlertDialogTitle>
+            <AlertDialogTitle className="text-destructive">Delete for good</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  <strong>সতর্কতা:</strong> {purgeSummary.ok}টি অর্ডার আর তাদের আইটেম স্থায়ীভাবে মুছে যাবে, আর ফেরত আনা যাবে না।
-                  কুরিয়ার পিকআপ করেনি এমন অর্ডারের আটকে রাখা স্টক ফেরত যাবে।
+                  <strong>Warning:</strong> {purgeSummary.ok} orders and their items will be deleted for good and cannot be brought back.
+                  Stock held for orders the courier did not pick up goes back to the shelf.
                 </p>
                 {purgeSummary.blocked.length > 0 && (
                   <div className="rounded-md bg-muted p-2 text-xs">
-                    <p className="font-medium mb-1">{purgeSummary.blocked.length}টি মোছা হবে না:</p>
+                    <p className="font-medium mb-1">{purgeSummary.blocked.length} will not be deleted:</p>
                     <ul className="space-y-0.5">
                       {purgeSummary.blocked.slice(0, 8).map((b) => <li key={b.id}>#{b.number} — {PURGE_BLOCK_TEXT[b.block]}</li>)}
-                      {purgeSummary.blocked.length > 8 && <li>…আরও {purgeSummary.blocked.length - 8}টি</li>}
+                      {purgeSummary.blocked.length > 8 && <li>…and {purgeSummary.blocked.length - 8} more</li>}
                     </ul>
                   </div>
                 )}
@@ -1866,14 +1885,14 @@ const Orders = () => {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => { e.preventDefault(); bulkPermanentDeleteOrderMutation.mutate(purgeSummary.ids); }}
               disabled={bulkPermanentDeleteOrderMutation.isPending || purgeSummary.ok === 0}
             >
               {bulkPermanentDeleteOrderMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {purgeSummary.ok}টি স্থায়ীভাবে মুছুন
+              Delete {purgeSummary.ok} for good
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1962,12 +1981,12 @@ const Orders = () => {
               if (!response.ok) {
                 const errData = await response.json().catch(() => ({ error: 'Courier API error' }));
                 const msg = errData.error || errData.message || `Courier error (${response.status})`;
-                toast({ title: 'কুরিয়ার এরর', description: msg, variant: 'destructive' });
+                toast({ title: 'Courier error', description: msg, variant: 'destructive' });
                 return msg;
               }
 
               const result = await response.json();
-              toast({ title: 'কুরিয়ারে পাঠানো হয়েছে', description: `Tracking: ${result.tracking_code || 'N/A'}` });
+              toast({ title: 'Sent to the courier', description: `Tracking: ${result.tracking_code || 'N/A'}` });
               checkCourierStatusAfterBooking(orderId, queryClient);
             } else {
               // No courier API — just update DB directly
