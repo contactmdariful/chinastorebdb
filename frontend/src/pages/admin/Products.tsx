@@ -25,6 +25,7 @@ import BulkBar from '@/components/admin/list/BulkBar';
 import Paginator, { pageRows } from '@/components/admin/list/Paginator';
 import ConfirmDialog from '@/components/admin/list/ConfirmDialog';
 import { downloadCsv } from '@/lib/csv';
+import ProductImportDialog from '@/components/admin/ProductImportDialog';
 import { productStock, matchesProductView, sortProducts, PRODUCT_VIEWS, type ProductRow } from '@/lib/productList';
 
 type Named = { id: string; name: string };
@@ -239,6 +240,7 @@ const Products = () => {
             <p className="text-muted-foreground">{all.length} products · {counts.active ?? 0} visible on the site</p>
           </div>
           <div className="flex gap-2">
+            <ProductImportDialog />
             <Button variant="outline" onClick={() => exportCsv(filtered)} disabled={!filtered.length}><Download className="mr-2 h-4 w-4" />Export CSV</Button>
             <Button asChild><Link to={PRODUCT_NEW_PATH}><Plus className="mr-2 h-4 w-4" />Add Product</Link></Button>
           </div>

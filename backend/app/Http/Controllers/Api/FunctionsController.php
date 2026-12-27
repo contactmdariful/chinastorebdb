@@ -17,6 +17,7 @@ use App\Functions\ManageTeam;
 use App\Functions\OrderLock;
 use App\Functions\OrderNotes;
 use App\Functions\BackupAdmin;
+use App\Functions\ProductImport;
 use App\Functions\PurchasingAdmin;
 use App\Functions\RecoveryAdmin;
 use App\Functions\SiteMailAdmin;
@@ -76,6 +77,7 @@ class FunctionsController extends Controller
         'recovery' => RecoveryAdmin::class,
         'backup' => BackupAdmin::class,
         'purchasing' => PurchasingAdmin::class,
+        'product-import' => ProductImport::class,
         'site-mail' => SiteMailAdmin::class,
         'uddoktapay' => Uddoktapay::class,
         'payment-gateway' => PaymentGateway::class,
