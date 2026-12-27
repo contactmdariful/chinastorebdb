@@ -251,13 +251,14 @@ const CheckoutModal = ({ inline = false, inlineActive = false, submitLabel }: { 
     },
   });
   const couponDiscount = couponQuote?.valid ? couponQuote.discount : 0;
-  // Offer rules (Marketing → Offers): a cart discount and / or free delivery. Display only; the server decides again.
+  // Offer rules (Marketing → Offers): cart steps, buy-X-get-Y, bundles and free delivery. Display only; the server decides again.
+  const offerLines = items.map((i) => ({ product_id: i.productId, unit_price: unitPrice(i.price, i.tiers, i.quantity), quantity: i.quantity }));
   const { data: offerQuoteData } = useQuery({
-    queryKey: ['offer-quote', subtotal, shippingZone, couponDiscount > 0],
+    queryKey: ['offer-quote', subtotal, shippingZone, couponDiscount > 0, offerLines.map((l) => `${l.product_id}:${l.unit_price}:${l.quantity}`).join(',')],
     enabled: isCheckoutOpen && subtotal > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase.rpc('public_offer_quote' as never, { _subtotal: subtotal, _zone: shippingZone, _has_coupon: couponDiscount > 0 } as never);
+      const { data } = await supabase.rpc('public_offer_quote' as never, { _subtotal: subtotal, _zone: shippingZone, _has_coupon: couponDiscount > 0, _lines: offerLines } as never);
       return (data as OfferQuote | null) ?? NO_OFFER;
     },
   });

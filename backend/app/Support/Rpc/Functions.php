@@ -247,7 +247,13 @@ final class Functions
     {
         $sub = is_numeric($a['_subtotal'] ?? null) ? max(0, (int) round((float) $a['_subtotal'] * 100)) : 0;
         $zone = in_array($a['_zone'] ?? null, ['inside_dhaka', 'outside_dhaka'], true) ? $a['_zone'] : null;
-        $e = \App\Support\Orders\Offers::evaluate($sub, $zone, ($a['_has_coupon'] ?? false) === true);
+        $lines = [];
+        foreach (array_slice(is_array($a['_lines'] ?? null) ? $a['_lines'] : [], 0, 100) as $l) {
+            if (is_array($l) && is_string($l['product_id'] ?? null) && is_numeric($l['unit_price'] ?? null) && is_numeric($l['quantity'] ?? null)) {
+                $lines[] = ['product_id' => $l['product_id'], 'unit' => max(0, (int) round((float) $l['unit_price'] * 100)), 'qty' => max(0, (int) $l['quantity'])];
+            }
+        }
+        $e = \App\Support\Orders\Offers::evaluate($sub, $zone, ($a['_has_coupon'] ?? false) === true, null, $lines);
 
         return ['discount' => round($e['discount_paisa'] / 100, 2), 'discount_name' => $e['discount_offer']->name ?? null,
             'free_shipping' => $e['free_shipping_offer'] !== null, 'free_shipping_name' => $e['free_shipping_offer']->name ?? null, 'next' => $e['next']];

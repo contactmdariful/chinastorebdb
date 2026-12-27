@@ -262,4 +262,88 @@ class OffersTest extends TestCase
         $this->assertEquals(6998 + 99, $j['subtotal']);
         $this->assertEquals(floor((6998 + 99) * 5 / 100), $j['discount']);
     }
+    private function rule(array $admin, string $type, array $config, array $over = [])
+    {
+        return $this->save($admin, array_merge(['_name' => 'Rule', '_type' => $type, '_config' => $config], $over));
+    }
+
+    public function test_product_rules_are_validated_when_saved(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct();
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => $this->rack, 'buy_qty' => 0, 'get_product_id' => $this->rack, 'get_qty' => 1])->assertStatus(400);
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => 'nope', 'buy_qty' => 1, 'get_product_id' => $this->rack, 'get_qty' => 1])->assertStatus(400);
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => $this->rack, 'buy_qty' => 1, 'get_product_id' => $this->rack, 'get_qty' => 1, 'percent' => 150])->assertStatus(400);
+        $this->rule($admin, 'bundle', ['items' => [['product_id' => $this->rack, 'qty' => 1]], 'price' => 500])->assertStatus(400); // 1 item in total
+        $this->rule($admin, 'bundle', ['items' => [['product_id' => $this->rack, 'qty' => 1], ['product_id' => $this->rack, 'qty' => 1]], 'price' => 500])->assertStatus(400); // same product twice
+        $this->rule($admin, 'bundle', ['items' => [['product_id' => $this->rack, 'qty' => 1], ['product_id' => $cover, 'qty' => 1]], 'price' => 0])->assertStatus(400);
+        $this->rule($admin, 'bundle', ['items' => [['product_id' => $this->rack, 'qty' => 1], ['product_id' => $cover, 'qty' => 1]], 'price' => 3000])->assertOk();
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => $this->rack, 'buy_qty' => 2, 'get_product_id' => $this->rack, 'get_qty' => 1])->assertOk();
+    }
+
+    public function test_buy_two_get_one_free_of_the_same_product(): void
+    {
+        $admin = $this->user('admin');
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => $this->rack, 'buy_qty' => 2, 'get_product_id' => $this->rack, 'get_qty' => 1, 'percent' => 100], ['_name' => 'Buy 2 get 1'])->assertOk();
+        $line = fn (int $q) => [['product_id' => $this->rack, 'unit_price' => 3499, 'quantity' => $q]];
+        $quote = fn (int $q) => $this->postJson('/rest/v1/rpc/public_offer_quote', ['_subtotal' => 3499 * $q, '_zone' => 'inside_dhaka', '_has_coupon' => false, '_lines' => $line($q)], ['apikey' => 'pk'])->assertOk()->json();
+        $this->assertEquals(0, $quote(2)['discount']);
+        $this->assertEquals(3499, $quote(3)['discount']);
+        $this->assertEquals(3499, $quote(5)['discount']);
+        $this->assertEquals(6998, $quote(6)['discount']);
+        $this->assertSame('Buy 2 get 1', $quote(3)['discount_name']);
+
+        $j = $this->place(['items' => [['product_id' => $this->rack, 'quantity' => 3, 'size' => null, 'color' => null]]])->assertOk()->json();
+        $this->assertEquals(3499 * 3, $j['subtotal']);
+        $this->assertEquals(3499, $j['discount']);
+        $this->assertEquals(3499 * 2 + 80, $j['total']);
+        $o = DB::table('orders')->where('id', $j['orderId'])->first();
+        $this->assertSame('Offer Buy 2 get 1', $o->discount_note);
+        $this->assertSame(1, DB::table('offer_uses')->where('order_id', $j['orderId'])->count());
+    }
+
+    public function test_buy_one_product_get_another_at_half_price(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct();
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => $this->rack, 'buy_qty' => 1, 'get_product_id' => $cover, 'get_qty' => 1, 'percent' => 50])->assertOk();
+        $j = $this->place(['items' => [['product_id' => $this->rack, 'quantity' => 1, 'size' => null, 'color' => null], ['product_id' => $cover, 'quantity' => 1, 'size' => null, 'color' => null]]])->assertOk()->json();
+        $this->assertEquals(3499 + 399, $j['subtotal']);
+        $this->assertEquals(199, $j['discount']); // half of 399, down to whole taka
+        // only the cover: nothing to buy first
+        $j2 = $this->place(['items' => [['product_id' => $cover, 'quantity' => 2, 'size' => null, 'color' => null]]])->assertOk()->json();
+        $this->assertEquals(0, $j2['discount']);
+    }
+
+    public function test_bundle_price_counts_whole_sets_and_the_better_discount_wins(): void
+    {
+        $admin = $this->user('admin');
+        $cover = $this->bumpProduct();
+        $this->rule($admin, 'bundle', ['items' => [['product_id' => $this->rack, 'qty' => 1], ['product_id' => $cover, 'qty' => 2]], 'price' => 3500], ['_name' => 'Rack + 2 covers'])->assertOk();
+        $cart = fn (int $r, int $c) => ['items' => [['product_id' => $this->rack, 'quantity' => $r, 'size' => null, 'color' => null], ['product_id' => $cover, 'quantity' => $c, 'size' => null, 'color' => null]]];
+        $j = $this->place($cart(1, 2))->assertOk()->json();
+        $this->assertEquals(3499 + 798, $j['subtotal']);
+        $this->assertEquals(3499 + 798 - 3500, $j['discount']); // 797
+        $j = $this->place($cart(1, 1))->assertOk()->json();
+        $this->assertEquals(0, $j['discount']); // one cover is not a full bundle
+        $j = $this->place($cart(2, 5))->assertOk()->json();
+        $this->assertEquals(2 * (3499 + 798 - 3500), $j['discount']); // two whole sets
+        // a bigger cart step beats the bundle: the two never add up
+        $this->save($admin, ['_name' => 'Big step', '_config' => ['tiers' => [['min' => 5000, 'kind' => 'amount', 'value' => 2000]]]])->assertOk();
+        $j = $this->place($cart(2, 5))->assertOk()->json();
+        $this->assertEquals(2000, $j['discount']);
+    }
+
+    public function test_product_rules_do_not_stack_with_a_coupon_unless_allowed(): void
+    {
+        $admin = $this->user('admin');
+        DB::table('coupons')->insert(['id' => (string) Str::uuid(), 'code' => 'TAKA100', 'discount_type' => 'fixed', 'value' => 100, 'is_active' => 1]);
+        $this->rule($admin, 'buy_x_get_y', ['buy_product_id' => $this->rack, 'buy_qty' => 1, 'get_product_id' => $this->rack, 'get_qty' => 1, 'percent' => 100])->assertOk();
+        $items = [['product_id' => $this->rack, 'quantity' => 2, 'size' => null, 'color' => null]];
+        $j = $this->place(['items' => $items, 'coupon_code' => 'TAKA100'])->assertOk()->json();
+        $this->assertEquals(100, $j['discount']); // the coupon wins
+        DB::table('offers')->update(['stack_coupon' => 1]);
+        $j = $this->place(['items' => $items, 'coupon_code' => 'TAKA100'])->assertOk()->json();
+        $this->assertEquals(100 + 3499, $j['discount']);
+    }
 }
