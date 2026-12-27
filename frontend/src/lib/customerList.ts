@@ -11,12 +11,28 @@ export const CUSTOMER_VIEWS: { value: string; label: string; tone?: 'danger' | '
   { value: 'all', label: 'All' },
   { value: 'returning', label: 'Returning' },
   { value: 'new', label: 'New' },
+  { value: 'repeat', label: 'Repeat buyers' },
+  { value: 'vip', label: 'VIP' },
+  { value: 'win_back', label: 'Win back' },
+  { value: 'never_received', label: 'Never received' },
   { value: 'blocked', label: 'Blocked', tone: 'danger' },
   { value: 'risky', label: 'High risk', tone: 'warning' },
 ];
 
-export function matchesCustomerView(c: CustomerRow, s: CustomerStats, view: string): boolean {
+/** "Win back": bought and received an order before, nothing for this many days. */
+export const WIN_BACK_DAYS = 60;
+const daysSince = (iso: string | null, now: number) => {
+  if (!iso) return null;
+  const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso.replace(' ', 'T') + 'Z');
+  return Number.isFinite(t) ? (now - t) / 86_400_000 : null;
+};
+
+export function matchesCustomerView(c: CustomerRow, s: CustomerStats, view: string, now = Date.now()): boolean {
   switch (view) {
+    case 'repeat': return !c.is_blocked && s.delivered >= 2;
+    case 'vip': return !c.is_blocked && s.delivered >= 3 && s.failed <= s.delivered / 3;
+    case 'win_back': { const d = daysSince(s.last_order_at, now); return !c.is_blocked && s.delivered >= 1 && d !== null && d >= WIN_BACK_DAYS; }
+    case 'never_received': return s.orders >= 1 && s.delivered === 0;
     case 'returning': return s.orders >= 2;
     case 'new': return s.orders <= 1;
     case 'blocked': return c.is_blocked;
