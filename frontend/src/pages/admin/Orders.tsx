@@ -30,6 +30,8 @@ import SourceBadge from '@/components/admin/orders/SourceBadge';
 import { CHANNEL_LABEL, SOURCE_FILTER_CHANNELS } from '@/lib/orderSource';
 import OrderLockBadge from '@/components/admin/orders/OrderLockBadge';
 import OrderRowTeam from '@/components/admin/orders/OrderRowTeam';
+import RiskBadge from '@/components/admin/orders/RiskBadge';
+import { useOrderRisk } from '@/lib/orderRisk';
 import PriorityBadge, { CallBackBadge } from '@/components/admin/orders/PriorityBadge';
 import StatusNoteDialog from '@/components/admin/orders/StatusNoteDialog';
 import { useAssignOrders, useIsOrderBoss, useOrderTeamSettings, useTeamMembers } from '@/hooks/useOrderTeam';
@@ -812,6 +814,7 @@ const Orders = () => {
   const ratingMap = new Map((fraudCache ?? []).map(row => [courierPhone(row.phone), row]));
   const { data: customerHistory } = useCustomerHistory(visibleOrders.map(o => o.customer_phone), !!user && activeTab !== 'trash');
   const historyOf = (phone: string) => customerHistory?.[phoneKey(phone) ?? ''];
+  const { data: riskMap } = useOrderRisk(displayedOrders.map(o => o.id), !!user && activeTab !== 'trash' && activeTab !== 'abandoned');
   const autoRatingPending = useAutoCourierRatings({
     accountId: user?.id, phones: uniquePhones, cachedPhones: new Set(ratingMap.keys()),
     // Auto courier rating checks are off (owner request: reduce load); ratings show from cache or on manual check.
@@ -1262,6 +1265,7 @@ const Orders = () => {
               onStatusChange={(id, status) => requestStatusChange({ id, status })}
               statusCtx={statusCtx}
               courierDisplayMap={courierEvidence.data}
+              riskMap={riskMap}
               courierLoading={courierEvidence.isLoading}
               courierError={courierEvidence.isError}
               busyOrderIds={busyOrderIds}
@@ -1341,7 +1345,7 @@ const Orders = () => {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-medium">#{order.order_number}</span>
                         <LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} />
-                        <OrderLockBadge orderId={order.id} /><OrderRowTeam order={order as never} />
+                        <OrderLockBadge orderId={order.id} /><OrderRowTeam order={order as never} /><RiskBadge risk={riskMap?.[order.id]} />
                         {isPendingAdvancePayment && (
                           <Badge variant="destructive" className="text-xs animate-pulse flex items-center gap-1">
                             <CreditCard className="h-3 w-3" />

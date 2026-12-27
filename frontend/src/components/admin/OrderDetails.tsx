@@ -73,6 +73,7 @@ import { invoiceDocument } from '@/lib/invoicePrint';
 import EditDiscountModal from './EditDiscountModal';
 import CustomerCourierRating from './CustomerCourierRating';
 import CustomerHistoryCard from './orders/CustomerHistoryCard';
+import RiskAdviceCard from './orders/RiskAdviceCard';
 import ReturnInspectionCard from './ReturnInspectionCard';
 import CustomerReturnRequestCard from './CustomerReturnRequestCard';
 import { canReceiveReturn } from '@/lib/orderTransitions';
@@ -1093,6 +1094,7 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
     <>
       {/* Customer Courier Rating */}
       <CustomerCourierRating phone={order.customer_phone} />
+      {order.status !== 'abandoned' && <RiskAdviceCard orderId={order.id} />}
       <CustomerHistoryCard phone={order.customer_phone} orderId={order.id} />
 
     </>
