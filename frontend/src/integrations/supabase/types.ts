@@ -129,6 +129,7 @@ export type Database = {
           is_active: boolean
           link_url: string | null
           mobile_image_url: string | null
+          placement: string
           sort_order: number
           subtitle_en: string | null
           title_en: string | null
@@ -141,6 +142,7 @@ export type Database = {
           is_active?: boolean
           link_url?: string | null
           mobile_image_url?: string | null
+          placement?: string
           sort_order?: number
           subtitle_en?: string | null
           title_en?: string | null
@@ -153,6 +155,7 @@ export type Database = {
           is_active?: boolean
           link_url?: string | null
           mobile_image_url?: string | null
+          placement?: string
           sort_order?: number
           subtitle_en?: string | null
           title_en?: string | null

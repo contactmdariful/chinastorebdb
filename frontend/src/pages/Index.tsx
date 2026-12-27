@@ -8,11 +8,12 @@ import LazyMount from '@/components/common/LazyMount';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
 
 import { getPublicOrigin } from '@/lib/utils';
+import { sectionSettings, sectionType } from '@/lib/homepageSections';
+import HomeBannerRow from '@/components/home/HomeBannerRow';
+import HomeRichText from '@/components/home/HomeRichText';
 
 const CategoryShowcase = lazyWithRetry(() => import('@/components/home/CategoryShowcase'));
 const ProductSection = lazyWithRetry(() => import('@/components/home/ProductSection'));
-
-type SectionSettings = { type?: string; category_slug?: string } | null;
 
 /** Order and content come from Admin → Content → Homepage (drag to reorder, hide, rename, add a category row). */
 const DEFAULT_SECTIONS = [
@@ -32,7 +33,10 @@ const Index = () => {
     .filter((s) => s.is_visible !== false);
 
   const renderSection = (s: (typeof ordered)[number]) => {
-    const settings = (s.settings && typeof s.settings === 'object' && !Array.isArray(s.settings) ? s.settings : null) as SectionSettings;
+    const settings = sectionSettings(s);
+    const type = sectionType(s);
+    if (type === 'banner_row') return <HomeBannerRow key={s.section_key} settings={settings} title={s.title_en} />;
+    if (type === 'rich_text') return <HomeRichText key={s.section_key} title={s.title_en} subtitle={s.subtitle_en} settings={settings} />;
     if (s.section_key === 'category_showcase') {
       return (
         <LazyMount key={s.section_key} minHeight={330}>
@@ -45,7 +49,7 @@ const Index = () => {
     let props: { title: string; subtitle?: string | null; href: string; featured?: boolean; categorySlug?: string } | null = null;
     if (s.section_key === 'featured_products') props = { title: s.title_en || 'Featured Products', subtitle: s.subtitle_en, href: '/shop', featured: true };
     else if (s.section_key === 'new_arrivals') props = { title: s.title_en || 'New Arrivals', subtitle: s.subtitle_en, href: '/shop' };
-    else if (settings?.type === 'category_products' && settings.category_slug) {
+    else if (type === 'category_products' && settings?.category_slug) {
       props = { title: s.title_en || 'Products', subtitle: s.subtitle_en, href: `/category/${settings.category_slug}`, categorySlug: settings.category_slug };
     }
     if (!props) return null;

@@ -206,6 +206,8 @@ export interface Banner {
   /** Optional phone-sized image (local column); phones show it instead of image_url. */
   mobile_image_url?: string | null;
   link_url: string | null;
+  /** Where it shows: home_hero (the slider, default), home_strip, home_strip_2 (home page banner rows). */
+  placement?: string | null;
   is_active: boolean;
   sort_order: number;
   created_at: string;
