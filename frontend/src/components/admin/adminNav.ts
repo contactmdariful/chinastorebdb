@@ -82,6 +82,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: 'marketing', title: 'Marketing', icon: Megaphone,
     items: [
+      { title: 'Offers', url: '/admin/offers' },
       { title: 'Meta Pixel & CAPI', url: '/admin/settings?tab=meta-tracking', perm: 'settings.view', section: 'Meta' },
       { title: 'Meta events', url: '/admin/meta-events' },
       { title: 'Google Analytics 4', url: '/admin/settings?tab=ga4', perm: 'settings.view', section: 'Google' },

@@ -20,6 +20,7 @@ const routeLabels: Record<string, { en: string; bn: string }> = {
   '/admin/customers': { en: 'Customers', bn: 'গ্রাহক' },
   '/admin/reviews': { en: 'Reviews', bn: 'রিভিউ' },
   '/admin/coupons': { en: 'Coupons', bn: 'কুপন' },
+  '/admin/offers': { en: 'Offers', bn: 'অফার' },
   '/admin/meta-events': { en: 'Meta events', bn: 'Meta ইভেন্ট' },
   '/admin/content': { en: 'Homepage', bn: 'হোমপেজ' },
   '/admin/pages': { en: 'Static Pages', bn: 'স্ট্যাটিক পেজ' },

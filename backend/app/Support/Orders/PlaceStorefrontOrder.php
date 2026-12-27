@@ -205,15 +205,30 @@ final class PlaceStorefrontOrder
         }
         // Coupon from the ad link: checked again here and counted inside this transaction.
         $discount = 0;
-        $couponNote = null;
+        $couponCode = null;
+        $notes = [];
         if (is_string($request['coupon_code'] ?? null) && $request['coupon_code'] !== '') {
             $q = Coupons::quote($request['coupon_code'], $subtotal, true);
             if ($q['ok']) {
                 $discount = $q['discount_paisa'];
-                $couponNote = 'Coupon '.$q['coupon']->code;
+                $couponCode = $q['coupon']->code;
+                $notes[] = 'Coupon '.$couponCode;
                 DB::table('coupons')->where('id', $q['coupon']->id)->update(['used_count' => DB::raw('used_count + 1'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
             }
         }
+        // Offer rules (Marketing → Offers): a cart discount and / or free delivery, decided here, never by the browser.
+        $offer = Offers::evaluate($subtotal, $v['zone'], $discount > 0);
+        $offerDiscount = min($offer['discount_paisa'], max(0, $subtotal - $discount));
+        if ($offerDiscount > 0) {
+            $discount += $offerDiscount;
+            $notes[] = 'Offer '.$offer['discount_offer']->name;
+        }
+        $freeOffer = $offer['free_shipping_offer'] && $shipping > 0 ? $offer['free_shipping_offer'] : null;
+        if ($freeOffer) {
+            $shipping = 0;
+            $notes[] = 'Free delivery '.$freeOffer->name;
+        }
+        $couponNote = $notes === [] ? null : mb_substr(implode(' + ', $notes), 0, 250);
         $total = $subtotal + $shipping - $discount;
         $advance = $v['requiresPayment']
             ? min($total, max(0, self::paisa($request['advance_payment_amount'] ?? 0)))
@@ -232,6 +247,8 @@ final class PlaceStorefrontOrder
         ] + OrderSource::fromVisit($request['source'] ?? null, $v['fbClickId']) + [
             'admin_notes' => $v['suspectNote'] ?? null,
         ]);
+
+        Offers::recordUse($order['id'], $offerDiscount > 0 ? $offer['discount_offer'] : null, $offerDiscount, $freeOffer);
 
         foreach ($v['items'] as $item) {
             $qty = self::int($item['quantity']);
@@ -266,7 +283,7 @@ final class PlaceStorefrontOrder
             'orderId' => $order['id'], 'orderNumber' => $order['order_number'],
             'customerId' => $customerId, 'formattedPhone' => $v['phone'],
             'subtotal' => self::num($subtotal), 'shippingCost' => self::num($shipping), 'total' => self::num($total),
-            'discount' => self::num($discount), 'couponCode' => $couponNote ? substr($couponNote, 7) : null,
+            'discount' => self::num($discount), 'couponCode' => $couponCode,
         ];
     }
 

@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'admin_coupons', 'admin_coupon_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -239,6 +239,86 @@ final class Functions
             'discount' => round($q['discount_paisa'] / 100, 2), 'message' => $q['ok'] ? null : $q['message']];
     }
 
+    /**
+     * Checkout shows what the offer rules do to this cart: the discount, free delivery, and the next step to reach
+     * ("৳300 more for free delivery"). Display only: the server decides again when the order is placed.
+     */
+    public function public_offer_quote(array $a): array
+    {
+        $sub = is_numeric($a['_subtotal'] ?? null) ? max(0, (int) round((float) $a['_subtotal'] * 100)) : 0;
+        $zone = in_array($a['_zone'] ?? null, ['inside_dhaka', 'outside_dhaka'], true) ? $a['_zone'] : null;
+        $e = \App\Support\Orders\Offers::evaluate($sub, $zone, ($a['_has_coupon'] ?? false) === true);
+
+        return ['discount' => round($e['discount_paisa'] / 100, 2), 'discount_name' => $e['discount_offer']->name ?? null,
+            'free_shipping' => $e['free_shipping_offer'] !== null, 'free_shipping_name' => $e['free_shipping_offer']->name ?? null, 'next' => $e['next']];
+    }
+
+    /** The offer rules with how often each was used, the discount given, and the average order value with and without it (last _days days). */
+    public function admin_offers(array $a): array
+    {
+        $this->requireStaff();
+        $days = max(1, min(365, (int) ($a['_days'] ?? 30)));
+        $from = now('UTC')->subDays($days)->format('Y-m-d H:i:s');
+        $base = DB::table('orders')->where('is_deleted', 0)->where('status', '!=', 'abandoned')->where('created_at', '>=', $from);
+        $usedIds = DB::table('offer_uses')->where('created_at', '>=', $from)->pluck('order_id')->all();
+        $without = (clone $base)->whereNotIn('id', $usedIds ?: ['-'])->selectRaw('COUNT(*) n, AVG(total) aov')->first();
+        $rules = DB::table('offers')->orderByDesc('is_active')->orderByDesc('priority')->orderByDesc('created_at')->get();
+        $uses = DB::table('offer_uses as u')->join('orders as o', 'o.id', '=', 'u.order_id')->where('u.created_at', '>=', $from)->where('o.is_deleted', 0)
+            ->groupBy('u.offer_id')->selectRaw('u.offer_id, COUNT(*) n, SUM(u.discount) given, AVG(o.total) aov, SUM(o.total) revenue')->get()->keyBy('offer_id');
+        $iso = fn ($t) => $t ? str_replace(' ', 'T', substr($t, 0, 19)).'Z' : null;
+
+        return ['days' => $days, 'baseline_aov' => $without->aov === null ? null : round((float) $without->aov, 2), 'offers' => $rules->map(fn ($o) => [
+            'id' => $o->id, 'name' => $o->name, 'type' => $o->type, 'config' => \App\Support\Orders\Offers::config($o), 'is_active' => (bool) $o->is_active,
+            'stack_coupon' => (bool) $o->stack_coupon, 'priority' => (int) $o->priority, 'starts_at' => $iso($o->starts_at), 'ends_at' => $iso($o->ends_at),
+            'uses' => (int) ($uses[$o->id]->n ?? 0), 'discount_given' => round((float) ($uses[$o->id]->given ?? 0), 2),
+            'revenue' => round((float) ($uses[$o->id]->revenue ?? 0), 2), 'aov' => isset($uses[$o->id]) ? round((float) $uses[$o->id]->aov, 2) : null,
+        ])->all()];
+    }
+
+    /** Create (no _id) or change an offer rule. Rules are switched off, not deleted, so the history stays. */
+    public function admin_offer_save(array $a): array
+    {
+        $this->requireStaff();
+        if (! $this->user->access()->hasRole('admin', 'super_admin', 'manager')) {
+            $this->fail('Only a manager or admin can change offers');
+        }
+        $name = is_string($a['_name'] ?? null) ? trim($a['_name']) : '';
+        $type = (string) ($a['_type'] ?? '');
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+            $this->fail('Give the offer a name (2 to 120 characters)');
+        }
+        try {
+            $config = \App\Support\Orders\Offers::normalize($type, is_array($a['_config'] ?? null) ? $a['_config'] : []);
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($e->getMessage());
+        }
+        $time = function ($v) {
+            if (! is_string($v) || $v === '') {
+                return null;
+            }
+            $t = strtotime($v);
+
+            return $t ? gmdate('Y-m-d H:i:s', $t) : null;
+        };
+        $row = ['name' => $name, 'type' => $type, 'config' => json_encode($config), 'is_active' => ($a['_is_active'] ?? true) !== false,
+            'stack_coupon' => ($a['_stack_coupon'] ?? false) === true, 'priority' => max(-100, min(100, (int) ($a['_priority'] ?? 0))),
+            'starts_at' => $time($a['_starts_at'] ?? null), 'ends_at' => $time($a['_ends_at'] ?? null), 'updated_at' => $this->now()];
+        if ($row['starts_at'] && $row['ends_at'] && $row['ends_at'] <= $row['starts_at']) {
+            $this->fail('The end must be after the start');
+        }
+        $id = is_string($a['_id'] ?? null) && Str::isUuid($a['_id']) ? $a['_id'] : null;
+        if ($id) {
+            if (! DB::table('offers')->where('id', $id)->update($row) && ! DB::table('offers')->where('id', $id)->exists()) {
+                $this->fail('Offer not found');
+            }
+        } else {
+            $id = (string) Str::uuid();
+            DB::table('offers')->insert($row + ['id' => $id, 'created_at' => $this->now()]);
+        }
+
+        return ['success' => true, 'id' => $id];
+    }
+
     public function staff_order_return_requests(array $a): array
     {
         $this->requireStaff();
@@ -286,7 +366,7 @@ final class Functions
             'ends_at' => $c->ends_at ? str_replace(' ', 'T', substr($c->ends_at, 0, 19)).'Z' : null,
             'usage_limit' => $c->usage_limit === null ? null : (int) $c->usage_limit, 'used_count' => (int) $c->used_count,
             'is_active' => (bool) $c->is_active, 'note' => $c->note,
-            'orders' => DB::table('orders')->where('discount_note', 'Coupon '.$c->code)->where('is_deleted', 0)->count(),
+            'orders' => DB::table('orders')->where(fn ($q) => $q->where('discount_note', 'Coupon '.$c->code)->orWhere('discount_note', 'like', 'Coupon '.$c->code.' + %'))->where('is_deleted', 0)->count(),
         ])->all();
     }
 

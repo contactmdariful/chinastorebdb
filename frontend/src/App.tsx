@@ -106,6 +106,7 @@ const AdminInventory = lazyRetry(() => import("./pages/admin/Inventory"));
 const AdminMenus = lazyRetry(() => import("./pages/admin/Menus"));
 const AdminReviews = lazyRetry(() => import("./pages/admin/Reviews"));
 const AdminCoupons = lazyRetry(() => import("./pages/admin/Coupons"));
+const AdminOffers = lazyRetry(() => import("./pages/admin/Offers"));
 const AdminLandingPages = lazyRetry(() => import("./pages/admin/LandingPages"));
 const AdminLandingTemplates = lazyRetry(() => import("./pages/admin/LandingTemplates"));
 const AdminLandingPerformance = lazyRetry(() => import("./pages/admin/LandingPerformance"));
@@ -392,6 +393,14 @@ const App = () => (
                       element={
                         <ProtectedRoute>
                           <AdminCoupons />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/admin/offers"
+                      element={
+                        <ProtectedRoute>
+                          <AdminOffers />
                         </ProtectedRoute>
                       }
                     />
