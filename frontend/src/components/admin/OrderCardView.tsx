@@ -3,6 +3,8 @@ import LandingBadge from '@/components/admin/orders/LandingBadge';
 import SourceBadge from '@/components/admin/orders/SourceBadge';
 import OrderLockBadge from '@/components/admin/orders/OrderLockBadge';
 import OrderRowTeam from '@/components/admin/orders/OrderRowTeam';
+import RiskBadge from '@/components/admin/orders/RiskBadge';
+import type { OrderRiskInfo } from '@/lib/orderRisk';
 import PhoneLink from '@/components/admin/PhoneLink';
 import { taka, type FinanceOrderRow } from '@/hooks/useFinance';
 import OrderActionsMenu from '@/components/admin/orders/OrderActionsMenu';
@@ -105,6 +107,8 @@ interface OrderCardViewProps {
   productsError?: boolean;
   /** Accounting staff: money rows (cost, courier, COD fee, profit) by order id. */
   financeMap?: Map<string, FinanceOrderRow>;
+  /** Staff risk advice by order id (yellow / red get a badge). */
+  riskMap?: Record<string, OrderRiskInfo>;
 }
 
 const OrderCardView = ({
@@ -138,6 +142,7 @@ const OrderCardView = ({
   courierDisplayMap,
   courierLoading,
   courierError,
+  riskMap,
 }: OrderCardViewProps) => {
   return (
     <div className="space-y-3">
@@ -169,7 +174,7 @@ const OrderCardView = ({
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-sm">#{order.order_number}</span>
                       <LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} />
-                      <OrderLockBadge orderId={order.id} /><OrderRowTeam order={order as never} />
+                      <OrderLockBadge orderId={order.id} /><OrderRowTeam order={order as never} /><RiskBadge risk={riskMap?.[order.id]} />
                       {isPendingAdvancePayment && (
                         <Badge variant="destructive" className="text-[10px] animate-pulse gap-1">
                           <CreditCard className="h-3 w-3" /> Payment Due

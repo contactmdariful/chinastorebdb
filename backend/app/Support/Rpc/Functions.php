@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'staff_order_risk', 'admin_risk_rules', 'admin_risk_rules_save', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -273,6 +273,34 @@ final class Functions
         return ['offer_id' => $b['offer']->id, 'product_id' => $b['product']->id, 'name' => $b['product']->name_en, 'image_url' => $img,
             'price' => round($b['price_paisa'] / 100, 2), 'regular_price' => round((float) $b['product']->price, 2),
             'headline' => \App\Support\Orders\Offers::config($b['offer'])['headline'] ?? ''];
+    }
+
+    /** Risk advice (green / yellow / red, reasons, what to do) for up to 100 orders: staff only, never shown to customers. */
+    public function staff_order_risk(array $a): array
+    {
+        $this->requireStaff();
+
+        return \App\Support\Orders\OrderRisk::forOrders(is_array($a['_order_ids'] ?? null) ? $a['_order_ids'] : []);
+    }
+
+    public function admin_risk_rules(array $a): array
+    {
+        $this->requireStaff();
+
+        return \App\Support\Orders\OrderRisk::config();
+    }
+
+    public function admin_risk_rules_save(array $a): array
+    {
+        $this->requireStaff();
+        if (! $this->user->access()->hasRole('admin', 'super_admin', 'manager')) {
+            $this->fail('Only a manager or admin can change risk rules');
+        }
+        try {
+            return \App\Support\Orders\OrderRisk::saveConfig(is_array($a['_rules'] ?? null) ? $a['_rules'] : []);
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($e->getMessage());
+        }
     }
 
     /** The popups the storefront may show now (the browser applies pages, audience, trigger and frequency). */

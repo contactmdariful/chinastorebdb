@@ -52,6 +52,7 @@ const settingsTabLabels: Record<string, { en: string; bn: string }> = {
   'inventory-alerts': { en: 'Inventory Alerts', bn: 'ইনভেন্টরি এলার্ট' },
   'payment': { en: 'Payment Gateway', bn: 'পেমেন্ট গেটওয়ে' },
   'advance-payment': { en: 'Advance Payment', bn: 'অগ্রিম পেমেন্ট' },
+  'risk': { en: 'Risk Advice', bn: 'ঝুঁকি পরামর্শ' },
   'recovery': { en: 'Recovery Messages', bn: 'রিকভারি মেসেজ' },
   'email': { en: 'E-mail', bn: 'ইমেইল' },
   'order-team': { en: 'Order Team', bn: 'অর্ডার টিম' },
