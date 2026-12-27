@@ -22,16 +22,27 @@ export function progressPercent(subtotal: number, next: OfferQuote['next']): num
   return Math.max(0, Math.min(100, Math.round((subtotal / target) * 100)));
 }
 
+/** The add-on checkout offers ("add this for ৳99"). */
+export interface OrderBump { offer_id: string; product_id: string; name: string; image_url: string | null; price: number; regular_price: number; headline: string }
+
+/** The line next to the checkbox: the admin's headline, or "৳99-এ এটাও যোগ করুন". */
+export function bumpText(b: Pick<OrderBump, 'headline' | 'price'>, taka: (n: number) => string): string {
+  return b.headline.trim() || `${taka(b.price)}-এ এটাও যোগ করুন`;
+}
+
 export interface OfferTier { min: number; kind: 'percent' | 'amount'; value: number }
 export interface AdminOffer {
-  id: string; name: string; type: 'cart_discount' | 'free_shipping';
-  config: { tiers?: OfferTier[]; max_discount?: number | null; min?: number; zone?: 'all' | 'inside_dhaka' | 'outside_dhaka' };
+  id: string; name: string; type: 'cart_discount' | 'free_shipping' | 'order_bump';
+  config: { tiers?: OfferTier[]; max_discount?: number | null; min?: number; zone?: 'all' | 'inside_dhaka' | 'outside_dhaka'; product_id?: string; price?: number; headline?: string };
   is_active: boolean; stack_coupon: boolean; priority: number; starts_at: string | null; ends_at: string | null;
   uses: number; discount_given: number; revenue: number; aov: number | null;
 }
 
 /** One line describing a rule for the admin list. */
-export function describeOffer(o: Pick<AdminOffer, 'type' | 'config'>): string {
+export function describeOffer(o: Pick<AdminOffer, 'type' | 'config'>, productName?: string): string {
+  if (o.type === 'order_bump') {
+    return `Add-on${productName ? ` "${productName}"` : ''} for ৳${o.config.price ?? 0}${o.config.min ? `, when the cart is ৳${o.config.min}+` : ''}`;
+  }
   if (o.type === 'free_shipping') {
     const z = o.config.zone === 'inside_dhaka' ? ' (inside Dhaka)' : o.config.zone === 'outside_dhaka' ? ' (outside Dhaka)' : '';
     return `Free delivery from ৳${o.config.min ?? 0}${z}`;

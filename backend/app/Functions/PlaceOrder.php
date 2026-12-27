@@ -159,6 +159,7 @@ final class PlaceOrder extends EdgeFunction
         $fbc = $optionalText('fbc', 500);
         $landingSlug = is_string($body['landing_slug'] ?? null) ? mb_substr($body['landing_slug'], 0, 120) : null; // never blocks an order
         $coupon = $optionalText('coupon_code', 40);
+        $bumpOffer = is_string($body['bump_offer_id'] ?? null) ? mb_substr($body['bump_offer_id'], 0, 40) : null; // the add-on the customer ticked; the server prices it
 
         $zone = $body['shipping_zone'] ?? null;
         if ($zone !== 'inside_dhaka' && $zone !== 'outside_dhaka') {
@@ -216,7 +217,7 @@ final class PlaceOrder extends EdgeFunction
             'shipping_zone' => $zone, 'items' => $items, 'device_id' => $deviceId,
             'requires_advance_payment' => $requiresAdvance, 'advance_payment_amount' => $advance + 0,
             'risk_score' => (int) $risk, 'is_flagged' => $isFlagged,
-            'fb_click_id' => $fbClickId, 'fbp' => $fbp, 'fbc' => $fbc, 'coupon_code' => $coupon, 'landing_slug' => $landingSlug,
+            'fb_click_id' => $fbClickId, 'fbp' => $fbp, 'fbc' => $fbc, 'coupon_code' => $coupon, 'bump_offer_id' => $bumpOffer, 'landing_slug' => $landingSlug,
             'source' => is_array($body['source'] ?? null) ? $body['source'] : null,
         ], []];
     }

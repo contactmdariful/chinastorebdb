@@ -24,6 +24,8 @@ export interface OrderSubmissionInput {
   isFlagged: boolean;
   /** Coupon from the ad link; the server checks it again. */
   couponCode?: string | null;
+  /** The checkout add-on the customer ticked (Marketing → Offers); the server prices it from the offer. */
+  bumpOfferId?: string | null;
 }
 
 export interface OrderSubmissionResult {
@@ -135,6 +137,7 @@ const performSubmission = async (input: OrderSubmissionInput): Promise<OrderSubm
     risk_score: input.riskScore,
     is_flagged: input.isFlagged,
     ...(input.couponCode ? { coupon_code: input.couponCode } : {}),
+    ...(input.bumpOfferId ? { bump_offer_id: input.bumpOfferId } : {}),
     meta_context: meta,
     // Placed on a landing page (/lp/<slug>): the order remembers which one.
     ...(landingSlug ? { landing_slug: landingSlug } : {}),

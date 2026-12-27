@@ -197,6 +197,15 @@ final class PlaceStorefrontOrder
             $subtotal += VariantPricing::unitPaisa($product, $pick, $qty) * $qty;
         }
 
+        // Order bump: an add-on the customer ticked at checkout, priced here from the offer (never from the browser).
+        $bump = null;
+        if (is_string($request['bump_offer_id'] ?? null) && preg_match(self::UUID, $request['bump_offer_id'])) {
+            $bump = Offers::bumpFor(array_map(fn ($i) => (string) ($i['product_id'] ?? ''), $v['items']), $subtotal, strtolower($request['bump_offer_id']));
+            if ($bump) {
+                $subtotal += $bump['price_paisa'];
+            }
+        }
+
         $shipping = self::paisa(Shipping::rate($v['zone']));
         // Free delivery: only while it is switched on and EVERY product in the cart is marked free shipping.
         $allFree = Shipping::allFree(array_map(fn ($item) => self::uuidOrNull($item['product_id'] ?? null), $v['items']));
@@ -248,7 +257,7 @@ final class PlaceStorefrontOrder
             'admin_notes' => $v['suspectNote'] ?? null,
         ]);
 
-        Offers::recordUse($order['id'], $offerDiscount > 0 ? $offer['discount_offer'] : null, $offerDiscount, $freeOffer);
+        Offers::recordUse($order['id'], $offerDiscount > 0 ? $offer['discount_offer'] : null, $offerDiscount, $freeOffer, $bump['offer'] ?? null);
 
         foreach ($v['items'] as $item) {
             $qty = self::int($item['quantity']);
@@ -275,6 +284,22 @@ final class PlaceStorefrontOrder
                 'product_price' => self::money($unit), 'cost_price' => $product->cost_price, 'extra_cost' => $product->extra_cost,
                 'size' => $size, 'color' => $color, 'quantity' => $qty,
                 'total' => self::money($unit * $qty),
+            ]);
+        }
+
+        if ($bump) {
+            $bp = $bump['product'];
+            $bv = DB::table('product_variants')->where('product_id', $bp->id)->orderBy('created_at')->limit(1)->lockForUpdate()->first(['id', 'stock']);
+            if ($bv) {
+                if ((int) $bv->stock < 1) {
+                    throw new OrderRejected('The add-on item just went out of stock. Untick it and place the order again.');
+                }
+                Rows::update('product_variants', ['id' => $bv->id], ['stock' => (int) $bv->stock - 1]);
+            }
+            Rows::insert('order_items', [
+                'order_id' => $order['id'], 'product_id' => $bp->id, 'product_name' => $bp->name_en,
+                'product_price' => self::money($bump['price_paisa']), 'cost_price' => $bp->cost_price, 'extra_cost' => $bp->extra_cost,
+                'size' => '', 'color' => null, 'quantity' => 1, 'total' => self::money($bump['price_paisa']),
             ]);
         }
 

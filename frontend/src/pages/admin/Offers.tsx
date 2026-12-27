@@ -17,10 +17,11 @@ import { describeOffer, type AdminOffer } from '@/lib/offers';
 type TierForm = { min: string; kind: 'percent' | 'amount'; value: string };
 type Form = {
   id?: string; name: string; type: AdminOffer['type']; tiers: TierForm[]; max_discount: string; min: string; zone: 'all' | 'inside_dhaka' | 'outside_dhaka';
+  product_id: string; price: string; headline: string;
   is_active: boolean; stack_coupon: boolean; priority: string; starts_at: string; ends_at: string;
 };
 const emptyTier: TierForm = { min: '', kind: 'percent', value: '' };
-const empty: Form = { name: '', type: 'cart_discount', tiers: [{ ...emptyTier }], max_discount: '', min: '', zone: 'all', is_active: true, stack_coupon: false, priority: '0', starts_at: '', ends_at: '' };
+const empty: Form = { name: '', type: 'cart_discount', tiers: [{ ...emptyTier }], max_discount: '', min: '', zone: 'all', product_id: '', price: '', headline: '', is_active: true, stack_coupon: false, priority: '0', starts_at: '', ends_at: '' };
 // datetime-local works in local (Dhaka) time; the server stores UTC.
 const toLocal = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 6 * 3600_000).toISOString().slice(0, 16) : '');
 const fromLocal = (v: string) => (v ? `${v}:00+06:00` : null);
@@ -39,9 +40,22 @@ export default function Offers() {
     },
   });
   const offers = data?.offers ?? [];
+  // Active products for the add-on picker; only needed once the form is open.
+  const { data: products = [] } = useQuery({
+    queryKey: ['admin-offer-products'],
+    enabled: form?.type === 'order_bump' || offers.some((o) => o.type === 'order_bump'),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('products').select('id, name_en, price').eq('is_active', true).order('name_en').limit(500);
+      if (error) throw error;
+      return (data ?? []) as { id: string; name_en: string; price: number }[];
+    },
+  });
+  const productName = (id?: string) => products.find((p) => p.id === id)?.name_en;
   const save = useMutation({
     mutationFn: async (f: Form) => {
-      const config = f.type === 'free_shipping'
+      const config = f.type === 'order_bump'
+        ? { product_id: f.product_id, price: Number(f.price), min: f.min ? Number(f.min) : 0, headline: f.headline }
+        : f.type === 'free_shipping'
         ? { min: Number(f.min), zone: f.zone }
         : { tiers: f.tiers.map((t) => ({ min: Number(t.min), kind: t.kind, value: Number(t.value) })), max_discount: f.max_discount ? Number(f.max_discount) : null };
       const { error } = await supabase.rpc('admin_offer_save' as never, {
@@ -58,9 +72,10 @@ export default function Offers() {
     id: o.id, name: o.name, type: o.type, is_active: o.is_active, stack_coupon: o.stack_coupon, priority: String(o.priority), starts_at: toLocal(o.starts_at), ends_at: toLocal(o.ends_at),
     tiers: o.type === 'cart_discount' ? (o.config.tiers ?? []).map((t) => ({ min: String(t.min), kind: t.kind, value: String(t.value) })) : [{ ...emptyTier }],
     max_discount: o.config.max_discount ? String(o.config.max_discount) : '', min: o.config.min ? String(o.config.min) : '', zone: o.config.zone ?? 'all',
+    product_id: o.config.product_id ?? '', price: o.config.price ? String(o.config.price) : '', headline: o.config.headline ?? '',
   });
   const setTier = (i: number, patch: Partial<TierForm>) => form && setForm({ ...form, tiers: form.tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
-  const valid = !!form && form.name.trim().length >= 2 && (form.type === 'free_shipping' ? Number(form.min) > 0 : form.tiers.length > 0 && form.tiers.every((t) => Number(t.min) > 0 && Number(t.value) > 0));
+  const valid = !!form && form.name.trim().length >= 2 && (form.type === 'order_bump' ? !!form.product_id && Number(form.price) > 0 : form.type === 'free_shipping' ? Number(form.min) > 0 : form.tiers.length > 0 && form.tiers.every((t) => Number(t.min) > 0 && Number(t.value) > 0));
 
   return (
     <AdminLayout>
@@ -68,7 +83,7 @@ export default function Offers() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">Offers</h1>
-            <p className="text-muted-foreground">Automatic offers at checkout: a bigger discount for a bigger cart, and free delivery from an amount. Customers see the saving and a progress line ("৳300 more for free delivery"). The server works out the price when the order is placed.</p>
+            <p className="text-muted-foreground">Automatic offers at checkout: a bigger discount for a bigger cart, free delivery from an amount, and a tick-box add-on product. Customers see the saving and a progress line ("৳300 more for free delivery"). The server works out the price when the order is placed.</p>
           </div>
           <Button onClick={() => setForm({ ...empty, tiers: [{ ...emptyTier }] })}><Plus className="mr-2 h-4 w-4" />New offer</Button>
         </div>
@@ -84,11 +99,11 @@ export default function Offers() {
                     <p className="font-semibold">{o.name}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       <Badge variant={o.is_active ? 'default' : 'secondary'}>{o.is_active ? 'On' : 'Off'}</Badge>
-                      <Badge variant="outline">{o.type === 'free_shipping' ? 'Free delivery' : 'Cart discount'}</Badge>
+                      <Badge variant="outline">{o.type === 'free_shipping' ? 'Free delivery' : o.type === 'order_bump' ? 'Checkout add-on' : 'Cart discount'}</Badge>
                     </div>
                   </div>
                   <div className="min-w-[12rem] flex-1 text-sm">
-                    <p className="font-medium">{describeOffer(o)}</p>
+                    <p className="font-medium">{describeOffer(o, productName(o.config.product_id))}</p>
                     <p className="text-muted-foreground">
                       {o.ends_at ? `Until ${new Date(o.ends_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No end date'}
                       {o.stack_coupon ? ' · works with coupons' : ' · not together with a coupon'}
@@ -121,13 +136,28 @@ export default function Offers() {
                 <div className="space-y-1.5"><Label>Type</Label>
                   <Select value={form.type} disabled={!!form.id} onValueChange={(v) => setForm({ ...form, type: v as Form['type'] })}>
                     <SelectTrigger aria-label="Offer type"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="cart_discount">Cart discount</SelectItem><SelectItem value="free_shipping">Free delivery</SelectItem></SelectContent>
+                    <SelectContent><SelectItem value="cart_discount">Cart discount</SelectItem><SelectItem value="free_shipping">Free delivery</SelectItem><SelectItem value="order_bump">Checkout add-on</SelectItem></SelectContent>
                   </Select></div>
                 <div className="space-y-1.5"><Label htmlFor="of-prio">Priority</Label>
                   <Input id="of-prio" type="number" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} /></div>
               </div>
 
-              {form.type === 'cart_discount' ? (
+              {form.type === 'order_bump' ? (
+                <div className="space-y-3">
+                  <div className="space-y-1.5"><Label>Add-on product</Label>
+                    <Select value={form.product_id} onValueChange={(v) => setForm({ ...form, product_id: v })}>
+                      <SelectTrigger aria-label="Add-on product"><SelectValue placeholder="Choose a product" /></SelectTrigger>
+                      <SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name_en} (৳{Math.round(p.price)})</SelectItem>)}</SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">Use a product without size or colour choices. Customers see a tick box at checkout; the product is added only when they tick it, and it is taken from stock like a normal item.</p></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5"><Label htmlFor="of-bprice">Special price ৳</Label><Input id="of-bprice" type="number" min={1} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
+                    <div className="space-y-1.5"><Label htmlFor="of-bmin">Only when the cart is ৳ (optional)</Label><Input id="of-bmin" type="number" min={0} value={form.min} onChange={(e) => setForm({ ...form, min: e.target.value })} /></div>
+                  </div>
+                  <div className="space-y-1.5"><Label htmlFor="of-bhead">Text next to the tick box (optional)</Label>
+                    <Input id="of-bhead" maxLength={90} value={form.headline} placeholder="৳99-এ এটাও যোগ করুন" onChange={(e) => setForm({ ...form, headline: e.target.value })} /></div>
+                </div>
+              ) : form.type === 'cart_discount' ? (
                 <div className="space-y-2">
                   <Label>Steps (the best step the cart reaches applies)</Label>
                   {form.tiers.map((t, i) => (
