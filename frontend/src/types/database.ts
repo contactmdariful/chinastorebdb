@@ -161,6 +161,10 @@ export interface Order {
   customer_address: string;
   notes: string | null;
   admin_notes: string | null;
+  assigned_to?: string | null;
+  assigned_name?: string | null;
+  assigned_at?: string | null;
+  first_contact_at?: string | null;
   risk_score: number;
   is_flagged: boolean;
   courier_id: string | null;

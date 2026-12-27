@@ -46,7 +46,7 @@ final class SupabaseImportPlan
         return [
             'team_profiles' => ['designation', 'address', 'emergency_contact', 'notes'],
             'orders' => ['call_status', 'follow_up_at', 'follow_up_note', 'delivered_at', 'courier_charge', 'cod_charge', 'cod_collected',
-                'courier_charge_source', 'courier_payment_ref', 'courier_paid_at', 'cancel_reason', 'cancel_note',
+                'courier_charge_source', 'courier_payment_ref', 'courier_paid_at', 'cancel_reason', 'cancel_note', 'assigned_to', 'assigned_name', 'assigned_at', 'first_contact_at',
                 'geo_division', 'geo_district', 'geo_upazila', 'geo_postcode', 'geo_confidence', 'geo_source', 'meta_client_ip'],
             'products' => ['offer_ends_at', 'warranty_text', 'warranty_terms', 'faqs', 'extra_cost', 'highlights', 'quantity_tiers', 'cross_sell_ids'],
             'order_items' => ['extra_cost', 'regular_price'],

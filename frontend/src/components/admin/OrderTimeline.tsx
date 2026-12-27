@@ -9,7 +9,16 @@ const LABELS: Record<string, string> = {
   return_inspected: 'Return inspected',
 };
 
+const parts = (d: unknown): { kind?: string; user_name?: string } => {
+  try { return (typeof d === 'string' ? JSON.parse(d) : d) ?? {}; } catch { return {}; }
+};
+
 const describe = (e: any) => {
+  if (e.event_type === 'note_added') {
+    const d = parts(e.details);
+    return `Note${d.user_name ? ` by ${d.user_name}` : ''}${d.kind ? ` (${d.kind})` : ''}: ${e.new_value ?? ''}`;
+  }
+  if (e.event_type === 'assigned') return e.new_value ? `Assigned to ${e.new_value}${e.old_value ? ` (was ${e.old_value})` : ''}` : `Unassigned${e.old_value ? ` (was ${e.old_value})` : ''}`;
   if (LABELS[e.event_type]) return LABELS[e.event_type];
   const field = (e.field ?? '').replace(/_/g, ' ');
   if (e.field === 'admin_notes') return 'Admin note updated';

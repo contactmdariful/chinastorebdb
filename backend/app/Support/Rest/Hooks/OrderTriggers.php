@@ -47,6 +47,11 @@ final class OrderTriggers
             if (($new['status'] ?? null) === 'delivered' && ($old['status'] ?? null) !== 'delivered') {
                 $changes['payment_status'] = 'paid';
             }
+            // The first time staff touch a new order (leave Pending, or a call / follow-up is recorded): the call timer stops.
+            if (array_key_exists('first_contact_at', $old) && empty($old['first_contact_at']) && ! array_key_exists('first_contact_at', $changes)
+                && ((($old['status'] ?? null) === 'pending' && ($new['status'] ?? null) !== 'pending') || array_key_exists('call_status', $changes) || array_key_exists('follow_up_at', $changes))) {
+                $changes['first_contact_at'] = now('UTC')->format('Y-m-d H:i:s');
+            }
             // Earnings are counted from the day the parcel is delivered (first time only).
             if (in_array($new['status'] ?? null, ['delivered', 'partial_delivered'], true) && empty($old['delivered_at']) && ! array_key_exists('delivered_at', $changes)
                 && array_key_exists('delivered_at', $old)) {

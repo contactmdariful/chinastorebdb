@@ -26,12 +26,15 @@ interface Props {
   busy?: boolean;
   onCancel: (reason: CancelReason, note: string) => void;
   onClose: () => void;
+  /** Staff must write a few words about what the customer said (set in Settings → Order team). */
+  noteMinChars?: number;
 }
 
-export default function CancelReasonDialog({ open, busy, onCancel, onClose }: Props) {
+export default function CancelReasonDialog({ open, busy, onCancel, onClose, noteMinChars = 0 }: Props) {
   const [reason, setReason] = useState<CancelReason | null>(null);
   const [note, setNote] = useState('');
   const reset = () => { setReason(null); setNote(''); };
+  const noteOk = noteMinChars <= 0 || note.replace(/[\s.\-_,!?]/g, '').length >= noteMinChars;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
       <DialogContent className="sm:max-w-md">
@@ -48,10 +51,10 @@ export default function CancelReasonDialog({ open, busy, onCancel, onClose }: Pr
           ))}
         </div>
         <Textarea aria-label="Cancel note" maxLength={500} rows={2} value={note} onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional: what the customer said, in a few words" />
+          placeholder={noteMinChars > 0 ? `Required: what the customer said (${noteMinChars}+ characters)` : 'Optional: what the customer said, in a few words'} />
         <DialogFooter>
           <Button variant="outline" onClick={() => { reset(); onClose(); }}>Keep order</Button>
-          <Button variant="destructive" disabled={!reason || busy} onClick={() => { if (reason) { const n = note.trim(); reset(); onCancel(reason, n); } }}>Cancel order</Button>
+          <Button variant="destructive" disabled={!reason || !noteOk || busy} onClick={() => { if (reason) { const n = note.trim(); reset(); onCancel(reason, n); } }}>Cancel order</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
