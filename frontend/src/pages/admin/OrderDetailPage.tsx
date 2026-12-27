@@ -3,7 +3,7 @@ import LandingBadge from '@/components/admin/orders/LandingBadge';
 import SourceBadge from '@/components/admin/orders/SourceBadge';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, Pencil } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserCog } from 'lucide-react';
 import { useOrderLock } from '@/hooks/useOrderLock';
 import AdminLayout from '@/components/admin/AdminLayout';
@@ -15,6 +15,12 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from '@/lib/bdDate';
 import type { Order } from '@/types/database';
+import OrderTeamBar from '@/components/admin/orders/OrderTeamBar';
+import LeaveNoteDialog from '@/components/admin/orders/LeaveNoteDialog';
+import { PinnedNotes } from '@/components/admin/orders/OrderNotesPanel';
+import { useIsOrderBoss, useOrderNotes, useOrderTeamSettings } from '@/hooks/useOrderTeam';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { useAuth } from '@/contexts/AuthContext';
 import { isUuid, orderPath, showAddress } from '@/lib/adminPaths';
 
 /**
@@ -40,6 +46,18 @@ export default function OrderDetailPage() {
   });
   const id = order?.id ?? (byId ? param : undefined);
   const lock = useOrderLock(id);
+  // "No action without a note": leaving a Pending order that was opened, changed nothing and got no note asks what happened.
+  const { user } = useAuth();
+  const boss = useIsOrderBoss();
+  const team = useOrderTeamSettings();
+  const { data: notes } = useOrderNotes(id);
+  const visitStart = useRef(Date.now());
+  const openedStatus = useRef<string | null>(null);
+  if (order && openedStatus.current === null) openedStatus.current = order.status;
+  const notedThisVisit = useMemo(() => !!user && (notes ?? []).some((n) => n.user_id === user.id && new Date(`${n.created_at.replace(' ', 'T')}Z`).getTime() >= visitStart.current - 2000), [notes, user]);
+  const guardOn = team.requireNoteOnLeave && !!order && !order.is_deleted && order.status === 'pending' && openedStatus.current === 'pending' && !(order as { first_contact_at?: string | null }).first_contact_at && !lock.locked && !notedThisVisit && !!notes;
+  const [leaving, setLeaving] = useState<null | (() => void)>(null);
+  useLeaveGuard(guardOn, (proceed) => setLeaving(() => proceed), navigate);
   useEffect(() => { if (order) showAddress(orderPath(order)); }, [order?.id, order?.order_number]);
   // Another staff member has this order open: it is read-only here (inert = no clicks, no typing, no tabbing in).
   useEffect(() => {
@@ -54,7 +72,7 @@ export default function OrderDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Button variant="outline" size="icon" className="shrink-0" aria-label="Back to orders"
-              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/admin/orders'))}>
+              onClick={() => { const back = () => (window.history.length > 1 ? navigate(-1) : navigate('/admin/orders')); if (guardOn) setLeaving(() => back); else back(); }}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div className="min-w-0">
@@ -72,9 +90,11 @@ export default function OrderDetailPage() {
           )}
         </div>
 
+        {order && !order.is_deleted && <OrderTeamBar order={order as never} disabled={lock.locked} />}
+        {order && <PinnedNotes orderId={order.id} />}
         {lock.holder && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-            <span className="flex items-center gap-2"><UserCog className="h-4 w-4 shrink-0" /><span><b>{lock.holder.user_name}</b> এই অর্ডারে কাজ করছেন। এখন আপনি শুধু দেখতে পারবেন।</span></span>
+            <span className="flex items-center gap-2"><UserCog className="h-4 w-4 shrink-0" /><span><b>{lock.holder.user_name}</b> is working on this order. You can only view it for now.</span></span>
             <Button size="sm" variant="outline" onClick={() => void lock.takeOver()}>Take over</Button>
             {lock.error && <span className="w-full text-xs text-red-700">{lock.error}</span>}
           </div>
@@ -93,6 +113,8 @@ export default function OrderDetailPage() {
           </div>
         )}
       </div>
+      {order && <LeaveNoteDialog open={!!leaving} orderId={order.id} minChars={team.minNoteChars} canSkip={boss}
+        onDone={() => { const go = leaving; setLeaving(null); go?.(); }} onStay={() => setLeaving(null)} />}
       <OrderQuickEdit order={order ?? null} open={quickEdit} onOpenChange={setQuickEdit} onOpenDetails={() => setQuickEdit(false)} />
     </AdminLayout>
   );

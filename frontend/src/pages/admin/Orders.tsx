@@ -29,6 +29,10 @@ import LandingBadge from '@/components/admin/orders/LandingBadge';
 import SourceBadge from '@/components/admin/orders/SourceBadge';
 import { CHANNEL_LABEL, SOURCE_FILTER_CHANNELS } from '@/lib/orderSource';
 import OrderLockBadge from '@/components/admin/orders/OrderLockBadge';
+import OrderRowTeam from '@/components/admin/orders/OrderRowTeam';
+import StatusNoteDialog from '@/components/admin/orders/StatusNoteDialog';
+import { useAssignOrders, useIsOrderBoss, useOrderTeamSettings, useTeamMembers } from '@/hooks/useOrderTeam';
+import { overdueCount } from '@/lib/orderTeam';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -172,6 +176,7 @@ const Orders = () => {
   });
   const [advancePaymentFilter, setAdvancePaymentFilter] = useState<string>('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
+  const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   // Full order page; the old pop-up is gone.
@@ -504,6 +509,11 @@ const Orders = () => {
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
     }
   };
+  // Moving an order backwards needs a written reason when the order team setting says so.
+  const [backNote, setBackNote] = useState<null | { id: string; title: string; run: () => void }>(null);
+  const withBackNote = (id: string, title: string, run: () => void) => {
+    if (teamSettings.requireNoteOnBack) setBackNote({ id, title, run }); else run();
+  };
   const handleStatusAction = (order: TransitionOrder, action: StatusAction) => {
     if (busyOrderIds.has(order.id)) return;
     const full = (orders ?? []).find((o) => o.id === order.id) ?? null;
@@ -513,10 +523,10 @@ const Orders = () => {
         if (full) openOrder(full);
         return;
       case 'back_to_new':
-        runOrderTask(order.id, () => clearFollowUp(order.id), 'Moved back to New');
+        withBackNote(order.id, 'Move back to New', () => runOrderTask(order.id, () => clearFollowUp(order.id), 'Moved back to New'));
         return;
       case 'undo_delivery':
-        runOrderTask(order.id, () => undoDelivery(order.id), 'Delivery undone — back to its status before delivery');
+        withBackNote(order.id, 'Undo delivery', () => runOrderTask(order.id, () => undoDelivery(order.id), 'Delivery undone — back to its status before delivery'));
         return;
       case 'resolve_booking': case 'record_return': case 'inspect_return': case 'receive_return':
         if (full) openOrder(full);
@@ -754,7 +764,7 @@ const Orders = () => {
     courier_note: !!courierEvidence.data?.get(row.id)?.note,
     delivered_today: deliveredTodaySet.has(row.id),
   });
-  const orderFilters = { search, status: statusFilter, advancePayment: advancePaymentFilter, source: sourceFilter, stage: stageFilter, start: startDate, end: endDate };
+  const orderFilters = { search, status: statusFilter, advancePayment: advancePaymentFilter, source: sourceFilter, assignee: assigneeFilter, me: user?.id, stage: stageFilter, start: startDate, end: endDate };
   const filteredOrders = orders?.filter((order) => matchesActiveOrderFilters(withCourierStage(order) as unknown as OrderSummaryRow, orderFilters));
   const orderCounts = orderSummary
     ? countOrders(orderSummary.map(withCourierStage), orderFilters)
@@ -838,7 +848,7 @@ const Orders = () => {
   });
   const orderProducts = (order: Order) => productsForOrder(order, productMap ?? new Map());
   useEffect(() => { setDisplayPage(0); setSelectedOrderIds(new Set()); },
-    [search, statusFilter, stageFilter, advancePaymentFilter, sourceFilter, startDate, endDate, activeTab]);
+    [search, statusFilter, stageFilter, advancePaymentFilter, sourceFilter, assigneeFilter, startDate, endDate, activeTab]);
 
   const [datePreset, setDatePreset] = useState<string>('all');
   const clearDateFilter = () => {
@@ -932,6 +942,18 @@ const Orders = () => {
   const selectedOrders = orders?.filter((o) => selectedOrderIds.has(o.id)) || [];
   const isAllSelected = displayedOrders.length > 0 && displayedOrders.every((o) => selectedOrderIds.has(o.id));
   const isSomeSelected = selectedOrderIds.size > 0;
+  const boss = useIsOrderBoss();
+  const teamSettings = useOrderTeamSettings();
+  const { data: teamMembers } = useTeamMembers(true);
+  const assignBulk = useAssignOrders();
+  const overdue = overdueCount((orders ?? []) as never, teamSettings).due;
+  const assignSelected = (v: string) => {
+    const ids = [...selectedOrderIds];
+    const done = (r: { assigned: number }) => { toast({ title: `${r.assigned} order${r.assigned === 1 ? '' : 's'} updated` }); clearSelection(); };
+    const fail = (e: Error) => toast({ title: 'Not assigned', description: e.message, variant: 'destructive' });
+    if (v === '__share') assignBulk.mutate({ order_ids: ids, mode: 'round_robin', user_ids: (teamMembers ?? []).map((m) => m.user_id) }, { onSuccess: done, onError: fail });
+    else assignBulk.mutate({ order_ids: ids, user_id: v === '__none' ? null : v }, { onSuccess: done, onError: fail });
+  };
 
   const exportToCSV = (ordersToExport: Order[]) => {
     if (!ordersToExport.length) {
@@ -1121,6 +1143,22 @@ const Orders = () => {
               {SOURCE_FILTER_CHANNELS.map((ch) => <SelectItem key={ch} value={ch}>{CHANNEL_LABEL[ch]}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+            <SelectTrigger className="h-9 w-[150px]" aria-label="Assigned to">
+              <SelectValue placeholder="Assigned to" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Anyone</SelectItem>
+              <SelectItem value="me">My orders</SelectItem>
+              <SelectItem value="none">Unassigned</SelectItem>
+              {(teamMembers ?? []).filter((m) => m.user_id !== user?.id).map((m) => <SelectItem key={m.user_id} value={m.user_id}>{m.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {overdue > 0 && (
+            <Badge variant="destructive" className="h-9 rounded-md px-2.5 text-sm font-medium" data-testid="overdue-count" title="New orders nobody has called or noted yet">
+              {overdue} not called yet
+            </Badge>
+          )}
           {statusFilter !== 'all' && (
             <Badge variant="secondary" className="h-9 gap-1 rounded-md px-2.5 text-sm font-normal">
               Status: {STATUS_LABELS[statusFilter as OrderStatus] ?? statusFilter}
@@ -1130,8 +1168,8 @@ const Orders = () => {
           {hasDateFilter && (stageFilter === 'delivered' || stageFilter === 'partial' || statusFilter === 'delivered' || statusFilter === 'partial_delivered') && (
             <span className="text-xs text-muted-foreground">Date = delivery date</span>
           )}
-          {(hasDateFilter || statusFilter !== 'all' || advancePaymentFilter !== 'all' || sourceFilter !== 'all' || search) && (
-            <Button variant="ghost" size="sm" className="h-9" onClick={() => { clearDateFilter(); setStatusFilter('all'); setAdvancePaymentFilter('all'); setSourceFilter('all'); setSearch(''); }}>
+          {(hasDateFilter || statusFilter !== 'all' || advancePaymentFilter !== 'all' || sourceFilter !== 'all' || assigneeFilter !== 'all' || search) && (
+            <Button variant="ghost" size="sm" className="h-9" onClick={() => { clearDateFilter(); setStatusFilter('all'); setAdvancePaymentFilter('all'); setSourceFilter('all'); setAssigneeFilter('all'); setSearch(''); }}>
               Clear filters
             </Button>
           )}
@@ -1149,6 +1187,15 @@ const Orders = () => {
               </Button>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <Select value="" onValueChange={(v) => assignSelected(v)} disabled={assignBulk.isPending}>
+                <SelectTrigger className="h-9 w-[150px]" aria-label="Assign selected orders"><SelectValue placeholder="Assign to…" /></SelectTrigger>
+                <SelectContent>
+                  {boss && <SelectItem value="__share">Share equally</SelectItem>}
+                  {boss && <SelectItem value="__none">Nobody</SelectItem>}
+                  {boss ? (teamMembers ?? []).map((m) => <SelectItem key={m.user_id} value={m.user_id}>{m.name}</SelectItem>)
+                    : <SelectItem value={user?.id ?? '__me'}>Me</SelectItem>}
+                </SelectContent>
+              </Select>
               <Button
                 size="sm"
                 variant="outline"
@@ -1284,7 +1331,7 @@ const Orders = () => {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-medium">#{order.order_number}</span>
                         <LandingBadge slug={(order as any).landing_slug} /><SourceBadge order={order as any} />
-                        <OrderLockBadge orderId={order.id} />
+                        <OrderLockBadge orderId={order.id} /><OrderRowTeam order={order as never} />
                         {isPendingAdvancePayment && (
                           <Badge variant="destructive" className="text-xs animate-pulse flex items-center gap-1">
                             <CreditCard className="h-3 w-3" />
@@ -1964,8 +2011,18 @@ const Orders = () => {
         onOpenChange={(open) => !open && setWhatsappOrder(null)}
       />
       <CancelReasonDialog open={!!reasonCancelId} busy={updateStatusMutation.isPending}
+        noteMinChars={teamSettings.requireNoteOnCancel ? teamSettings.minNoteChars : 0}
         onClose={() => setReasonCancelId(null)}
-        onCancel={(reason, note) => { if (reasonCancelId) updateStatusMutation.mutate({ id: reasonCancelId, status: 'cancelled', reason, note }); setReasonCancelId(null); }} />
+        onCancel={(reason, note) => {
+          if (reasonCancelId) {
+            updateStatusMutation.mutate({ id: reasonCancelId, status: 'cancelled', reason, note });
+            // The customer's words also go into the order's note log.
+            if (note) void supabase.functions.invoke('order-notes', { body: { action: 'add', order_id: reasonCancelId, kind: 'customer', body: `Cancelled: ${note}` } }).then(() => queryClient.invalidateQueries({ queryKey: ['order-notes', reasonCancelId] }));
+          }
+          setReasonCancelId(null);
+        }} />
+      {backNote && <StatusNoteDialog open orderId={backNote.id} title={backNote.title} minChars={teamSettings.minNoteChars}
+        onClose={() => setBackNote(null)} onDone={() => { const run = backNote.run; setBackNote(null); run(); }} />}
     </AdminLayout>
   );
 };

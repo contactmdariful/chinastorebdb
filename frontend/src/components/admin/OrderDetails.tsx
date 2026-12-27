@@ -77,6 +77,8 @@ import ReturnInspectionCard from './ReturnInspectionCard';
 import CustomerReturnRequestCard from './CustomerReturnRequestCard';
 import { canReceiveReturn } from '@/lib/orderTransitions';
 import OrderTimeline from './OrderTimeline';
+import OrderNotesPanel from '@/components/admin/orders/OrderNotesPanel';
+import { useOrderNotes, useOrderTeamSettings } from '@/hooks/useOrderTeam';
 import SourceBadge, { sourceRows } from '@/components/admin/orders/SourceBadge';
 
 interface Courier {
@@ -195,6 +197,8 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
   const { data: siteInfo } = useSiteInfo();
   const { data: shippingRates } = useShippingRates();
   const sendNotification = useSendOrderNotification();
+  const teamSettings = useOrderTeamSettings();
+  const { data: notesLog } = useOrderNotes(order.id);
 
   // Fetch courier rating for this customer
   const { data: fraudData } = useQuery({
@@ -1298,32 +1302,28 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
   );
   const s_notes = (
     <>
-      {/* Notes */}
-      {(customerNote(order.notes) || order.admin_notes) && (
+      {/* Notes: what the customer wrote, a system warning if any, and the staff note log */}
+      {customerNote(order.notes) && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Notes</CardTitle>
+            <CardTitle className="text-lg">Customer Note</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {customerNote(order.notes) && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground mb-1">
-                  Customer Note
-                </div>
-                <p className="text-sm">{customerNote(order.notes)}</p>
-              </div>
-            )}
-            {order.admin_notes && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground mb-1">
-                  Admin Note
-                </div>
-                <p className="text-sm">{order.admin_notes}</p>
-              </div>
-            )}
+          <CardContent>
+            <p className="text-sm">{customerNote(order.notes)}</p>
           </CardContent>
         </Card>
       )}
+      {order.admin_notes && notesLog && !notesLog.some((n) => n.body === order.admin_notes) && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg">System note</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm">{order.admin_notes}</p>
+          </CardContent>
+        </Card>
+      )}
+      <OrderNotesPanel orderId={order.id} minChars={teamSettings.minNoteChars} />
 
     </>
   );

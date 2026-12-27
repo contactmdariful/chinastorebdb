@@ -1,5 +1,6 @@
 import { startOfDay, endOfDay } from '@/lib/bdDate';
 import { WORK_STAGES, type StageOrder } from '@/lib/workStages';
+import { matchesAssignee } from '@/lib/orderTeam';
 import { FOLLOW_UP_ENABLED, LIFECYCLE_3C_ENABLED } from '@/lib/lifecycleFeature';
 
 /**
@@ -8,7 +9,7 @@ import { FOLLOW_UP_ENABLED, LIFECYCLE_3C_ENABLED } from '@/lib/lifecycleFeature'
  * while the full order rows keep loading in the background.
  */
 export const ORDER_SUMMARY_COLUMNS =
-  'id, order_number, customer_name, customer_phone, status, advance_payment_status, created_at, delivered_at, packing_status, booking_status, return_status, consignment_id, landing_slug, src_channel, utm_campaign, utm_term, utm_content'
+  'id, order_number, customer_name, customer_phone, status, advance_payment_status, created_at, delivered_at, packing_status, booking_status, return_status, consignment_id, landing_slug, src_channel, utm_campaign, utm_term, utm_content, assigned_to, assigned_name, first_contact_at'
   + (LIFECYCLE_3C_ENABLED || FOLLOW_UP_ENABLED ? ', call_status, follow_up_at' : '');
 
 export const ORDER_SUMMARY_BATCH = 1000;
@@ -25,6 +26,10 @@ export interface OrderSummaryRow extends StageOrder {
   utm_campaign?: string | null;
   utm_term?: string | null;
   utm_content?: string | null;
+  /** Order team: who it is assigned to, and when staff first touched it (stops the call timer). */
+  assigned_to?: string | null;
+  assigned_name?: string | null;
+  first_contact_at?: string | null;
   created_at: string;
   /** When the order became delivered / partly delivered (set by the server). */
   delivered_at?: string | null;
@@ -37,6 +42,9 @@ export interface OrderFilters {
   stage: string;
   /** A source channel ("facebook_ad", …), or "all". Orders with no source count as "direct". */
   source?: string;
+  /** "all", "me", "none" (unassigned) or a staff member's id; `me` is the signed-in staff member's id. */
+  assignee?: string;
+  me?: string;
   start?: Date;
   end?: Date;
 }
@@ -57,6 +65,7 @@ export function matchesActiveOrderFilters(order: OrderSummaryRow, f: OrderFilter
     || [order.utm_campaign, order.utm_term, order.utm_content].some((v) => !!v && v.toLowerCase().includes(q));
   if (!matchesSearch) return false;
   if (f.source && f.source !== 'all' && (order.src_channel || 'direct') !== f.source) return false;
+  if (!matchesAssignee(order, f.assignee, f.me)) return false;
   if (f.status !== 'all' && order.status !== f.status) return false;
   if (f.advancePayment !== 'all' && order.advance_payment_status !== f.advancePayment) return false;
   // In the Delivered / Partial delivered views the date range means the day it was delivered,

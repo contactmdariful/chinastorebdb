@@ -15,6 +15,7 @@ use App\Functions\LandingPages;
 use App\Functions\LowStockNotification;
 use App\Functions\ManageTeam;
 use App\Functions\OrderLock;
+use App\Functions\OrderNotes;
 use App\Functions\PaymentGateway;
 use App\Functions\TiktokEvents;
 use App\Functions\Uddoktapay;
@@ -67,6 +68,7 @@ class FunctionsController extends Controller
         'landing-ai' => LandingAi::class,
         'manage-team' => ManageTeam::class,
         'order-lock' => OrderLock::class,
+        'order-notes' => OrderNotes::class,
         'uddoktapay' => Uddoktapay::class,
         'payment-gateway' => PaymentGateway::class,
         'tiktok-events' => TiktokEvents::class,
