@@ -16,6 +16,7 @@ import FinanceOrdersTable from '@/components/admin/finance/FinanceOrdersTable';
 import CourierStatementUpload from '@/components/admin/finance/CourierStatementUpload';
 import FinanceSettingsCard from '@/components/admin/finance/FinanceSettingsCard';
 import CourierPaymentsCard from '@/components/admin/finance/CourierPaymentsCard';
+import AccountantPackCard from '@/components/admin/finance/AccountantPackCard';
 
 const d = (x: Date) => format(x, 'yyyy-MM-dd');
 const PRESETS: { key: string; label: string; range: () => FinanceRange }[] = [
@@ -131,6 +132,8 @@ export default function Accounting() {
       </div>
 
       <div className="mb-4"><FinanceOrdersTable orders={r?.orders} loading={isLoading} /></div>
+
+      <div className="mb-4"><AccountantPackCard range={range} orders={r?.orders} /></div>
 
       <div className="mb-4"><CourierPaymentsCard /></div>
 
