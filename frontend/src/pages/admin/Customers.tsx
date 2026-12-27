@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { useCustomerExport } from '@/lib/dataExport';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,6 +53,7 @@ import { CUSTOMER_VIEWS, joinedWithin, matchesCustomerView, sortCustomers, stats
 import { Download } from 'lucide-react';
 
 const Customers = () => {
+  const { allowed: canExportCustomers, guard: guardExport } = useCustomerExport();
   const isMobile = useIsMobile();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -384,12 +386,12 @@ const Customers = () => {
     ...(searchTerm ? [{ key: 'q', label: `Search: ${searchTerm}`, onRemove: () => setSearchTerm('') }] : []),
     ...(f.joined ? [{ key: 'joined', label: `Joined: ${joinedLabel[f.joined] ?? f.joined}`, onRemove: () => setF({ joined: '' }) }] : []),
   ];
-  const exportCustomers = (rows: Customer[]) => downloadCsv(`customers-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((c) => {
+  const exportCustomers = (rows: Customer[]) => guardExport('customers', rows.length, () => downloadCsv(`customers-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((c) => {
     const st = statsFor(c, stats);
     return { Name: c.name, Phone: c.phone, Email: c.email || '', Address: c.address || '', Orders: st.orders, Delivered: st.delivered,
       'Cancelled / returned': st.failed, 'Spent (delivered)': st.spent, 'Last order': st.last_order_at || '', 'Risk score': c.risk_score,
       Blocked: c.is_blocked ? 'Yes' : 'No', Joined: c.created_at };
-  }));
+  })));
 
   const toggleDeletedSelection = (customerId: string) => {
     const newSelected = new Set(selectedDeletedIds);
@@ -491,7 +493,7 @@ const Customers = () => {
                     <SelectItem value="name">Name A–Z</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button variant="outline" className="sm:ml-auto" onClick={() => exportCustomers(filteredCustomers)} disabled={!filteredCustomers.length}>
+                <Button variant="outline" className="sm:ml-auto" onClick={() => exportCustomers(filteredCustomers)} disabled={!filteredCustomers.length || !canExportCustomers} title={canExportCustomers ? undefined : 'You need the "Download customer data" permission'}>
                   <Download className="mr-2 h-4 w-4" />Export CSV
                 </Button>
               </div>

@@ -1,5 +1,6 @@
 import { useCustomerReport, type DateRange } from '@/hooks/useReports';
 import { exportToCsv } from '@/lib/exportCsv';
+import { useCustomerExport } from '@/lib/dataExport';
 import { exportToPdf } from '@/lib/exportPdf';
 import ReportDateFilter from './ReportDateFilter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,6 +15,7 @@ interface Props {
 }
 
 const CustomerReportTab = ({ dateRange, onDateChange }: Props) => {
+  const { allowed: canExport, guard } = useCustomerExport();
   const [search, setSearch] = useState('');
   const { data, isLoading } = useCustomerReport(dateRange);
 
@@ -47,7 +49,7 @@ const CustomerReportTab = ({ dateRange, onDateChange }: Props) => {
 
   return (
     <div className="space-y-4 report-print-area">
-      <ReportDateFilter dateRange={dateRange} onDateChange={onDateChange} search={search} onSearchChange={setSearch} onExport={handleExport} onExportPdf={() => exportToPdf('Customer Report')} />
+      <ReportDateFilter dateRange={dateRange} onDateChange={onDateChange} search={search} onSearchChange={setSearch} exportLocked={!canExport} onExport={() => guard('customer-report', filtered.length, handleExport)} onExportPdf={() => guard('customer-report-pdf', filtered.length, () => exportToPdf('Customer Report'))} />
 
       <span className="text-sm text-muted-foreground">Total Customers: <strong className="text-foreground">{filtered.length}</strong></span>
 
