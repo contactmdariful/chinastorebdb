@@ -4,6 +4,7 @@ import { GripVertical, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { sectionCategorySlug } from '@/hooks/useHomepageSections';
+import { sectionType } from '@/lib/homepageSections';
 import { sectionKindLabel } from './SectionEditModal';
 import { HomepageSection } from '@/hooks/useHomepageSections';
 
@@ -64,7 +65,7 @@ const SortableSectionItem = ({ section, onToggleVisibility, onEdit, onDelete }: 
         >
           <Pencil className="h-4 w-4" />
         </Button>
-        {onDelete && sectionCategorySlug(section) && (
+        {onDelete && sectionType(section) && (
           <Button variant="ghost" size="icon" onClick={() => onDelete(section)} title="Delete row" aria-label="Delete row">
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>

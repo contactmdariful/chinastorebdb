@@ -78,7 +78,7 @@ final class Functions
         $settings = $q->get(['s.key', 's.value'])->map(fn ($s) => ['key' => $s->key, 'value' => json_decode($s->value, true)])->all();
 
         $banners = DB::table('banners')->where('is_active', 1)->orderBy('sort_order')->get()
-            ->map(fn ($b) => $this->json('banners', $b, ['id', 'title_en', 'subtitle_en', 'image_url', 'mobile_image_url', 'link_url', 'sort_order', 'is_active', 'created_at', 'updated_at']))->all();
+            ->map(fn ($b) => $this->json('banners', $b, ['id', 'title_en', 'subtitle_en', 'image_url', 'mobile_image_url', 'link_url', 'placement', 'sort_order', 'is_active', 'created_at', 'updated_at']))->all();
 
         $footers = DB::table('footer_settings')->get();
         $footer = match ($footers->count()) {

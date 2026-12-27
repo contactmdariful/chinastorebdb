@@ -23,7 +23,7 @@ export const useBanners = () => {
     queryFn: () => viaBoot('banners', async () => {
       const { data, error } = await supabase
         .from('banners')
-        .select('id, title_en, subtitle_en, image_url, mobile_image_url, link_url, sort_order, is_active, created_at, updated_at')
+        .select('id, title_en, subtitle_en, image_url, mobile_image_url, link_url, placement, sort_order, is_active, created_at, updated_at')
         .eq('is_active', true)
         .order('sort_order', { ascending: true });
 

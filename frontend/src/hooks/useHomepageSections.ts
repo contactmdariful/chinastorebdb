@@ -90,12 +90,13 @@ export const useReorderHomepageSections = () => {
   });
 };
 
-/** A product row for one category (Admin → Content → Homepage → "Add category row"). */
+/** A row an admin adds to the home page (Admin → Content → Homepage → "Add a row"): category products, banner row or text block. */
 export const useCreateHomepageSection = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (row: { title_en: string; subtitle_en: string | null; sort_order: number; settings: Json }) => {
-      const section_key = `category_products_${Date.now().toString(36)}`;
+      const kind = (row.settings && typeof row.settings === 'object' && !Array.isArray(row.settings) ? String((row.settings as { type?: string }).type || '') : '') || 'category_products';
+      const section_key = `${kind}_${Date.now().toString(36)}`;
       const { error } = await supabase.from('homepage_sections').insert({ section_key, is_visible: true, ...row } as never);
       if (error) throw error;
     },

@@ -1,3 +1,4 @@
+import { bannerPlacementLabel } from '@/lib/homepageSections';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -153,6 +154,7 @@ const Banners = () => {
                     <TableCell>
                       <div>
                         <div className="font-medium">{banner.title_en || 'Untitled'}</div>
+                        <div className="text-xs text-muted-foreground">{bannerPlacementLabel(banner.placement)}</div>
                         {banner.subtitle_en && (
                           <div className="text-sm text-muted-foreground">{banner.subtitle_en}</div>
                         )}

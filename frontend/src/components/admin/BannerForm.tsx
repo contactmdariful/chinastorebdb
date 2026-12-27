@@ -11,6 +11,8 @@ import { Upload, X, Loader2, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Banner } from '@/types/database';
 import MediaLibraryModal from './MediaLibraryModal';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BANNER_PLACEMENTS, HERO_PLACEMENT } from '@/lib/homepageSections';
 
 interface BannerFormProps {
   banner: Banner | null;
@@ -22,6 +24,7 @@ const BannerForm = ({ banner, onSuccess, onCancel }: BannerFormProps) => {
   const [titleEn, setTitleEn] = useState(banner?.title_en || '');
   const [subtitleEn, setSubtitleEn] = useState(banner?.subtitle_en || '');
   const [linkUrl, setLinkUrl] = useState(banner?.link_url || '');
+  const [placement, setPlacement] = useState(banner?.placement || HERO_PLACEMENT);
   const [isActive, setIsActive] = useState(banner?.is_active ?? true);
   const [sortOrder, setSortOrder] = useState(banner?.sort_order ?? 0);
   const [imageUrl, setImageUrl] = useState(banner?.image_url || '');
@@ -44,6 +47,7 @@ const BannerForm = ({ banner, onSuccess, onCancel }: BannerFormProps) => {
         link_url: linkUrl || null,
         image_url: imageUrl,
         mobile_image_url: mobileImageUrl || null,
+        placement,
         is_active: isActive,
         sort_order: sortOrder,
       };
@@ -242,6 +246,17 @@ const BannerForm = ({ banner, onSuccess, onCancel }: BannerFormProps) => {
           onChange={(e) => setSubtitleEn(e.target.value)}
           placeholder="Up to 50% off"
         />
+      </div>
+
+      <div className="space-y-2">
+        <Label>Where it shows</Label>
+        <Select value={placement} onValueChange={setPlacement}>
+          <SelectTrigger aria-label="Banner placement"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {BANNER_PLACEMENTS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Banner rows are added in Content → Homepage (“Add a row”) and show the banners with the same placement.</p>
       </div>
 
       {/* Link and Sort Order */}

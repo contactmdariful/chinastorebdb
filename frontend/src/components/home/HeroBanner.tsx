@@ -29,6 +29,7 @@ import womensHealthImg from '@/assets/categories/womens-health.webp';
 import cleaningSuppliesImg from '@/assets/categories/cleaning-supplies.webp';
 import toysKidsBabyImg from '@/assets/categories/toys-kids-baby.webp';
 import accessoriesImg from '@/assets/categories/accessories.webp';
+import { HERO_PLACEMENT } from '@/lib/homepageSections';
 
 const categoryImageMap: Record<string, string> = {
   'home-appliance': homeApplianceImg,
@@ -71,8 +72,9 @@ const HeroBanner = () => {
 
   // Slides: the admin's banners; without any, the categories (image only as well).
   const slides = (() => {
-    if (banners && banners.length > 0) {
-      return banners.map(b => ({
+    const hero = (banners || []).filter(b => (b.placement || HERO_PLACEMENT) === HERO_PLACEMENT);
+    if (hero.length > 0) {
+      return hero.map(b => ({
         id: b.id,
         title: b.title_en,
         imageUrl: b.image_url,

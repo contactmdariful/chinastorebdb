@@ -83,7 +83,7 @@ const HomepageSectionsTab = () => {
     try {
       if (!id) {
         const nextOrder = Math.max(-1, ...(displaySections ?? []).map((s) => s.sort_order)) + 1;
-        await createSection.mutateAsync({ title_en: updates.title_en || 'Products', subtitle_en: updates.subtitle_en ?? null, sort_order: nextOrder, settings: updates.settings ?? {} });
+        await createSection.mutateAsync({ title_en: updates.title_en ?? '', subtitle_en: updates.subtitle_en ?? null, sort_order: nextOrder, settings: updates.settings ?? {} });
         toast.success('Row added — drag it to where it should appear');
         return;
       }
@@ -141,10 +141,10 @@ const HomepageSectionsTab = () => {
             <div>
               <CardTitle>Homepage Sections</CardTitle>
               <CardDescription>
-                Drag to reorder. Edit to change the title. Switch off to hide. Add a row for any category (8 products, “View all” opens the category).
+                Drag to reorder. Edit to change the title. Switch off to hide. Add a row: a category's products, a banner row, or a text block.
               </CardDescription>
             </div>
-            <Button onClick={handleAdd}><Plus className="mr-1 h-4 w-4" />Add category row</Button>
+            <Button onClick={handleAdd}><Plus className="mr-1 h-4 w-4" />Add a row</Button>
           </div>
         </CardHeader>
         <CardContent>
