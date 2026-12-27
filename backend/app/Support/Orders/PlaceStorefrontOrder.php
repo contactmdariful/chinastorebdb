@@ -181,6 +181,7 @@ final class PlaceStorefrontOrder
 
         // Money in paisa (integers) so totals are exact, like Postgres numeric.
         $subtotal = 0;
+        $lines = []; // what each cart line costs per unit, for the product rules (buy X get Y, bundles)
         foreach ($v['items'] as $item) {
             $qty = self::int(is_array($item) ? ($item['quantity'] ?? null) : null);
             if ($qty === null) {
@@ -194,7 +195,9 @@ final class PlaceStorefrontOrder
                 throw new OrderRejected('A cart product is unavailable');
             }
             $pick = VariantPricing::find($product->id, self::btrim($item['size'] ?? ''), self::nullIfEmpty(self::btrim($item['color'] ?? '')));
-            $subtotal += VariantPricing::unitPaisa($product, $pick, $qty) * $qty;
+            $unitPaisa = VariantPricing::unitPaisa($product, $pick, $qty);
+            $subtotal += $unitPaisa * $qty;
+            $lines[] = ['product_id' => (string) $product->id, 'unit' => $unitPaisa, 'qty' => $qty];
         }
 
         // Order bump: an add-on the customer ticked at checkout, priced here from the offer (never from the browser).
@@ -226,7 +229,7 @@ final class PlaceStorefrontOrder
             }
         }
         // Offer rules (Marketing → Offers): a cart discount and / or free delivery, decided here, never by the browser.
-        $offer = Offers::evaluate($subtotal, $v['zone'], $discount > 0);
+        $offer = Offers::evaluate($subtotal, $v['zone'], $discount > 0, null, $lines);
         $offerDiscount = min($offer['discount_paisa'], max(0, $subtotal - $discount));
         if ($offerDiscount > 0) {
             $discount += $offerDiscount;

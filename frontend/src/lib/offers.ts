@@ -32,16 +32,27 @@ export function bumpText(b: Pick<OrderBump, 'headline' | 'price'>, taka: (n: num
 
 export interface OfferTier { min: number; kind: 'percent' | 'amount'; value: number }
 export interface AdminOffer {
-  id: string; name: string; type: 'cart_discount' | 'free_shipping' | 'order_bump';
-  config: { tiers?: OfferTier[]; max_discount?: number | null; min?: number; zone?: 'all' | 'inside_dhaka' | 'outside_dhaka'; product_id?: string; price?: number; headline?: string };
+  id: string; name: string; type: 'cart_discount' | 'free_shipping' | 'order_bump' | 'buy_x_get_y' | 'bundle';
+  config: { tiers?: OfferTier[]; max_discount?: number | null; min?: number; zone?: 'all' | 'inside_dhaka' | 'outside_dhaka'; product_id?: string; price?: number; headline?: string;
+    buy_product_id?: string; buy_qty?: number; get_product_id?: string; get_qty?: number; percent?: number; items?: { product_id: string; qty: number }[] };
   is_active: boolean; stack_coupon: boolean; priority: number; starts_at: string | null; ends_at: string | null;
   uses: number; discount_given: number; revenue: number; aov: number | null;
 }
 
 /** One line describing a rule for the admin list. */
-export function describeOffer(o: Pick<AdminOffer, 'type' | 'config'>, productName?: string): string {
+export function describeOffer(o: Pick<AdminOffer, 'type' | 'config'>, productName?: string | ((id?: string) => string | undefined)): string {
+  const nameOf = (id?: string) => (typeof productName === 'function' ? productName(id) : undefined) ?? 'product';
+  if (o.type === 'buy_x_get_y') {
+    const c = o.config;
+    const reward = (c.percent ?? 100) >= 100 ? 'free' : `${c.percent}% off`;
+    return `Buy ${c.buy_qty ?? 1} ${nameOf(c.buy_product_id)}, get ${c.get_qty ?? 1} ${nameOf(c.get_product_id)} ${reward}`;
+  }
+  if (o.type === 'bundle') {
+    return `${(o.config.items ?? []).map((r) => `${r.qty}× ${nameOf(r.product_id)}`).join(' + ')} for ৳${o.config.price ?? 0}`;
+  }
   if (o.type === 'order_bump') {
-    return `Add-on${productName ? ` "${productName}"` : ''} for ৳${o.config.price ?? 0}${o.config.min ? `, when the cart is ৳${o.config.min}+` : ''}`;
+    const n = typeof productName === 'string' ? productName : typeof productName === 'function' ? productName(o.config.product_id) : undefined;
+    return `Add-on${n ? ` "${n}"` : ''} for ৳${o.config.price ?? 0}${o.config.min ? `, when the cart is ৳${o.config.min}+` : ''}`;
   }
   if (o.type === 'free_shipping') {
     const z = o.config.zone === 'inside_dhaka' ? ' (inside Dhaka)' : o.config.zone === 'outside_dhaka' ? ' (outside Dhaka)' : '';

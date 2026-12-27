@@ -32,3 +32,12 @@ describe('order bump text', () => {
     expect(describeOffer({ type: 'order_bump', config: { product_id: 'x', price: 99 } })).toBe('Add-on for ৳99');
   });
 });
+
+describe('product rule descriptions', () => {
+  const names = (id?: string) => ({ a: 'Rack', b: 'Cover' } as Record<string, string>)[id ?? ''];
+  it('describes buy X get Y and bundles', () => {
+    expect(describeOffer({ type: 'buy_x_get_y', config: { buy_product_id: 'a', buy_qty: 2, get_product_id: 'a', get_qty: 1, percent: 100 } }, names)).toBe('Buy 2 Rack, get 1 Rack free');
+    expect(describeOffer({ type: 'buy_x_get_y', config: { buy_product_id: 'a', buy_qty: 1, get_product_id: 'b', get_qty: 1, percent: 50 } }, names)).toBe('Buy 1 Rack, get 1 Cover 50% off');
+    expect(describeOffer({ type: 'bundle', config: { items: [{ product_id: 'a', qty: 1 }, { product_id: 'b', qty: 2 }], price: 999 } }, names)).toBe('1× Rack + 2× Cover for ৳999');
+  });
+});

@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\DB;
  *  - cart_discount: tiers on the items' subtotal, e.g. 2000+ → 5% off, 3500+ → 8% off (the best one that fits applies).
  *  - free_shipping: delivery is free from a subtotal, for every area or one of them.
  *  - order_bump: one extra product offered at checkout for a special price ("add this for ৳99"), added only when the customer ticks it.
+ *  - buy_x_get_y: buy N of a product, get M of a product free or at a percent off (BOGO, "buy 2 get 1 free").
+ *  - bundle: a set of products (with quantities) sold together for one price.
  * The checkout only displays what quote() says; PlaceStorefrontOrder calls the same code when the order is placed.
  */
 final class Offers
 {
-    public const TYPES = ['cart_discount', 'free_shipping', 'order_bump'];
+    public const TYPES = ['cart_discount', 'free_shipping', 'order_bump', 'buy_x_get_y', 'bundle'];
 
     /** @return list<object> active rules (switched on, inside their dates), best priority first */
     public static function active(): array
@@ -41,6 +43,9 @@ final class Offers
             $zone = in_array($in['zone'] ?? 'all', ['all', 'inside_dhaka', 'outside_dhaka'], true) ? $in['zone'] ?? 'all' : 'all';
 
             return ['min' => $min, 'zone' => $zone];
+        }
+        if ($type === 'buy_x_get_y' || $type === 'bundle') {
+            return self::normalizeLines($type, $in);
         }
         if ($type === 'order_bump') {
             $pid = is_string($in['product_id'] ?? null) ? strtolower(trim($in['product_id'])) : '';
@@ -90,6 +95,61 @@ final class Offers
         return ['tiers' => $tiers, 'max_discount' => $max];
     }
 
+    private static function activeProduct(mixed $id): ?string
+    {
+        $id = is_string($id) ? strtolower(trim($id)) : '';
+        if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $id)) {
+            return null;
+        }
+
+        return DB::table('products')->where('id', $id)->where('is_active', 1)->exists() ? $id : null;
+    }
+
+    private static function normalizeLines(string $type, array $in): array
+    {
+        $qty = fn ($v) => is_numeric($v) && (int) $v >= 1 && (int) $v <= 20 ? (int) $v : null;
+        if ($type === 'buy_x_get_y') {
+            $buy = self::activeProduct($in['buy_product_id'] ?? null);
+            $get = self::activeProduct($in['get_product_id'] ?? null);
+            $buyQty = $qty($in['buy_qty'] ?? null);
+            $getQty = $qty($in['get_qty'] ?? null);
+            $percent = is_numeric($in['percent'] ?? 100) ? round((float) ($in['percent'] ?? 100), 2) : 0.0;
+            if (! $buy || ! $get) {
+                throw new \InvalidArgumentException('Choose active products for "buy" and "get"');
+            }
+            if (! $buyQty || ! $getQty) {
+                throw new \InvalidArgumentException('Quantities must be between 1 and 20');
+            }
+            if ($percent <= 0 || $percent > 100) {
+                throw new \InvalidArgumentException('The discount on the free item must be between 1% and 100%');
+            }
+
+            return ['buy_product_id' => $buy, 'buy_qty' => $buyQty, 'get_product_id' => $get, 'get_qty' => $getQty, 'percent' => $percent];
+        }
+        $items = [];
+        foreach (is_array($in['items'] ?? null) ? $in['items'] : [] as $row) {
+            $row = is_array($row) ? $row : [];
+            $pid = self::activeProduct($row['product_id'] ?? null);
+            $q = $qty($row['qty'] ?? null);
+            if (! $pid || ! $q) {
+                throw new \InvalidArgumentException('Every bundle line needs an active product and a quantity (1 to 20)');
+            }
+            if (isset($items[$pid])) {
+                throw new \InvalidArgumentException('A product can be in the bundle only once: raise its quantity instead');
+            }
+            $items[$pid] = ['product_id' => $pid, 'qty' => $q];
+        }
+        if (count($items) < 1 || count($items) > 5 || array_sum(array_column($items, 'qty')) < 2) {
+            throw new \InvalidArgumentException('A bundle needs 2 to 5 items in total (up to 5 different products)');
+        }
+        $price = is_numeric($in['price'] ?? null) ? round((float) $in['price'], 2) : 0.0;
+        if ($price < 1 || $price > 10_000_000) {
+            throw new \InvalidArgumentException('Enter the bundle price (in taka)');
+        }
+
+        return ['items' => array_values($items), 'price' => $price];
+    }
+
     public static function config(object $offer): array
     {
         $c = json_decode((string) $offer->config, true);
@@ -115,7 +175,7 @@ final class Offers
      * @param  bool  $hasCoupon  an ad-link coupon already takes money off: only offers marked "may stack" add a discount
      * @return array{discount_paisa: int, discount_offer: ?object, free_shipping_offer: ?object, next: ?array{kind: string, remaining: float, reward: string}}
      */
-    public static function evaluate(int $subtotalPaisa, ?string $zone, bool $hasCoupon = false, ?array $rules = null): array
+    public static function evaluate(int $subtotalPaisa, ?string $zone, bool $hasCoupon = false, ?array $rules = null, array $lines = []): array
     {
         $best = 0;
         $bestOffer = null;
@@ -163,7 +223,79 @@ final class Offers
             }
         }
 
+        // Product rules (buy X get Y, bundles): the better of them against the cart steps wins; they do not add up.
+        if ($lines !== []) {
+            $l = self::evaluateLines($lines, $hasCoupon, $rules);
+            if ($l['discount_paisa'] > $best) {
+                [$best, $bestOffer] = [min($l['discount_paisa'], $subtotalPaisa), $l['offer']];
+            }
+        }
+
         return ['discount_paisa' => $best, 'discount_offer' => $bestOffer, 'free_shipping_offer' => $free, 'next' => $next];
+    }
+
+    /**
+     * What the product rules take off these cart lines. Lines are product id, unit price (paisa) and quantity.
+     * The cheapest units are the ones that get the discount, so a rule never costs the shop more than it promises.
+     *
+     * @param  list<array{product_id: string, unit: int, qty: int}>  $lines
+     * @return array{discount_paisa: int, offer: ?object}
+     */
+    public static function evaluateLines(array $lines, bool $hasCoupon = false, ?array $rules = null): array
+    {
+        $units = []; // product id => unit prices (paisa), cheapest first
+        foreach ($lines as $l) {
+            $pid = strtolower((string) ($l['product_id'] ?? ''));
+            for ($i = 0, $n = max(0, min(100, (int) ($l['qty'] ?? 0))); $i < $n; $i++) {
+                $units[$pid][] = (int) ($l['unit'] ?? 0);
+            }
+        }
+        foreach ($units as &$u) {
+            sort($u);
+        }
+        unset($u);
+        $best = 0;
+        $bestOffer = null;
+        foreach ($rules ?? self::active() as $o) {
+            if (! in_array($o->type, ['buy_x_get_y', 'bundle'], true) || ($hasCoupon && ! $o->stack_coupon)) {
+                continue;
+            }
+            $c = self::config($o);
+            $d = 0;
+            if ($o->type === 'buy_x_get_y') {
+                $buy = strtolower((string) ($c['buy_product_id'] ?? ''));
+                $get = strtolower((string) ($c['get_product_id'] ?? ''));
+                $bq = max(1, (int) ($c['buy_qty'] ?? 1));
+                $gq = max(1, (int) ($c['get_qty'] ?? 1));
+                $pct = min(100.0, max(0.0, (float) ($c['percent'] ?? 100)));
+                $have = count($units[$buy] ?? []);
+                $sets = $buy === $get ? intdiv($have, $bq + $gq) : min(intdiv($have, $bq), intdiv(count($units[$get] ?? []), $gq));
+                if ($sets > 0) {
+                    // Same product: the dearest units are bought, the cheapest ones are the free ones.
+                    $free = array_slice($units[$get], 0, $sets * $gq);
+                    $d = (int) floor(array_sum($free) * $pct / 100 / 100) * 100;
+                }
+            } else {
+                $need = [];
+                foreach ($c['items'] ?? [] as $row) {
+                    $need[strtolower((string) ($row['product_id'] ?? ''))] = max(1, (int) ($row['qty'] ?? 1));
+                }
+                $price = (int) round((float) ($c['price'] ?? 0) * 100);
+                $sets = $need === [] ? 0 : min(array_map(fn ($pid, $q) => intdiv(count($units[$pid] ?? []), $q), array_keys($need), $need));
+                if ($sets > 0 && $price > 0) {
+                    $regular = 0;
+                    foreach ($need as $pid => $q) {
+                        $regular += array_sum(array_slice($units[$pid], 0, $sets * $q));
+                    }
+                    $d = max(0, $regular - $sets * $price);
+                }
+            }
+            if ($d > $best) {
+                [$best, $bestOffer] = [$d, $o];
+            }
+        }
+
+        return ['discount_paisa' => $best, 'offer' => $bestOffer];
     }
 
     /**
