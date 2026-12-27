@@ -27,3 +27,5 @@ Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::watch())->everyMinute()-
 Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::dispatchDue())->everyMinute()->name('whatsapp-dispatch')->withoutOverlapping(10);
 // Incomplete-order recovery messages (WhatsApp / SMS), only when switched on in Settings.
 Schedule::call(fn () => \App\Support\Recovery\Recovery::sweep())->everyMinute()->name('recovery-sweep')->withoutOverlapping(10);
+// E-mail: send a few queued mails (only when switched on in Settings → E-mail).
+Schedule::call(fn () => \App\Support\Mail\SiteMail::dispatchDue())->everyMinute()->name('mail-dispatch')->withoutOverlapping(10);

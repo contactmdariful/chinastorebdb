@@ -34,6 +34,7 @@ import BlockedEntriesSettings from '@/components/admin/settings/BlockedEntriesSe
 
 import ColorsSettings from '@/components/admin/settings/ColorsSettings';
 import RecoverySettings from '@/components/admin/settings/RecoverySettings';
+import EmailSettings from '@/components/admin/settings/EmailSettings';
 import OrderTeamSettingsCard from '@/components/admin/settings/OrderTeamSettings';
 import MetaTrackingSettings from '@/components/admin/settings/MetaTrackingSettings';
 import AdSpendSettings from '@/components/admin/settings/AdSpendSettings';
@@ -953,6 +954,7 @@ const Settings = () => {
       case 'theme': return 'Theme Settings';
       case 'sms': return 'SMS Notifications';
       case 'whatsapp': return 'WhatsApp';
+      case 'email': return 'E-mail';
       case 'admin-notifications': return 'Admin Notifications';
       case 'inventory-alerts': return 'Inventory Alerts';
       case 'payment': return 'Payment Gateway';
@@ -974,6 +976,7 @@ const Settings = () => {
       case 'theme': return 'Customize your store appearance';
       case 'sms': return 'Configure SMS notification settings';
       case 'whatsapp': return 'Order messages, admin alerts and login codes through your own WhatsApp number';
+      case 'email': return 'Your own SMTP mailbox: order mails, staff alerts, password resets, mail log';
       case 'admin-notifications': return 'Configure admin/team new order SMS alerts';
       case 'inventory-alerts': return 'Set up low stock alerts';
       case 'payment': return 'Configure payment gateway settings';
@@ -1755,6 +1758,7 @@ const Settings = () => {
         {/* Meta Tracking Tab */}
         {activeTab === 'meta-tracking' && <div className="space-y-6"><MetaTrackingSettings /><AdSpendSettings /></div>}
         {activeTab === 'recovery' && <RecoverySettings />}
+        {activeTab === 'email' && <EmailSettings />}
         {activeTab === 'order-team' && <OrderTeamSettingsCard />}
         {activeTab === 'clarity' && <ClaritySettings />}
         {activeTab === 'ga4' && <Ga4Settings />}

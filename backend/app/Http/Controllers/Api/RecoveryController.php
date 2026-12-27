@@ -41,11 +41,18 @@ class RecoveryController extends Controller
             DB::table('password_reset_tokens')->upsert([['email' => $email, 'token' => hash('sha256', $token), 'created_at' => now('UTC')]], ['email'], ['token', 'created_at']);
             $link = rtrim((string) config('app.url'), '/').'/auth/v1/verify?'.http_build_query(['token' => $token, 'type' => 'recovery',
                 'redirect_to' => self::safeRedirect($request->query('redirect_to'))]);
+            $text = "ChinaStoreBD — reset your password\n\nOpen this link to choose a new password (valid for one hour, works once):\n\n$link\n\n"
+                ."If you did not ask for this, ignore this e-mail; your password stays the same.\n\n"
+                ."পাসওয়ার্ড রিসেট করতে উপরের লিংকটি খুলুন (১ ঘণ্টা কার্যকর)। আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন।";
             try {
-                Mail::raw("ChinaStoreBD — reset your password\n\nOpen this link to choose a new password (valid for one hour, works once):\n\n$link\n\n"
-                    ."If you did not ask for this, ignore this e-mail; your password stays the same.\n\n"
-                    ."পাসওয়ার্ড রিসেট করতে উপরের লিংকটি খুলুন (১ ঘণ্টা কার্যকর)। আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন।",
-                    fn ($m) => $m->to($user->email)->subject('Reset your ChinaStoreBD password'));
+                // The shop's own SMTP account when e-mail is switched on in Settings, else the server's default mailer.
+                if (\App\Support\Mail\SiteMail::ready()) {
+                    if (($err = \App\Support\Mail\SiteMail::sendNow($user->email, 'Reset your ChinaStoreBD password', $text)) !== null) {
+                        throw new \RuntimeException($err);
+                    }
+                } else {
+                    Mail::raw($text, fn ($m) => $m->to($user->email)->subject('Reset your ChinaStoreBD password'));
+                }
             } catch (\Throwable $e) {
                 Log::error('AUTH_RECOVER_MAIL', ['error' => $e->getMessage()]);
 
