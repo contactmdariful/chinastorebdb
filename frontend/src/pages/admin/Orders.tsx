@@ -1109,6 +1109,9 @@ const Orders = () => {
               <button type="button" onClick={() => setStatusFilter('all')} aria-label="Clear status filter" className="ml-1 rounded hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
             </Badge>
           )}
+          {hasDateFilter && (stageFilter === 'delivered' || stageFilter === 'partial' || statusFilter === 'delivered' || statusFilter === 'partial_delivered') && (
+            <span className="text-xs text-muted-foreground">Date = delivery date</span>
+          )}
           {(hasDateFilter || statusFilter !== 'all' || advancePaymentFilter !== 'all' || search) && (
             <Button variant="ghost" size="sm" className="h-9" onClick={() => { clearDateFilter(); setStatusFilter('all'); setAdvancePaymentFilter('all'); setSearch(''); }}>
               Clear filters
