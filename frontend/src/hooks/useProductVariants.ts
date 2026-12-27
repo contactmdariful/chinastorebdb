@@ -11,6 +11,9 @@ export interface ProductVariant {
   stock: number;
   sku_suffix: string | null;
   image_url: string | null;
+  price?: number | null;
+  compare_price?: number | null;
+  weight_g?: number | null;
   created_at: string;
   // Joined data
   size?: Size;
@@ -51,7 +54,7 @@ export const useSaveProductVariants = () => {
       variants 
     }: { 
       productId: string; 
-      variants: Array<{ size_id: string | null; color_id: string | null; stock: number; image_url?: string | null }> 
+      variants: Array<{ size_id: string | null; color_id: string | null; stock: number; image_url?: string | null; price?: number | null; compare_price?: number | null; weight_g?: number | null }> 
     }) => {
       // Delete existing variants
       const { error: deleteError } = await supabase
@@ -71,6 +74,9 @@ export const useSaveProductVariants = () => {
               color_id: v.color_id,
               stock: v.stock,
               image_url: v.image_url || null,
+              price: v.price ?? null,
+              compare_price: v.compare_price ?? null,
+              weight_g: v.weight_g ?? null,
             }))
           );
         if (insertError) throw insertError;

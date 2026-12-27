@@ -13,7 +13,7 @@ export const PRODUCT_DETAIL_SELECT = `
         sku, video_url, is_active, is_featured, free_shipping, brand_id, created_at, updated_at,
         offer_ends_at, warranty_text, warranty_terms, faqs, highlights, quantity_tiers, cross_sell_ids,
         product_images (id, product_id, image_url, alt_text, sort_order, created_at),
-        product_variants (id, product_id, size_id, color_id, stock, sku_suffix, image_url, created_at,
+        product_variants (id, product_id, size_id, color_id, stock, sku_suffix, image_url, price, compare_price, weight_g, created_at,
           size:sizes(id, name, sort_order, is_active, created_at),
           color:colors(id, name, hex_code, is_active, created_at)),
         product_categories (category_id, categories (id, name_en, slug, type, parent_id,

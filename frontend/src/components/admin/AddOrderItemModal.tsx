@@ -22,6 +22,7 @@ interface ProductVariant {
   size_id: string | null;
   color_id: string | null;
   stock: number;
+  price?: number | null;
   sizes: { id: string; name: string } | null;
   colors: { id: string; name: string; hex_code: string } | null;
 }
@@ -64,6 +65,7 @@ const AddOrderItemModal = ({ open, onOpenChange, orderId, onItemAdded }: AddOrde
             size_id,
             color_id,
             stock,
+            price,
             sizes (id, name),
             colors (id, name, hex_code)
           ),
@@ -119,6 +121,8 @@ const AddOrderItemModal = ({ open, onOpenChange, orderId, onItemAdded }: AddOrde
     return sizeMatch && colorMatch;
   });
   const selectedVariantStock = selectedVariant?.stock || 0;
+  // A pack / size with its own price is charged that price (the server uses the same rule).
+  const unitPrice = selectedVariant?.price != null && selectedVariant.price > 0 ? selectedVariant.price : selectedProduct?.price ?? 0;
 
   // Check if selection is complete
   const hasColors = availableColors.length > 0;
@@ -250,7 +254,7 @@ const AddOrderItemModal = ({ open, onOpenChange, orderId, onItemAdded }: AddOrde
                 )}
                 <div className="flex-1">
                   <div className="font-medium">{selectedProduct.name_en}</div>
-                  <div className="text-lg font-semibold">৳{selectedProduct.price}</div>
+                  <div className="text-lg font-semibold">৳{unitPrice}</div>
                 </div>
                 <Button
                   variant="ghost"
@@ -380,7 +384,7 @@ const AddOrderItemModal = ({ open, onOpenChange, orderId, onItemAdded }: AddOrde
               {isSelectionComplete && (
                 <div className="flex justify-between items-center p-3 bg-primary/5 rounded-lg">
                   <span className="font-medium">Item Total</span>
-                  <span className="text-lg font-bold">৳{selectedProduct.price * quantity}</span>
+                  <span className="text-lg font-bold">৳{unitPrice * quantity}</span>
                 </div>
               )}
             </div>

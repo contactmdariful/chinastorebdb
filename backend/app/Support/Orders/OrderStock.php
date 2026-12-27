@@ -176,15 +176,7 @@ final class OrderStock
      */
     public static function variantFor(object $item, bool $lock = false): ?object
     {
-        $color = $item->color ?: null;
-        $size = (string) ($item->size ?? '');
-
-        return DB::table('product_variants as pv')->leftJoin('colors as c', 'c.id', '=', 'pv.color_id')->leftJoin('sizes as s', 's.id', '=', 'pv.size_id')
-            ->where('pv.product_id', $item->product_id)
-            ->where(fn ($q) => $q->whereNull('pv.color_id')->when($color !== null, fn ($q) => $q->orWhereRaw('lower(c.name) = lower(?)', [$color])))
-            ->where(fn ($q) => $size === '' ? $q : $q->where('s.name', $size)->orWhereNull('pv.size_id'))
-            ->when($color !== null, fn ($q) => $q->orderByRaw('lower(c.name) = lower(?) desc', [$color]))
-            ->orderBy('pv.created_at')->when($lock, fn ($q) => $q->lockForUpdate())->first(['pv.id', 'pv.stock']);
+        return VariantPricing::find((string) $item->product_id, (string) ($item->size ?? ''), $item->color ?: null, $lock);
     }
 
     /**

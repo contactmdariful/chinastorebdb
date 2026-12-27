@@ -8,6 +8,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useProduct } from '@/hooks/useProducts';
 import { useFooterSettings } from '@/hooks/useFooterSettings';
 import { useActiveColors } from '@/hooks/useColors';
+import { fromPrice, hasOwnPrices, pickVariant, sizeOptions, variantComparePrice, variantPrice } from '@/lib/variantOptions';
 import { useProductRating } from '@/hooks/useProductRating';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Minus, Plus, ShoppingCart, Loader2 } from 'lucide-react';
@@ -55,6 +56,7 @@ const ProductDetail = () => {
   const { data: footerSettings } = useFooterSettings();
 
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const mainOrderRef = useRef<HTMLDivElement>(null);
   const [infoOpen, setInfoOpen] = useState('details');
@@ -68,11 +70,23 @@ const ProductDetail = () => {
   const categoryIds = productCategories.map(c => c.id);
   
   const freeDelivery = useFreeDelivery(product?.free_shipping);
-  const offers = productOffers(product?.price ?? 0, product?.compare_price, freeDelivery, product?.offer_ends_at);
+  const hasVariants = variants.length > 0;
+
+  // Sizes / packs (1 kg, 500 g, 42 ...): each may carry its own price and stock.
+  const sizeChoices = useMemo(() => sizeOptions(variants, selectedColor), [variants, selectedColor]);
+  const hasSizes = sizeChoices.length > 0;
+  const selectedVariant = useMemo(
+    () => (hasSizes && !selectedSize ? null : pickVariant(variants, selectedSize, selectedColor)),
+    [variants, hasSizes, selectedSize, selectedColor],
+  );
+  const ownPrice = !!selectedVariant && selectedVariant.price != null && selectedVariant.price > 0;
+  const basePrice = product?.price ?? 0;
+  // Before a pack is picked, show the lowest price that can be bought.
+  const activePrice = selectedVariant ? variantPrice(basePrice, selectedVariant) : hasOwnPrices(variants) ? fromPrice(basePrice, variants) : basePrice;
+  const activeCompare = selectedVariant ? variantComparePrice(product?.compare_price, selectedVariant) : hasOwnPrices(variants) ? null : product?.compare_price ?? null;
+  const offers = productOffers(activePrice, activeCompare, freeDelivery, product?.offer_ends_at);
   const hasDiscount = offers.savings > 0;
   const discountPercent = offers.discountPercent;
-
-  const hasVariants = variants.length > 0;
 
   const availableColors = useMemo(() => {
     if (hasVariants) {
@@ -94,7 +108,9 @@ const ProductDetail = () => {
 
   const getColorStock = (colorName: string): number => {
     if (hasVariants) {
-      return variants.filter(v => v.color?.name === colorName).reduce((sum, v) => sum + v.stock, 0);
+      return variants
+        .filter(v => v.color?.name === colorName && (!selectedSize || !v.size || v.size.name === selectedSize))
+        .reduce((sum, v) => sum + v.stock, 0);
     }
     return 0;
   };
@@ -103,9 +119,13 @@ const ProductDetail = () => {
 
   const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
 
-  const selectedStock = selectedColor 
-    ? getColorStock(selectedColor) 
-    : totalStock;
+  const selectedStock = hasSizes
+    ? variants
+        .filter(v => (!selectedColor || !v.color || v.color.name === selectedColor) && (!selectedSize || !v.size || v.size.name === selectedSize))
+        .reduce((sum, v) => sum + v.stock, 0)
+    : selectedColor
+      ? getColorStock(selectedColor)
+      : totalStock;
 
   const selectedColorData = selectedColor 
     ? globalColors.find(c => c.name === selectedColor) : null;
@@ -156,21 +176,24 @@ const ProductDetail = () => {
     );
   }
 
-  const canBuy = totalStock > 0 && (!hasColors || !!selectedColor);
+  const canBuy = totalStock > 0 && (!hasColors || !!selectedColor) && (!hasSizes || !!selectedSize);
 
   const findExistingInCart = () => {
     if (!product) return null;
     return cartItems.find(
-      (i) => i.productId === product.id && (i.color || undefined) === (selectedColor || undefined)
+      (i) => i.productId === product.id && (i.color || undefined) === (selectedColor || undefined) && (i.size || undefined) === (selectedSize || undefined)
     ) || null;
   };
 
   const performAdd = () => {
     if (!product) return;
     addItem({
-      productId: product.id, productName: product.name_en, price: product.price, comparePrice: product.compare_price,
+      productId: product.id, productName: product.name_en, price: activePrice, comparePrice: activeCompare ?? undefined,
+      size: selectedSize || undefined,
       color: selectedColor || undefined, colorHex: selectedColorData?.hex_code,
-      quantity, imageUrl: productImages[0]?.image_url, tiers: product.quantity_tiers || [],
+      quantity, imageUrl: productImages[0]?.image_url,
+      // "Buy more" tiers are product prices: a pack with its own price does not use them.
+      tiers: ownPrice ? [] : product.quantity_tiers || [],
     });
   };
 
@@ -185,6 +208,7 @@ const ProductDetail = () => {
   const handleBuyNow = () => {
     if (isAdding) return;
     if (hasColors && !selectedColor) { toast.error('Please select a color'); return; }
+    if (hasSizes && !selectedSize) { toast.error('Please select a size'); return; }
     const existing = findExistingInCart();
     // Already in the cart and no larger quantity chosen: straight to the order form (a tap on the offer,
     // price or order bar must always open it, even the second time).
@@ -209,6 +233,7 @@ const ProductDetail = () => {
   const handleAddToCart = () => {
     if (isAdding) return;
     if (hasColors && !selectedColor) { toast.error('Please select a color'); return; }
+    if (hasSizes && !selectedSize) { toast.error('Please select a size'); return; }
     const existing = findExistingInCart();
     if (existing && !singleQuantityMode) {
       setDuplicatePrompt({ existingQty: existing.quantity, mode: 'cart' });
@@ -311,7 +336,7 @@ const ProductDetail = () => {
               )}
             </div>
 
-            <OfferBlock price={product.price} comparePrice={product.compare_price} discountPercent={offers.discountPercent}
+            <OfferBlock price={activePrice} comparePrice={activeCompare} discountPercent={offers.discountPercent}
               savings={offers.savings} offerEndsAt={offers.limitedOffer ? product.offer_ends_at : null} freeShipping={freeDelivery}
               onOrder={canBuy ? handleBuyNow : undefined} />
 
@@ -372,6 +397,34 @@ const ProductDetail = () => {
               </div>
             )}
 
+            {/* Size / pack selection (each may have its own price and stock) */}
+            {hasSizes && (
+              <div className="space-y-3">
+                <h2 className="font-bangla text-[15px] font-semibold text-foreground">সাইজ / প্যাক বাছুন</h2>
+                <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Size or pack">
+                  {sizeChoices.map((sz) => {
+                    const isSelected = selectedSize === sz.name;
+                    const inStock = sz.stock > 0;
+                    return (
+                      <button
+                        key={sz.name}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={!inStock}
+                        onClick={() => { setSelectedSize(sz.name); setQuantity(1); }}
+                        className={`min-h-11 rounded-lg border-2 px-4 py-2 text-left transition-colors touch-manipulation disabled:cursor-not-allowed disabled:opacity-40 ${isSelected ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/50'}`}
+                      >
+                        <span className={`block text-sm font-semibold ${inStock ? 'text-foreground' : 'text-muted-foreground line-through'}`}>{sz.name}</span>
+                        {sz.price != null && <span className="block text-xs text-muted-foreground">৳{sz.price}</span>}
+                        {!inStock && <span className="block text-[11px] text-muted-foreground">স্টক নেই</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Buy box: quantity + add to cart side by side, then the big order button (gently nudges). */}
             <div className="space-y-3">
               <div className="flex gap-3">
@@ -408,7 +461,7 @@ const ProductDetail = () => {
                   এখনই অর্ডার করুন
                 </Button>
               </div>
-              {canBuy && (product.quantity_tiers?.length ?? 0) > 0 && (
+              {canBuy && !ownPrice && (product.quantity_tiers?.length ?? 0) > 0 && (
                 <QuantityOffer price={product.price} tiers={product.quantity_tiers!} quantity={quantity}
                   maxQuantity={selectedStock} onChange={setQuantity} />
               )}

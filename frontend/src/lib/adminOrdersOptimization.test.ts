@@ -11,6 +11,7 @@ describe('verified manual shipping policy', () => {
   it('single free product has zero shipping and total 100', () => expect(manualOrderTotals([free], 'outside_dhaka', rates, 0)).toMatchObject({ shippingCost: 0, total: 100 }));
   it('regular product charges configured delivery', () => expect(manualOrderTotals([regular], 'outside_dhaka', rates, 0)).toMatchObject({ shippingCost: 120, total: 320 }));
   it('mixed cart is not free', () => expect(manualOrderTotals([free, regular], 'outside_dhaka', rates, 0)).toMatchObject({ shippingCost: 120, total: 420 }));
+  it('a pack with its own price is charged that price', () => expect(manualOrderTotals([{ ...regular, variant: { price: 90 }, quantity: 2 }], 'outside_dhaka', rates, 0)).toMatchObject({ subtotal: 180, total: 300 }));
   it('quantity changes subtotal but not free eligibility', () => expect(manualOrderTotals([{ ...free, quantity: 3 }], 'outside_dhaka', rates, 0)).toMatchObject({ shippingCost: 0, total: 300 }));
   it('zone change recalculates regular shipping', () => expect(manualOrderTotals([regular], 'inside_dhaka', rates, 0)).toMatchObject({ shippingCost: 60, total: 260 }));
   it('discount is independent of free shipping', () => expect(manualOrderTotals([free], 'outside_dhaka', rates, 25)).toMatchObject({ shippingCost: 0, validDiscount: 25, total: 75 }));

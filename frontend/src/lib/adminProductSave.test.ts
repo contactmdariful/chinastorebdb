@@ -16,6 +16,16 @@ describe('product inventory updates', () => {
   it('changing an image does not overwrite stock', () => {
     expect(variantChanges([old], [{ size_id: null, color_id: null, stock: 10, image_url: 'new' }]).updated).toEqual([{ id: 'existing', patch: { image_url: 'new' } }]);
   });
+  it('a pack price or weight change patches only those columns', () => {
+    const pack: ProductVariant = { ...old, price: 480, compare_price: null, weight_g: 500 };
+    expect(variantChanges([pack], [{ size_id: null, color_id: null, stock: 10, price: 450, compare_price: 520, weight_g: 500 }]).updated)
+      .toEqual([{ id: 'existing', patch: { price: 450, compare_price: 520 } }]);
+    expect(variantChanges([pack], [{ size_id: null, color_id: null, stock: 10, price: 480, compare_price: null, weight_g: 500 }]).updated).toEqual([]);
+  });
+  it('clearing a pack price goes back to the product price (null)', () => {
+    const pack: ProductVariant = { ...old, price: 480 };
+    expect(variantChanges([pack], [{ size_id: null, color_id: null, stock: 10, price: null }]).updated).toEqual([{ id: 'existing', patch: { price: null } }]);
+  });
   it('retains a zero-stock option', () => {
     expect(variantChanges([], [{ size_id: null, color_id: null, stock: 0 }]).inserted).toHaveLength(1);
   });

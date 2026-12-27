@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { ProductVariant, ProductWithDetails } from '@/types/database';
 
-export type VariantInput = { size_id: string | null; color_id: string | null; stock: number; image_url?: string | null };
+export type VariantInput = { size_id: string | null; color_id: string | null; stock: number; image_url?: string | null; price?: number | null; compare_price?: number | null; weight_g?: number | null };
 
 // Preserve inventory row identities; unchanged stock must never overwrite checkout changes.
 export function variantChanges(existing: ProductVariant[], next: VariantInput[]) {
@@ -15,6 +15,11 @@ export function variantChanges(existing: ProductVariant[], next: VariantInput[])
       const patch: Partial<VariantInput> = {};
       if (old.stock !== row.stock) patch.stock = row.stock;
       if ((old.image_url || null) !== (row.image_url || null)) patch.image_url = row.image_url || null;
+      for (const key of ['price', 'compare_price', 'weight_g'] as const) {
+        const was = old[key] == null ? null : Number(old[key]);
+        const now = row[key] == null ? null : Number(row[key]);
+        if (was !== now) patch[key] = now;
+      }
       return Object.keys(patch).length ? [{ id: old.id, patch }] : [];
     }),
   };

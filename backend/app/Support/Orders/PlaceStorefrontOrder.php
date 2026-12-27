@@ -193,7 +193,8 @@ final class PlaceStorefrontOrder
             if (! $product) {
                 throw new OrderRejected('A cart product is unavailable');
             }
-            $subtotal += QuantityPricing::unitPaisa(self::paisa($product->price), $product->quantity_tiers, $qty) * $qty;
+            $pick = VariantPricing::find($product->id, self::btrim($item['size'] ?? ''), self::nullIfEmpty(self::btrim($item['color'] ?? '')));
+            $subtotal += VariantPricing::unitPaisa($product, $pick, $qty) * $qty;
         }
 
         $shipping = self::paisa(Shipping::rate($v['zone']));
@@ -238,16 +239,11 @@ final class PlaceStorefrontOrder
             $size = self::btrim($item['size'] ?? '');
             $product = self::product($item, false);
 
-            $variant = DB::table('product_variants as pv')
-                ->leftJoin('colors as c', 'c.id', '=', 'pv.color_id')
-                ->where('pv.product_id', $product->id)
-                ->where(fn ($q) => $color !== null
-                    ? $q->whereRaw('lower(c.name) = lower(?)', [$color])
-                    : $q->whereNull('pv.color_id'))
-                ->orderBy('pv.created_at')->limit(1)->lockForUpdate()->first(['pv.id', 'pv.stock']);
+            $variant = VariantPricing::find($product->id, $size, $color, true);
             if (! $variant && $color === null) {
-                $variant = DB::table('product_variants as pv')->where('pv.product_id', $product->id)
-                    ->orderBy('pv.created_at')->limit(1)->lockForUpdate()->first(['pv.id', 'pv.stock']);
+                // A product sold without a colour pick: take from its first variant (as before).
+                $variant = DB::table('product_variants')->where('product_id', $product->id)
+                    ->orderBy('created_at')->limit(1)->lockForUpdate()->first(['id', 'stock', 'price']);
             }
             if ($variant) {
                 if ((int) $variant->stock < $qty) {
@@ -256,7 +252,7 @@ final class PlaceStorefrontOrder
                 Rows::update('product_variants', ['id' => $variant->id], ['stock' => (int) $variant->stock - $qty]);
             }
 
-            $unit = QuantityPricing::unitPaisa(self::paisa($product->price), $product->quantity_tiers, $qty);
+            $unit = VariantPricing::unitPaisa($product, $variant, $qty);
             Rows::insert('order_items', [
                 'order_id' => $order['id'], 'product_id' => $product->id, 'product_name' => $product->name_en,
                 'product_price' => self::money($unit), 'cost_price' => $product->cost_price, 'extra_cost' => $product->extra_cost,

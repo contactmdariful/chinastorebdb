@@ -106,6 +106,11 @@ export interface ProductVariant {
   stock: number;
   sku_suffix: string | null;
   image_url: string | null;
+  /** Own price for this pack/size; null = the product's price. */
+  price?: number | null;
+  compare_price?: number | null;
+  /** Shipping weight of one unit in grams. */
+  weight_g?: number | null;
   created_at: string;
   size?: Size | null;
   color?: Color | null;

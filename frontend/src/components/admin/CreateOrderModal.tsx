@@ -32,6 +32,9 @@ import type { CustomerHit } from '@/hooks/useCustomerLookup';
 // Activate only after the reviewed admin_create_order migration is approved and applied.
 const AUTHORITATIVE_MANUAL_ORDER_ENABLED = false;
 
+/** What one unit of an order line costs: the pack's own price when it has one. */
+const unitOf = (item: { product: { price: number }; variant: { price: number | null } }) => item.variant.price ?? item.product.price;
+
 interface CreateOrderModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,6 +43,8 @@ interface CreateOrderModalProps {
 interface VariantInfo {
   id: string;
   size_name: string;
+  /** The pack / size's own price; null = the product's price. */
+  price: number | null;
   color_name?: string;
   color_hex?: string;
   stock: number;
@@ -97,7 +102,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
           id, name_en, price, sku, free_shipping,
           images:product_images(image_url, sort_order),
           variants:product_variants(
-            id, stock,
+            id, stock, price,
             size:sizes(id, name),
             color:colors(id, name, hex_code)
           )
@@ -121,7 +126,8 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
           .filter((v: any) => v.stock > 0)
           .map((v: any) => ({
             id: v.id,
-            size_name: v.size?.name || 'N/A',
+            size_name: v.size?.name || '',
+            price: v.price != null && Number(v.price) > 0 ? Number(v.price) : null,
             color_name: v.color?.name || undefined,
             color_hex: v.color?.hex_code || undefined,
             stock: v.stock,
@@ -219,11 +225,11 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
             order_id: order.id,
             product_id: item.product.id,
             product_name: item.product.name_en,
-            product_price: item.product.price,
+            product_price: unitOf(item),
             quantity: item.quantity,
             size: item.variant.size_name || null,
             color: item.variant.color_name || null,
-            total: item.product.price * item.quantity,
+            total: unitOf(item) * item.quantity,
             cost_price: item.product.cost_price || null,
           });
         if (itemError) throw itemError;
@@ -497,8 +503,8 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
                                   {v.color_hex && (
                                     <span className="w-3 h-3 rounded-full border" style={{ backgroundColor: v.color_hex }} />
                                   )}
-                                  {v.size_name}
-                                  {v.color_name && ` · ${v.color_name}`}
+                                  {[v.size_name, v.color_name].filter(Boolean).join(' · ') || 'Standard'}
+                                  {v.price != null && <span className="opacity-80">৳{v.price}</span>}
                                   <span className="opacity-60">({v.stock})</span>
                                   <Plus className="h-3 w-3 ml-0.5" />
                                 </Button>
@@ -536,7 +542,7 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-sm truncate">{item.product.name_en}</p>
                           <p className="text-xs text-muted-foreground">
-                            {item.variant.size_name}{item.variant.color_name ? ` · ${item.variant.color_name}` : ''} | ৳{item.product.price}
+                            {[item.variant.size_name, item.variant.color_name].filter(Boolean).join(' · ') || 'Standard'} | ৳{unitOf(item)}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">

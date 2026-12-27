@@ -205,7 +205,10 @@ final class Functions
             if (! $p) {
                 $this->fail('Product unavailable');
             }
-            $v = DB::table('product_variants')->where('product_id', $p->id)->orderBy('created_at')->lockForUpdate()->first(['id', 'stock']);
+            $v = DB::table('product_variants')->where('product_id', $p->id)->orderBy('created_at')->lockForUpdate()->first(['id', 'stock', 'price', 'size_id']);
+            if ($v && $v->size_id !== null) {
+                $v->price = null; // no pack was picked here: the product's price applies
+            }
             if ($v) {
                 if ((int) $v->stock < $qty) {
                     $this->fail('Out of stock');
@@ -213,7 +216,7 @@ final class Functions
                 DB::table('product_variants')->where('id', $v->id)->update(['stock' => (int) $v->stock - $qty]);
                 WriteHooks::afterWrite('product_variants');
             }
-            $unit = \App\Support\Orders\QuantityPricing::unitPaisa((int) round((float) $p->price * 100), $p->quantity_tiers, $qty);
+            $unit = \App\Support\Orders\VariantPricing::unitPaisa($p, $v, $qty);
             $row = ['order_id' => $o->id, 'product_id' => $p->id, 'product_name' => $p->name_en,
                 'product_price' => number_format($unit / 100, 2, '.', ''), 'cost_price' => $p->cost_price, 'extra_cost' => $p->extra_cost,
                 'size' => '', 'color' => null, 'quantity' => $qty, 'total' => number_format($unit * $qty / 100, 2, '.', '')];
@@ -1135,16 +1138,18 @@ final class Functions
             }
             $item = (object) ['product_id' => $p->id, 'size' => (string) ($a['_size'] ?? ''), 'color' => ($a['_color'] ?? '') !== '' ? $a['_color'] : null];
             // An order that holds nothing (released) takes nothing for the new line either.
-            if (\App\Support\Orders\OrderStock::isHeld((array) $o) && ($v = \App\Support\Orders\OrderStock::variantFor($item, true))) {
+            $v = \App\Support\Orders\OrderStock::variantFor($item, true);
+            if ($v && \App\Support\Orders\OrderStock::isHeld((array) $o)) {
                 if ((int) $v->stock < $qty) {
                     $this->fail("Only {$v->stock} in stock");
                 }
                 DB::table('product_variants')->where('id', $v->id)->update(['stock' => (int) $v->stock - $qty]);
                 WriteHooks::afterWrite('product_variants');
             }
+            $unitPrice = ($v && $v->price !== null && (float) $v->price > 0) ? (string) $v->price : (string) $p->price;
             DB::table('order_items')->insert(['id' => (string) Str::uuid(), 'order_id' => $o->id, 'product_id' => $p->id, 'product_name' => $p->name_en,
-                'product_price' => $p->price, 'quantity' => $qty, 'size' => $item->size, 'color' => $item->color,
-                'total' => bcmul((string) $p->price, (string) $qty, 2), 'cost_price' => $p->cost_price, 'extra_cost' => $p->extra_cost]);
+                'product_price' => $unitPrice, 'quantity' => $qty, 'size' => $item->size, 'color' => $item->color,
+                'total' => bcmul($unitPrice, (string) $qty, 2), 'cost_price' => $p->cost_price, 'extra_cost' => $p->extra_cost]);
             OrderTriggers::event($o->id, 'item_added', null, $p->name_en.' x'.$qty, null, 'admin', $this->user->id);
 
             return $this->recalcOrderTotals($o);
