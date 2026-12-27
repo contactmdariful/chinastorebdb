@@ -2,6 +2,7 @@ import { createStableContext } from '@/lib/stableContext';
 import { useContext, useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { BACKEND_PUBLIC_KEY, BACKEND_URL } from '@/integrations/supabase/backend';
 import { useQueryClient } from '@tanstack/react-query';
 import { isPublicKey } from '@/lib/queryPersist';
 
@@ -17,7 +18,7 @@ interface AuthContextType {
   userRoles: string[];
   permissions: string[];
   hasPermission: (permission: string) => boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string, code?: string) => Promise<{ error: Error | null; needsCode?: boolean }>;
   signOut: () => Promise<void>;
 }
 
@@ -206,12 +207,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
+  /** Password sign-in. A staff member with two-step login gets `needsCode`; the second call sends the code to /auth/v1/mfa-login. */
+  const signIn = async (email: string, password: string, code?: string) => {
+    if (code) {
+      try {
+        const res = await fetch(`${BACKEND_URL}/auth/v1/mfa-login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', apikey: BACKEND_PUBLIC_KEY },
+          body: JSON.stringify({ email, password, code }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.access_token) return { error: new Error(body.msg || 'Sign-in failed') };
+        const { error } = await supabase.auth.setSession({ access_token: body.access_token, refresh_token: body.refresh_token });
+        return { error: error as Error | null };
+      } catch (e) {
+        return { error: e as Error };
+      }
+    }
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
-    return { error: error as Error | null };
+    const needsCode = !!error && /two-step code required/i.test(error.message);
+    return { error: error as Error | null, needsCode };
   };
 
   const signOut = async () => {

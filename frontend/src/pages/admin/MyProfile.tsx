@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import TwoFactorCard from '@/components/admin/security/TwoFactorCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useAdminProfile, useChangeOwnPassword, useOwnProfile, useUpdateOwnProfile, type OwnProfileUpdate } from '@/hooks/useAdminProfile';
@@ -202,6 +203,7 @@ const MyProfile = () => {
                 </form>
               </CardContent>
             </Card>
+            <TwoFactorCard />
           </div>
         </div>
       )}

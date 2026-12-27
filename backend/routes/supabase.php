@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth/v1')->group(function () {
     Route::post('token', [GoTrueController::class, 'token']);
+    Route::post('mfa-login', [GoTrueController::class, 'mfaLogin']);
     Route::get('user', [GoTrueController::class, 'user']);
     Route::put('user', [GoTrueController::class, 'updateUser']);
     Route::post('logout', [GoTrueController::class, 'logout']);
