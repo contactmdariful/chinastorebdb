@@ -339,7 +339,7 @@ const Products = () => {
                           <div className="font-medium">৳{product.price}</div>
                           {product.compare_price && <div className="text-sm text-muted-foreground line-through">৳{product.compare_price}</div>}
                         </TableCell>
-                        <TableCell className={stock === 0 ? 'font-semibold text-destructive' : stock <= 5 ? 'font-semibold text-amber-700' : ''}>{stock}</TableCell>
+                        <TableCell className={stock <= 0 ? 'font-semibold text-destructive' : stock <= 5 ? 'font-semibold text-amber-700' : ''}>{stock}</TableCell>
                         <TableCell>
                           <Button variant={product.is_active ? 'default' : 'secondary'} size="sm" disabled={toggleActiveMutation.isPending}
                             aria-label={`Toggle active for ${product.name_en}`} onClick={() => toggleActiveMutation.mutate({ id: product.id, is_active: !product.is_active })}>

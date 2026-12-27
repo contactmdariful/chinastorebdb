@@ -8,7 +8,7 @@ import { FOLLOW_UP_ENABLED, LIFECYCLE_3C_ENABLED } from '@/lib/lifecycleFeature'
  * while the full order rows keep loading in the background.
  */
 export const ORDER_SUMMARY_COLUMNS =
-  'id, order_number, customer_name, customer_phone, status, advance_payment_status, created_at, packing_status, booking_status, return_status, consignment_id, landing_slug'
+  'id, order_number, customer_name, customer_phone, status, advance_payment_status, created_at, delivered_at, packing_status, booking_status, return_status, consignment_id, landing_slug'
   + (LIFECYCLE_3C_ENABLED || FOLLOW_UP_ENABLED ? ', call_status, follow_up_at' : '');
 
 export const ORDER_SUMMARY_BATCH = 1000;
@@ -21,6 +21,8 @@ export interface OrderSummaryRow extends StageOrder {
   advance_payment_status?: string | null;
   landing_slug?: string | null;
   created_at: string;
+  /** When the order became delivered / partly delivered (set by the server). */
+  delivered_at?: string | null;
 }
 
 export interface OrderFilters {
@@ -47,7 +49,10 @@ export function matchesActiveOrderFilters(order: OrderSummaryRow, f: OrderFilter
   if (!matchesSearch) return false;
   if (f.status !== 'all' && order.status !== f.status) return false;
   if (f.advancePayment !== 'all' && order.advance_payment_status !== f.advancePayment) return false;
-  const created = new Date(order.created_at);
+  // In the Delivered / Partial delivered views the date range means the day it was delivered,
+  // not the day it was ordered. Older rows without a delivered date fall back to the order date.
+  const byDelivery = f.stage === 'delivered' || f.stage === 'partial' || f.status === 'delivered' || f.status === 'partial_delivered';
+  const created = new Date(byDelivery ? (order.delivered_at || order.created_at) : order.created_at);
   if (f.start && created < dayStart(f.start)) return false;
   if (f.end && created > dayEnd(f.end)) return false;
   const stage = WORK_STAGES.find((s) => s.key === f.stage) ?? WORK_STAGES[0];
