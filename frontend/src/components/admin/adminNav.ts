@@ -133,6 +133,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { title: 'Payment Gateway', url: '/admin/settings?tab=payment', perm: 'settings.view' },
       { title: 'Advance Payment', url: '/admin/settings?tab=advance-payment', perm: 'settings.view' },
       { title: 'Recovery Messages', url: '/admin/settings?tab=recovery', perm: 'settings.view' },
+      { title: 'Sign-in Security', url: '/admin/settings?tab=security', perm: 'settings.view' },
       { title: 'Risk Advice', url: '/admin/settings?tab=risk', perm: 'settings.view' },
       { title: 'Order Team', url: '/admin/settings?tab=order-team', perm: 'settings.view' },
       { title: 'Order Limits', url: '/admin/settings?tab=order-limits', perm: 'settings.view' },

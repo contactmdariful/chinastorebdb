@@ -20,7 +20,7 @@ final class Functions
 {
     public const NAMES = ['get_admin_auth_context', 'storefront_bootstrap', 'admin_dashboard_summary', 'public_order_number',
         'staff_product_costs', 'admin_list_review_phones', 'public_order_lookup_secure', 'confirm_incomplete_order',
-        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'staff_order_risk', 'admin_risk_rules', 'admin_risk_rules_save', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
+        'staff_receive_return', 'record_return_inspection', 'staff_set_follow_up', 'admin_finance_report', 'admin_finance_series', 'admin_finance_breakdown', 'admin_finance_closings', 'admin_finance_close', 'admin_order_finance', 'staff_set_courier_charge', 'admin_courier_payments', 'admin_orders_finance', 'admin_update_order_item_quantity', 'admin_undo_delivery', 'admin_update_order_item_price', 'admin_remove_order_item', 'public_add_to_recent_order', 'public_coupon_quote', 'public_offer_quote', 'public_order_bump', 'staff_order_risk', 'admin_risk_rules', 'admin_risk_rules_save', 'my_security', 'two_factor_begin', 'two_factor_confirm', 'two_factor_disable', 'admin_security_overview', 'admin_two_factor_reset', 'public_popups', 'public_popup_event', 'admin_popups', 'admin_popup_save', 'admin_coupons', 'admin_coupon_save', 'admin_offers', 'admin_offer_save', 'admin_meta_event_stats', 'admin_stock_held', 'admin_inventory', 'admin_stock_movements', 'admin_adjust_stock', 'admin_reserve_order_stock', 'admin_add_order_item', 'admin_stock_orders', 'admin_purge_orders', 'staff_order_return_requests', 'staff_set_return_request'];
 
     public function __construct(private readonly ?User $user) {}
 
@@ -301,6 +301,88 @@ final class Functions
         } catch (\InvalidArgumentException $e) {
             $this->fail($e->getMessage());
         }
+    }
+
+    /** Your own sign-in security: is two-step login on, and your latest sign-ins. */
+    public function my_security(array $a): array
+    {
+        $this->requireStaff();
+        $events = DB::table('login_events')->where('user_id', $this->user->id)->orderByDesc('created_at')->limit(15)->get(['outcome', 'ip', 'user_agent', 'created_at']);
+
+        return ['two_factor' => \App\Support\Auth\TwoFactor::status($this->user), 'events' => $events->all()];
+    }
+
+    public function two_factor_begin(array $a): array
+    {
+        $this->requireStaff();
+        try {
+            return \App\Support\Auth\TwoFactor::begin($this->user, parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'Zabely');
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($e->getMessage());
+        }
+    }
+
+    /** Confirms set-up; the recovery codes in the answer are shown once. */
+    public function two_factor_confirm(array $a): array
+    {
+        $this->requireStaff();
+        try {
+            return ['recovery_codes' => \App\Support\Auth\TwoFactor::confirm($this->user, (string) ($a['_code'] ?? ''))];
+        } catch (\InvalidArgumentException $e) {
+            $this->fail($e->getMessage());
+        }
+    }
+
+    /** Turns two-step login off for yourself: needs the password and a current code. */
+    public function two_factor_disable(array $a): array
+    {
+        $this->requireStaff();
+        if (! \App\Support\Auth\PasswordCheck::verify($this->user, (string) ($a['_password'] ?? ''))
+            || ! \App\Support\Auth\TwoFactor::check($this->user, (string) ($a['_code'] ?? ''))) {
+            $this->fail('Password or code is not right');
+        }
+        \App\Support\Auth\TwoFactor::disable($this->user);
+
+        return ['enabled' => false];
+    }
+
+    /** Admins: who has two-step login, and the latest sign-in attempts (failures first matter, successes show new places). */
+    public function admin_security_overview(array $a): array
+    {
+        $this->requireStaff();
+        if (! $this->user->access()->hasRole('admin', 'super_admin')) {
+            $this->fail('Only an admin can see this', '42501');
+        }
+        $staff = DB::table('users as u')->join('user_roles as r', 'r.user_id', '=', 'u.id')->groupBy('u.id', 'u.email', 'u.last_sign_in_at')
+            ->selectRaw('u.id, u.email, u.last_sign_in_at, group_concat(distinct r.role) as roles')->orderBy('u.email')->get()
+            ->map(fn ($u) => ['id' => $u->id, 'email' => $u->email, 'roles' => explode(',', (string) $u->roles), 'last_sign_in_at' => $u->last_sign_in_at,
+                'two_factor' => \App\Support\Auth\TwoFactor::enabled($u->id)])->all();
+        $since = now('UTC')->subDays(7)->format('Y-m-d H:i:s');
+        $events = DB::table('login_events')->where('created_at', '>=', $since)->whereIn('user_id', array_column($staff, 'id'))
+            ->orWhere(fn ($q) => $q->where('created_at', '>=', $since)->where('outcome', 'locked'))
+            ->orderByDesc('created_at')->limit(60)->get(['email', 'outcome', 'ip', 'user_agent', 'created_at'])->all();
+        $failed = DB::table('login_events')->where('created_at', '>=', $since)->whereIn('outcome', ['bad_password', 'bad_code', 'locked'])->count();
+
+        return ['staff' => $staff, 'events' => $events, 'failed_7d' => $failed];
+    }
+
+    /** Admins: remove the two-step login of a staff member who lost their phone (they can set it up again). */
+    public function admin_two_factor_reset(array $a): array
+    {
+        $this->requireStaff();
+        if (! $this->user->access()->hasRole('admin', 'super_admin')) {
+            $this->fail('Only an admin can do this', '42501');
+        }
+        $id = (string) ($a['_user_id'] ?? '');
+        if (! Str::isUuid($id) || ! DB::table('users')->where('id', $id)->exists()) {
+            $this->fail('Unknown user');
+        }
+        if ($id !== $this->user->id && DB::table('user_roles')->where('user_id', $id)->where('role', 'super_admin')->exists() && ! $this->user->access()->hasRole('super_admin')) {
+            $this->fail('Only a super admin can reset a super admin', '42501');
+        }
+        \App\Support\Auth\TwoFactor::disable($id);
+
+        return ['enabled' => false];
     }
 
     /** The popups the storefront may show now (the browser applies pages, audience, trigger and frequency). */

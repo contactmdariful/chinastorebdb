@@ -14,6 +14,8 @@ import { getPublicOrigin } from '@/lib/utils';
 const AdminLogin = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -38,8 +40,14 @@ const AdminLogin = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    const { error } = await signIn(email, password);
+    const { error, needsCode: wantsCode } = await signIn(email, password, needsCode ? code.trim() : undefined);
+    if (wantsCode) {
+      setNeedsCode(true);
+      setIsLoading(false);
+      return;
+    }
     if (error) {
+      if (needsCode) setCode('');
       toast({ title: 'Login Failed', description: error.message, variant: 'destructive' });
       setIsLoading(false);
       return;
@@ -127,12 +135,19 @@ const AdminLogin = () => {
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" placeholder="admin@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
               </div>
+              {needsCode && (
+                <div className="space-y-2">
+                  <Label htmlFor="code">Two-step code</Label>
+                  <Input id="code" inputMode="text" autoComplete="one-time-code" autoFocus placeholder="6-digit code or recovery code" value={code} onChange={(e) => setCode(e.target.value)} required />
+                  <p className="text-xs text-muted-foreground">Open your authenticator app and enter the code for this site. Lost your phone? Use one of your recovery codes, or ask an admin to reset it.</p>
+                </div>
+              )}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
                   <button type="button" onClick={() => setIsForgotPassword(true)} className="text-xs text-primary hover:underline">Forgot Password?</button>
                 </div>
-                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required readOnly={needsCode} />
               </div>
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : 'Sign In'}

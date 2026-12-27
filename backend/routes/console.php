@@ -29,3 +29,6 @@ Schedule::call(fn () => \App\Support\WhatsApp\WhatsApp::dispatchDue())->everyMin
 Schedule::call(fn () => \App\Support\Recovery\Recovery::sweep())->everyMinute()->name('recovery-sweep')->withoutOverlapping(10);
 // E-mail: send a few queued mails (only when switched on in Settings → E-mail).
 Schedule::call(fn () => \App\Support\Mail\SiteMail::dispatchDue())->everyMinute()->name('mail-dispatch')->withoutOverlapping(10);
+
+// Sign-in attempt log: keep 90 days.
+Schedule::call(fn () => \App\Support\Auth\LoginLog::prune(90))->dailyAt('03:41')->name('prune-login-events')->withoutOverlapping(10);

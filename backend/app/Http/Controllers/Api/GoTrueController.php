@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Auth\GoTrue;
+use App\Support\Auth\LoginLog;
 use App\Support\Auth\PasswordCheck;
+use App\Support\Auth\TwoFactor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -33,6 +35,19 @@ class GoTrueController extends Controller
 
     private function password(Request $request): JsonResponse
     {
+        return $this->signIn($request, null);
+    }
+
+    /** Sign-in for staff with two-step login: email, password and the code from the authenticator app (or a recovery code). */
+    public function mfaLogin(Request $request): JsonResponse
+    {
+        $code = trim((string) $request->input('code'));
+
+        return $code === '' ? $this->error(400, 'validation_failed', 'missing code') : $this->signIn($request, $code);
+    }
+
+    private function signIn(Request $request, ?string $code): JsonResponse
+    {
         $email = mb_strtolower(trim((string) $request->input('email')));
         $password = (string) $request->input('password');
         if ($email === '' || $password === '') {
@@ -42,14 +57,41 @@ class GoTrueController extends Controller
         if (RateLimiter::tooManyAttempts($throttle, 8)) {
             return $this->error(429, 'over_request_rate_limit', 'Request rate limit reached');
         }
-        $user = User::whereRaw('lower(email) = ?', [$email])->first();
-        if (! $user || $user->isBanned() || ! PasswordCheck::verify($user, $password)) {
-            RateLimiter::hit($throttle, 60);
+        // Repeated failures lock this sign-in (this email from this address) for 15 minutes; the real owner on another address is not affected.
+        $fails = 'loginfail:'.$email.'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($fails, LoginLog::MAX_FAILS)) {
+            LoginLog::record($email, null, $request, 'locked');
 
-            return $this->error(400, 'invalid_credentials', 'Invalid login credentials');
+            return $this->error(429, 'over_request_rate_limit', 'Too many failed attempts. Try again in 15 minutes.');
+        }
+        $user = User::whereRaw('lower(email) = ?', [$email])->first();
+        $fail = function (string $outcome, string $msg) use ($request, $email, $user, $throttle, $fails): JsonResponse {
+            RateLimiter::hit($throttle, 60);
+            RateLimiter::hit($fails, LoginLog::LOCK_SECONDS);
+            LoginLog::record($email, $user?->id, $request, $outcome);
+            if ($user && RateLimiter::attempts($fails) === LoginLog::MAX_FAILS && $user->access()->isStaff()) {
+                LoginLog::alertLocked($user, $request->ip());
+            }
+
+            return $this->error(400, 'invalid_credentials', $msg);
+        };
+        if (! $user || $user->isBanned() || ! PasswordCheck::verify($user, $password)) {
+            return $fail('bad_password', 'Invalid login credentials');
+        }
+        if (TwoFactor::enabled($user)) {
+            if ($code === null) {
+                LoginLog::record($email, $user->id, $request, 'needs_code');
+
+                return $this->error(400, 'mfa_required', 'Two-step code required');
+            }
+            if (! TwoFactor::check($user, $code)) {
+                return $fail('bad_code', 'That code is not right');
+            }
         }
         RateLimiter::clear($throttle);
+        RateLimiter::clear($fails);
         $user->forceFill(['last_sign_in_at' => now('UTC')])->saveQuietly();
+        LoginLog::record($email, $user->id, $request, 'success');
 
         return response()->json(GoTrue::newSession($user->fresh(), $request->userAgent(), $request->ip()));
     }
