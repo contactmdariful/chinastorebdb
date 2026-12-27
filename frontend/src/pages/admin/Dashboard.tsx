@@ -452,7 +452,7 @@ const Dashboard = () => {
                           <span className="block truncate">{(item.products as { name_en: string }).name_en}</span>
                           <span className="text-xs text-muted-foreground">{variantLabel}</span>
                         </span>
-                        <Badge variant={item.stock === 0 ? 'destructive' : 'secondary'} className="shrink-0">{item.stock === 0 ? 'Out' : `${item.stock} left`}</Badge>
+                        <Badge variant={item.stock <= 0 ? 'destructive' : 'secondary'} className="shrink-0">{item.stock <= 0 ? 'Out' : `${item.stock} left`}</Badge>
                       </li>
                     );
                   })}
