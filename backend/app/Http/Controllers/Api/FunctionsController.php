@@ -18,6 +18,7 @@ use App\Functions\OrderLock;
 use App\Functions\OrderNotes;
 use App\Functions\BackupAdmin;
 use App\Functions\ProductImport;
+use App\Functions\RedirectsAdmin;
 use App\Functions\PurchasingAdmin;
 use App\Functions\RecoveryAdmin;
 use App\Functions\SiteMailAdmin;
@@ -78,6 +79,7 @@ class FunctionsController extends Controller
         'backup' => BackupAdmin::class,
         'purchasing' => PurchasingAdmin::class,
         'product-import' => ProductImport::class,
+        'redirects' => RedirectsAdmin::class,
         'site-mail' => SiteMailAdmin::class,
         'uddoktapay' => Uddoktapay::class,
         'payment-gateway' => PaymentGateway::class,

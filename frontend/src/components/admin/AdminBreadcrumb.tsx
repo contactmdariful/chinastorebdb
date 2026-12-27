@@ -27,6 +27,7 @@ const routeLabels: Record<string, { en: string; bn: string }> = {
   '/admin/banners': { en: 'Banners', bn: 'ব্যানার' },
   '/admin/popups': { en: 'Popups', bn: 'পপ-আপ' },
   '/admin/purchasing': { en: 'Purchasing', bn: 'ক্রয়' },
+  '/admin/redirects': { en: 'Redirects', bn: 'রিডাইরেক্ট' },
   '/admin/menus': { en: 'Menus', bn: 'মেনু' },
   '/admin/settings': { en: 'Settings', bn: 'সেটিংস' },
   '/admin/couriers': { en: 'Couriers', bn: 'কুরিয়ার' },
