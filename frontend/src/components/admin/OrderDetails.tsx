@@ -223,7 +223,7 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
       queryClient.invalidateQueries({ queryKey: ['fraud-cache-ratings'] });
       toast({ title: 'Courier rating refreshed' });
     } catch {
-      toast({ title: 'রেটিং আপডেট ব্যর্থ', variant: 'destructive' });
+      toast({ title: 'Could not update the rating', variant: 'destructive' });
     } finally {
       setRefreshingRating(false);
     }
@@ -584,12 +584,12 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
 
   const handleSaveCustomer = async () => {
     if (!editName.trim() || !editPhone.trim() || !editAddress.trim()) {
-      toast({ title: 'সব ফিল্ড পূরণ করুন', variant: 'destructive' });
+      toast({ title: 'Fill in all the fields', variant: 'destructive' });
       return;
     }
     const phoneToStore = phoneToSave(editPhone, order.customer_phone);
     if (!phoneToStore) {
-      toast({ title: 'সঠিক ফোন নম্বর দিন (01XXXXXXXXX বা 8801XXXXXXXXX)', variant: 'destructive' });
+      toast({ title: 'Enter a valid phone number (01XXXXXXXXX or 8801XXXXXXXXX)', variant: 'destructive' });
       return;
     }
 
@@ -630,11 +630,11 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
           .eq('id', order.customer_id);
       }
 
-      toast({ title: 'কাস্টমার তথ্য আপডেট হয়েছে' });
+      toast({ title: 'Customer details updated' });
       setEditingCustomer(false);
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
     } catch (err: any) {
-      toast({ title: 'আপডেট ব্যর্থ', description: err.message, variant: 'destructive' });
+      toast({ title: 'Update failed', description: err.message, variant: 'destructive' });
     } finally {
       setSavingCustomer(false);
     }
@@ -649,9 +649,9 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
       if (error) throw error;
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] });
-      toast({ title: 'লিমিট রিসেট হয়েছে', description: `${order.customer_phone} এখন নতুন অর্ডার করতে পারবে` });
+      toast({ title: 'Limit reset', description: `${order.customer_phone} can place a new order now` });
     } catch (err: any) {
-      toast({ title: 'রিসেট ব্যর্থ', description: err.message, variant: 'destructive' });
+      toast({ title: 'Reset failed', description: err.message, variant: 'destructive' });
     } finally {
       setResettingLimit(false);
     }
@@ -958,15 +958,15 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
           {editingCustomer ? (
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-xs">নাম</Label>
+                <Label className="text-xs">Name</Label>
                 <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Customer name" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">ফোন</Label>
+                <Label className="text-xs">Phone</Label>
                 <Input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} placeholder="01XXXXXXXXX" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">ঠিকানা</Label>
+                <Label className="text-xs">Address</Label>
                 <Textarea value={editAddress} onChange={(e) => setEditAddress(e.target.value)} placeholder="Full address" rows={2} />
               </div>
               <div className="space-y-1">
@@ -1023,7 +1023,7 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
                               {refreshingRating ? <Loader2 className="h-3 w-3 animate-spin" /> : 'New'}
                             </Badge>
                           </TooltipTrigger>
-                          <TooltipContent><p>ক্লিক করে লাইভ রেটিং চেক করুন</p></TooltipContent>
+                          <TooltipContent><p>Click to check the live rating</p></TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
                     );
@@ -1044,10 +1044,10 @@ const OrderDetails = ({ order, onClose, layout = 'dialog' }: OrderDetailsProps) 
                         </TooltipTrigger>
                         <TooltipContent>
                           <div className="text-xs space-y-1">
-                            <p>মোট: {fraudData.total_deliveries}টি</p>
-                            <p>সফল: {fraudData.successful_deliveries}টি</p>
-                            <p>ব্যর্থ: {fraudData.failed_deliveries}টি</p>
-                            <p className="text-muted-foreground pt-1">ক্লিক করে রিফ্রেশ করুন</p>
+                            <p>Total: {fraudData.total_deliveries}</p>
+                            <p>Delivered: {fraudData.successful_deliveries}</p>
+                            <p>Failed: {fraudData.failed_deliveries}</p>
+                            <p className="text-muted-foreground pt-1">Click to refresh</p>
                           </div>
                         </TooltipContent>
                       </Tooltip>

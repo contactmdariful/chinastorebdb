@@ -29,9 +29,9 @@ export function purgeBlock(o: PurgeOrder): PurgeBlock | null {
 }
 
 export const PURGE_BLOCK_TEXT: Record<PurgeBlock, string> = {
-  not_in_trash: 'আগে ট্র্যাশে সরান',
-  went_out: 'কুরিয়ার নিয়ে গেছে, হিসাবের জন্য রাখা হবে',
-  booking_unresolved: 'কুরিয়ার বুকিং এখনো ঠিক হয়নি',
-  cancel_first: 'কুরিয়ারে বুক করা: আগে অর্ডার ক্যানসেল করুন (কুরিয়ারেও)',
-  has_payment: 'অগ্রিম পেমেন্ট আছে, রাখা হবে',
+  not_in_trash: 'Move it to Trash first',
+  went_out: 'The courier took it; kept for the accounts',
+  booking_unresolved: 'The courier booking is not settled yet',
+  cancel_first: 'Booked with a courier: cancel the order first (with the courier too)',
+  has_payment: 'Has an advance payment; kept',
 };
