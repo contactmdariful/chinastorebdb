@@ -74,7 +74,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useSendOrderNotification } from '@/hooks/useSmsNotification';
 import { Search, Eye, AlertTriangle, Loader2, Truck, X, RefreshCw, Plus, Download, CalendarIcon, CreditCard, Check, Send, Trash2, RotateCcw, PhoneCall, Clock, Unlock, TrendingUp, MessageCircle, Printer } from 'lucide-react';
-import { format, subDays, startOfMonth } from '@/lib/bdDate';
+import { format, subDays, startOfMonth, startOfDay, endOfDay } from '@/lib/bdDate';
 import { cn, getPublicOrigin } from '@/lib/utils';
 import { Order, OrderStatus, AdvancePaymentStatus } from '@/types/database';
 import OrderDetails from '@/components/admin/OrderDetails';
@@ -759,6 +759,8 @@ const Orders = () => {
     : orders ? countOrders(orders.map(withCourierStage) as unknown as Parameters<typeof countOrders>[0], orderFilters) : undefined;
 
   const abandonedOrders = orders?.filter((order) => order.status === 'abandoned' &&
+    (!startDate || new Date(order.created_at) >= startOfDay(startDate)) &&
+    (!endDate || new Date(order.created_at) <= endOfDay(endDate)) &&
     (!search || [order.order_number, order.customer_name, order.customer_phone].some(value => value?.toLowerCase().includes(search.toLowerCase())))) || [];
   const visibleCount = activeTab === 'abandoned' ? abandonedOrders.length : filteredOrders?.length ?? 0;
   const pageCount = Math.max(1, Math.ceil(visibleCount / ORDER_CHUNK_SIZE));
@@ -861,6 +863,42 @@ const Orders = () => {
     setEndDate(b);
   };
 
+  const dateControl = (
+    <>
+          <Select value={datePreset} onValueChange={applyDatePreset}>
+            <SelectTrigger className="h-9 w-[132px]" aria-label="Date">
+              <CalendarIcon className="mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Any date</SelectItem>
+              <SelectItem value="today">Today</SelectItem>
+              <SelectItem value="yesterday">Yesterday</SelectItem>
+              <SelectItem value="7d">Last 7 days</SelectItem>
+              <SelectItem value="30d">Last 30 days</SelectItem>
+              <SelectItem value="month">This month</SelectItem>
+              <SelectItem value="year">This year</SelectItem>
+              <SelectItem value="custom">Custom…</SelectItem>
+            </SelectContent>
+          </Select>
+          {datePreset === 'custom' && (
+            <div className="flex items-center gap-1.5">
+              {([['From', startDate, setStartDate], ['To', endDate, setEndDate]] as const).map(([label, value, set]) => (
+                <Popover key={label}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className={cn('h-9 w-[118px] justify-start font-normal', !value && 'text-muted-foreground')}>
+                      {value ? format(value, 'dd MMM yy') : label}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar mode="single" selected={value} onSelect={set} initialFocus className="p-3 pointer-events-auto" />
+                  </PopoverContent>
+                </Popover>
+              ))}
+            </div>
+          )}
+    </>
+  );
   const hasDateFilter = startDate || endDate;
 
   const toggleOrderSelection = (orderId: string) => {
@@ -973,7 +1011,7 @@ const Orders = () => {
               {activeTab === 'abandoned' ? 'Incomplete Orders' : activeTab === 'trash' ? 'Trash' : 'Orders'}
             </h1>
             <p className="text-xs text-muted-foreground sm:text-sm">
-              {activeTab === 'abandoned' ? `Checkouts the customer did not finish${orderCounts ? ` · ${orderCounts.incomplete}` : ''}`
+              {activeTab === 'abandoned' ? `Checkouts the customer did not finish${orders ? ` · ${abandonedOrders.length}` : ''}`
                 : activeTab === 'trash' ? `Deleted orders — restore, or delete for good if the courier never picked it up${trashFetched ? ` · ${deletedOrders.length}` : ''}`
                 : `${showSkeleton || !orderCounts ? '…' : orderCounts.stages.all ?? orderCounts.active} active orders`}
             </p>
@@ -1058,38 +1096,7 @@ const Orders = () => {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input placeholder="Search number, name or phone…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 pl-9" aria-label="Search in orders" />
           </div>
-          <Select value={datePreset} onValueChange={applyDatePreset}>
-            <SelectTrigger className="h-9 w-[132px]" aria-label="Date">
-              <CalendarIcon className="mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Any date</SelectItem>
-              <SelectItem value="today">Today</SelectItem>
-              <SelectItem value="yesterday">Yesterday</SelectItem>
-              <SelectItem value="7d">Last 7 days</SelectItem>
-              <SelectItem value="30d">Last 30 days</SelectItem>
-              <SelectItem value="month">This month</SelectItem>
-              <SelectItem value="year">This year</SelectItem>
-              <SelectItem value="custom">Custom…</SelectItem>
-            </SelectContent>
-          </Select>
-          {datePreset === 'custom' && (
-            <div className="flex items-center gap-1.5">
-              {([['From', startDate, setStartDate], ['To', endDate, setEndDate]] as const).map(([label, value, set]) => (
-                <Popover key={label}>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm" className={cn('h-9 w-[118px] justify-start font-normal', !value && 'text-muted-foreground')}>
-                      {value ? format(value, 'dd MMM yy') : label}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar mode="single" selected={value} onSelect={set} initialFocus className="p-3 pointer-events-auto" />
-                  </PopoverContent>
-                </Popover>
-              ))}
-            </div>
-          )}
+          {dateControl}
           <Select value={advancePaymentFilter} onValueChange={setAdvancePaymentFilter}>
             <SelectTrigger className="h-9 w-[150px]" aria-label="Advance payment">
               <SelectValue placeholder="Advance Payment" />
@@ -1370,7 +1377,11 @@ const Orders = () => {
           </TabsContent>
 
           <TabsContent value="abandoned" className="mt-4 space-y-4">
-            <Input aria-label="Search incomplete orders" placeholder="Search incomplete orders…" value={search} onChange={e => setSearch(e.target.value)} className="max-w-sm" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Input aria-label="Search incomplete orders" placeholder="Search incomplete orders…" value={search} onChange={e => setSearch(e.target.value)} className="h-9 max-w-sm" />
+              {dateControl}
+              {hasDateFilter && <Button variant="ghost" size="sm" className="h-9" onClick={clearDateFilter}>Clear dates</Button>}
+            </div>
             {showSkeleton ? <Skeleton className="h-48 w-full" /> : abandonedOrders.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <PhoneCall className="h-12 w-12 mx-auto mb-4 opacity-30" />
