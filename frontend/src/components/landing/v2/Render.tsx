@@ -6,7 +6,7 @@ import type { LandingTheme, PageContent, Section, Column, Widget, Style } from '
 import { bnTaka, enTaka } from '@/lib/bnNumber';
 import CustomHtmlFrame from '../CustomHtmlFrame';
 import { goOrder } from '@/lib/lp/goOrder';
-import { CtaPair } from './CallButton';
+import { CtaPair, useWhatsAppHref } from './CallButton';
 import { VIDEO_EVENT } from '@/lib/lp/engagement';
 import { FONT_STACKS, fontFaces, usedFonts } from '@/lib/lp/fonts';
 import { endOfDay, fromBdWall } from '@/lib/bdDate';
@@ -626,6 +626,8 @@ function VideoW({ p, edit }: { p: Record<string, any>; edit: boolean }) {
 export { goOrder };
 
 function Btn({ w, ctx }: { w: Widget; ctx: Ctx }) {
+  // A "call" button opens WhatsApp when the store has a number there.
+  const whatsapp = useWhatsAppHref();
   const p = w.props, t = ctx.theme;
   const kind = p.variant || 'solid';
   const bg = kind === 'solid' ? (p.pill && p.grad ? `linear-gradient(135deg,color-mix(in srgb,${t.accent} 78%,#ffb066),${t.accent})` : t.accent) : 'transparent';
@@ -642,9 +644,9 @@ function Btn({ w, ctx }: { w: Widget; ctx: Ctx }) {
   if (ctx.edit) return wrap(<div style={st} role="button" className={cls}>{inner}</div>);
   const action = p.action || 'order';
   // No number or link yet: nothing to tap, so no button on the live page.
-  if (action !== 'order' && !p.href) return null;
+  if (action !== 'order' && !p.href && !(action === 'call' && whatsapp)) return null;
   if (action === 'order') return wrap(<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'var(--jc, center)', width: '100%' }}><CtaPair><button type="button" style={st} className={cls} onClick={goOrder}>{inner}</button></CtaPair></div>);
-  const href = action === 'call' ? `tel:${p.href}` : action === 'whatsapp' ? `https://wa.me/${String(p.href || '').replace(/\D/g, '')}` : p.href;
+  const href = action === 'call' ? whatsapp || `tel:${p.href}` : action === 'whatsapp' ? `https://wa.me/${String(p.href || '').replace(/\D/g, '')}` : p.href;
   return wrap(<a style={st} href={href} target={action === 'link' ? undefined : '_blank'} rel="noopener noreferrer">{inner}</a>);
 }
 
