@@ -1,8 +1,6 @@
-import { Headset, Phone, X } from 'lucide-react';
 import { useFooterSettings } from '@/hooks/useFooterSettings';
 import { useCart } from '@/contexts/CartContext';
 import { useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
 
 /** The WhatsApp glyph (speech bubble with handset). */
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -14,67 +12,30 @@ function WhatsAppIcon({ className }: { className?: string }) {
 }
 
 /**
- * One small live-chat button, bottom right. It nudges (wiggle + a short "help?" note), and a tap opens
- * two choices: WhatsApp and Call. Each is only offered when its number is set in Admin → Footer settings.
+ * The round WhatsApp button, bottom right: one tap opens the chat. Shown only when a number
+ * is set in Admin → Footer settings. (Calling has its own button on the page.)
  */
 const WhatsAppFloatingButton = () => {
   const { data: settings } = useFooterSettings();
   const { isCheckoutOpen } = useCart();
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState(false);
-
-  // A short "need help?" note a few seconds after load, then it goes away on its own.
-  useEffect(() => {
-    const show = window.setTimeout(() => setNote(true), 4000);
-    const hide = window.setTimeout(() => setNote(false), 12000);
-    return () => { window.clearTimeout(show); window.clearTimeout(hide); };
-  }, []);
-  useEffect(() => { setOpen(false); }, [pathname]);
 
   const whatsapp = settings?.whatsapp_number?.replace(/[^0-9]/g, '') || '';
-  const tel = settings?.contact_phone?.replace(/[^0-9+]/g, '') || '';
-  if ((!whatsapp && !tel) || isCheckoutOpen || pathname === '/checkout') return null;
+  if (!whatsapp || isCheckoutOpen || pathname === '/checkout') return null;
 
   const message = settings?.whatsapp_message || 'Hi, I need help!';
-  const waHref = `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
-  const row = 'flex items-center gap-2 rounded-full py-2 pl-3 pr-4 text-sm font-semibold text-white shadow-lg';
 
   return (
-    <div data-floating className="fixed z-40 bottom-28 right-4 flex flex-col items-end gap-2 lg:bottom-6 lg:right-6">
-      {open && (
-        <div className="flex flex-col items-end gap-2" data-testid="chat-options">
-          {whatsapp && (
-            <a href={waHref} rel="noopener" aria-label="Chat on WhatsApp" className={row} style={{ backgroundColor: '#25D366' }}>
-              <WhatsAppIcon className="h-6 w-6" />WhatsApp
-            </a>
-          )}
-          {tel && (
-            <a href={`tel:${tel}`} aria-label="Call us" className={`${row} bg-sky-600`}>
-              <Phone className="h-5 w-5" />কল করুন
-            </a>
-          )}
-        </div>
-      )}
-      {note && !open && (
-        <button type="button" onClick={() => { setOpen(true); setNote(false); }}
-          className="relative rounded-xl bg-card px-3 py-2 font-bangla text-sm font-medium text-foreground shadow-lg ring-1 ring-border">
-          কিছু জানতে চান? আমরা আছি
-        </button>
-      )}
-      <button
-        type="button"
-        aria-label={open ? 'Close chat options' : 'Live chat'}
-        aria-expanded={open}
-        data-testid="chat-launcher"
-        onClick={() => { setOpen(o => !o); setNote(false); }}
-        className={`relative flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ${open || note ? '' : 'motion-safe:animate-[chat-wiggle_4s_ease-in-out_infinite]'}`}
-      >
-        {!open && <span className="absolute inset-0 rounded-full bg-primary/40 motion-safe:animate-ping" aria-hidden="true" />}
-        {open ? <X className="relative h-6 w-6" /> : <Headset className="relative h-6 w-6" />}
-        {!open && <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-background bg-red-500" aria-hidden="true" />}
-      </button>
-    </div>
+    <a
+      data-floating
+      href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`}
+      rel="noopener"
+      aria-label="Chat on WhatsApp"
+      className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg bottom-[calc(1rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:right-6"
+      style={{ backgroundColor: '#25D366' }}
+    >
+      <WhatsAppIcon className="h-8 w-8" />
+    </a>
   );
 };
 
