@@ -644,7 +644,7 @@ function Btn({ w, ctx }: { w: Widget; ctx: Ctx }) {
   if (ctx.edit) return wrap(<div style={st} role="button" className={cls}>{inner}</div>);
   const action = p.action || 'order';
   // No number or link yet: nothing to tap, so no button on the live page.
-  if (action !== 'order' && !p.href && !(action === 'call' && whatsapp)) return null;
+  if (action !== 'order' && !p.href) return null;
   if (action === 'order') return wrap(<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'var(--jc, center)', width: '100%' }}><CtaPair><button type="button" style={st} className={cls} onClick={goOrder}>{inner}</button></CtaPair></div>);
   const href = action === 'call' ? whatsapp || `tel:${p.href}` : action === 'whatsapp' ? `https://wa.me/${String(p.href || '').replace(/\D/g, '')}` : p.href;
   return wrap(<a style={st} href={href} target={action === 'link' ? undefined : '_blank'} rel="noopener noreferrer">{inner}</a>);
