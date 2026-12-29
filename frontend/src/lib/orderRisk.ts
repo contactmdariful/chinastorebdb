@@ -8,7 +8,9 @@ export interface RiskRules {
   duplicate_hours: number; big_first_order: number; short_address: number;
 }
 
-const rpc = supabase.rpc as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+type RpcResult = Promise<{ data: unknown; error: { message: string } | null }>;
+// Call it as a method: pulling `supabase.rpc` out on its own loses `this` ("reading 'rest'").
+const rpc = (fn: string, args?: Record<string, unknown>): RpcResult => (supabase.rpc as unknown as (f: string, a?: Record<string, unknown>) => RpcResult).call(supabase, fn, args);
 
 /** Only orders worth a staff look get a badge: green is quiet unless the order has reasons to show. */
 export const riskBadgeShown = (r: OrderRiskInfo | undefined): r is OrderRiskInfo => !!r && r.level !== 'green';

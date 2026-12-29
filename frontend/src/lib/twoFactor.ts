@@ -8,7 +8,9 @@ export interface SecurityOverview {
   events: LoginEvent[]; failed_7d: number;
 }
 
-const rpc = supabase.rpc as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+type RpcResult = Promise<{ data: unknown; error: { message: string } | null }>;
+// Call it as a method: pulling `supabase.rpc` out on its own loses `this` ("reading 'rest'").
+const rpc = (fn: string, args?: Record<string, unknown>): RpcResult => (supabase.rpc as unknown as (f: string, a?: Record<string, unknown>) => RpcResult).call(supabase, fn, args);
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await rpc(fn, args);
   if (error) throw new Error(error.message);
