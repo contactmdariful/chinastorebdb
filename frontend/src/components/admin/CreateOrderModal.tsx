@@ -332,181 +332,108 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
     setLookupField(null);
   };
 
+  const zoneCard = (value: ShippingZone, id: string, label: string, fee: number) => (
+    <label htmlFor={id} className={`flex flex-1 cursor-pointer items-center justify-between rounded-lg border p-2.5 text-sm transition-colors ${shippingZone === value ? 'border-primary bg-primary/5' : 'hover:bg-muted/60'}`}>
+      <span className="flex items-center gap-2"><RadioGroupItem value={value} id={id} aria-label={label} /><span>{label}</span></span>
+      <span className="font-medium">৳{freeShipping ? 0 : fee}</span>
+    </label>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] max-w-5xl flex-col gap-3 overflow-hidden p-4 sm:p-5">
+        <DialogHeader className="space-y-0.5">
           <DialogTitle>Create New Order</DialogTitle>
+          <p className="text-xs text-muted-foreground">Customer first, then pick products. The total updates as you go.</p>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 p-1">
-            {/* Left Column */}
+          <div className="grid grid-cols-1 gap-4 p-0.5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            {/* Left: customer and products */}
             <div className="space-y-4">
-              {/* Customer Info */}
-              <div className="space-y-3">
-                <h3 className="font-semibold text-sm">Customer Information</h3>
-                <div className="space-y-2">
-                  <Label>Phone * <span className="font-normal text-muted-foreground">(01… বা 8801… দুটোই চলবে)</span></Label>
-                  <Input
-                    value={customerPhone}
-                    onChange={(e) => { setCustomerPhone(e.target.value); setLookupField('phone'); setPickedCustomer(null); }}
-                    onFocus={() => setLookupField('phone')}
-                    onBlur={() => setLookupField((f) => (f === 'phone' ? null : f))}
-                    placeholder="01XXXXXXXXX"
-                    inputMode="tel"
-                    autoComplete="off"
-                  />
-                  <CustomerSuggestions term={customerPhone} open={lookupField === 'phone'} onPick={pickCustomer} />
+              <section className="space-y-3 rounded-xl border p-3">
+                <h3 className="text-sm font-semibold"><span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">1</span>Customer</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Phone * <span className="font-normal text-muted-foreground">(01… বা 8801… দুটোই চলবে)</span></Label>
+                    <Input
+                      value={customerPhone}
+                      onChange={(e) => { setCustomerPhone(e.target.value); setLookupField('phone'); setPickedCustomer(null); }}
+                      onFocus={() => setLookupField('phone')}
+                      onBlur={() => setLookupField((f) => (f === 'phone' ? null : f))}
+                      placeholder="01XXXXXXXXX"
+                      inputMode="tel"
+                      autoComplete="off"
+                    />
+                    <CustomerSuggestions term={customerPhone} open={lookupField === 'phone'} onPick={pickCustomer} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Name * <span className="font-normal text-muted-foreground">(নাম লিখলে পুরাতন কাস্টমার খুঁজে দেবে)</span></Label>
+                    <Input
+                      value={customerName}
+                      onChange={(e) => { setCustomerName(e.target.value); setLookupField('name'); setPickedCustomer(null); }}
+                      onFocus={() => setLookupField('name')}
+                      onBlur={() => setLookupField((f) => (f === 'name' ? null : f))}
+                      placeholder="Customer name"
+                      autoComplete="off"
+                    />
+                    <CustomerSuggestions term={customerName} open={lookupField === 'name'} onPick={pickCustomer} />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>Name * <span className="font-normal text-muted-foreground">(নাম বা নম্বর লিখলে পুরাতন কাস্টমার খুঁজে দেবে)</span></Label>
-                  <Input
-                    value={customerName}
-                    onChange={(e) => { setCustomerName(e.target.value); setLookupField('name'); setPickedCustomer(null); }}
-                    onFocus={() => setLookupField('name')}
-                    onBlur={() => setLookupField((f) => (f === 'name' ? null : f))}
-                    placeholder="Customer name"
-                    autoComplete="off"
-                  />
-                  <CustomerSuggestions term={customerName} open={lookupField === 'name'} onPick={pickCustomer} />
-                  {pickedCustomer && (
-                    <p className={`text-xs font-medium ${pickedCustomer.blocked ? 'text-destructive' : 'text-emerald-700'}`} data-testid="picked-customer-note">
-                      {pickedCustomer.blocked ? 'ব্লকড কাস্টমার — সাবধান। ' : pickedCustomer.orders > 0 ? 'পুরাতন কাস্টমার। ' : 'আগে চেকআউট করেছিল। '}আগের অর্ডার: {pickedCustomer.orders}টি{pickedCustomer.delivered !== undefined ? ` (ডেলিভারি ${pickedCustomer.delivered}, বাতিল/ফেরত ${pickedCustomer.failed ?? 0})` : ''}। নাম ও ঠিকানা আপনা-আপনি বসেছে।
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-2">
+                {pickedCustomer && (
+                  <p className={`rounded-md px-2.5 py-1.5 text-xs font-medium ${pickedCustomer.blocked ? 'bg-destructive/10 text-destructive' : 'bg-emerald-50 text-emerald-700'}`} data-testid="picked-customer-note">
+                    {pickedCustomer.blocked ? 'ব্লকড কাস্টমার — সাবধান। ' : pickedCustomer.orders > 0 ? 'পুরাতন কাস্টমার। ' : 'আগে চেকআউট করেছিল। '}আগের অর্ডার: {pickedCustomer.orders}টি{pickedCustomer.delivered !== undefined ? ` (ডেলিভারি ${pickedCustomer.delivered}, বাতিল/ফেরত ${pickedCustomer.failed ?? 0})` : ''}। নাম ও ঠিকানা আপনা-আপনি বসেছে।
+                  </p>
+                )}
+                <div className="space-y-1.5">
                   <Label>Address *</Label>
                   <Textarea value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Full delivery address" rows={2} />
                 </div>
-                <div className="space-y-2">
-                  <Label>Notes</Label>
-                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Order notes" rows={2} />
+                <div className="space-y-1.5">
+                  <Label>Delivery area *</Label>
+                  <RadioGroup value={shippingZone || ''} onValueChange={(v) => setShippingZone(v as ShippingZone)} className="flex flex-col gap-2 sm:flex-row">
+                    {zoneCard('inside_dhaka', 'cz_inside', 'Inside Dhaka', shippingRates?.inside_dhaka ?? 60)}
+                    {zoneCard('outside_dhaka', 'cz_outside', 'Outside Dhaka', shippingRates?.outside_dhaka ?? 120)}
+                  </RadioGroup>
                 </div>
-              </div>
+              </section>
 
-              <div className="space-y-1">
-                <Label>Order came from *</Label>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Order came from">
-                  {MANUAL_CHANNELS.map((c) => (
-                    <button key={c} type="button" role="radio" aria-checked={channel === c} onClick={() => setChannel(c)}
-                      className={`rounded-full border px-3 py-1 text-xs ${channel === c ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}>{CHANNEL_LABEL[c]}</button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Facebook Attribution (Optional) */}
-              <div className="space-y-3">
-                <h3 className="font-semibold text-sm">Facebook Attribution (Optional)</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Source</Label>
-                    <select
-                      value={fbSource}
-                      onChange={(e) => setFbSource(e.target.value)}
-                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                    >
-                      <option value="">Select...</option>
-                      <option value="facebook">Facebook</option>
-                      <option value="instagram">Instagram</option>
-                      <option value="whatsapp">WhatsApp</option>
-                      <option value="manual">Manual</option>
-                      <option value="organic">Organic</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Facebook Click ID (fbclid)</Label>
-                    <Input value={fbClickId} onChange={(e) => setFbClickId(e.target.value)} placeholder="fbclid..." className="h-9 text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">fbp</Label>
-                    <Input value={fbp} onChange={(e) => setFbp(e.target.value)} placeholder="fb.1.xxx" className="h-9 text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">fbc</Label>
-                    <Input value={fbc} onChange={(e) => setFbc(e.target.value)} placeholder="fb.1.xxx" className="h-9 text-xs" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Shipping Zone */}
-              <div className="space-y-2">
-                <h3 className="font-semibold text-sm">Shipping Zone</h3>
-                <RadioGroup value={shippingZone || ''} onValueChange={(v) => setShippingZone(v as ShippingZone)}>
-                  <div className="flex gap-3">
-                    <div className="flex-1 flex items-center justify-between p-2.5 border rounded-lg">
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="inside_dhaka" id="cz_inside" />
-                        <Label htmlFor="cz_inside" className="text-sm">Inside Dhaka</Label>
-                      </div>
-                      <span className="text-sm font-medium">৳{freeShipping ? 0 : shippingRates?.inside_dhaka ?? 60}</span>
-                    </div>
-                    <div className="flex-1 flex items-center justify-between p-2.5 border rounded-lg">
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="outside_dhaka" id="cz_outside" />
-                        <Label htmlFor="cz_outside" className="text-sm">Outside Dhaka</Label>
-                      </div>
-                      <span className="text-sm font-medium">৳{freeShipping ? 0 : shippingRates?.outside_dhaka ?? 120}</span>
-                    </div>
-                  </div>
-                </RadioGroup>
-              </div>
-
-              {/* Products */}
-              <div className="space-y-2">
-                <h3 className="font-semibold text-sm">Add Products</h3>
+              <section className="space-y-2 rounded-xl border p-3">
+                <h3 className="text-sm font-semibold"><span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">2</span>Products</h3>
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input value={productSearch} onChange={(e) => setProductSearch(e.target.value)} placeholder="Search products..." className="pl-10" />
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input value={productSearch} onChange={(e) => setProductSearch(e.target.value)} placeholder="Search by name or SKU…" className="pl-10" />
                 </div>
-
-                <ScrollArea className="h-52 border rounded-lg">
+                <p className="text-xs text-muted-foreground">Tap a product, then tap the size / pack to add it. Tap again to add one more.</p>
+                <ScrollArea className="h-64 rounded-lg border">
                   {productsLoading ? (
-                    <div className="flex items-center justify-center h-full p-8">
-                      <Loader2 className="h-6 w-6 animate-spin" />
-                    </div>
+                    <div className="flex h-full items-center justify-center p-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
                   ) : filteredProducts.length === 0 ? (
                     <div className="p-4 text-center text-sm text-muted-foreground">No products found</div>
                   ) : (
-                    <div className="p-1.5 space-y-1">
+                    <div className="space-y-1 p-1.5">
                       {filteredProducts.map((product) => (
-                        <div key={product.id}>
-                          <div
-                            onClick={() => setSelectedProduct(selectedProduct?.id === product.id ? null : product)}
-                            className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer hover:bg-muted transition-colors ${selectedProduct?.id === product.id ? 'bg-primary/10 ring-1 ring-primary/30' : ''}`}
-                          >
+                        <div key={product.id} className={`rounded-lg transition-colors ${selectedProduct?.id === product.id ? 'bg-primary/5 ring-1 ring-primary/30' : ''}`}>
+                          <div onClick={() => setSelectedProduct(selectedProduct?.id === product.id ? null : product)} className="flex cursor-pointer items-center gap-2.5 rounded-lg p-2 hover:bg-muted">
                             {product.image_url ? (
-                              <img src={adminThumbUrl(product.image_url, 36)} alt={product.name_en} loading="lazy" decoding="async" className="w-9 h-9 object-cover rounded" />
+                              <img src={adminThumbUrl(product.image_url, 36)} alt={product.name_en} loading="lazy" decoding="async" className="h-9 w-9 rounded object-cover" />
                             ) : (
-                              <div className="w-9 h-9 bg-muted rounded flex items-center justify-center">
-                                <Package className="h-4 w-4 text-muted-foreground" />
-                              </div>
+                              <div className="flex h-9 w-9 items-center justify-center rounded bg-muted"><Package className="h-4 w-4 text-muted-foreground" /></div>
                             )}
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm truncate">{product.name_en}</p>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{product.name_en}</p>
                               <p className="text-xs text-muted-foreground">৳{product.price} · {product.variants.length} variants</p>
                             </div>
                           </div>
-
-                          {/* Inline variant selection */}
                           {selectedProduct?.id === product.id && (
-                            <div className="ml-11 mt-1 mb-2 flex flex-wrap gap-1.5">
+                            <div className="mb-2 ml-12 mr-2 flex flex-wrap gap-1.5">
                               {product.variants.map((v) => (
-                                <Button
-                                  key={v.id}
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-7 text-xs gap-1"
-                                  onClick={(e) => { e.stopPropagation(); handleAddItem(product, v); }}
-                                >
-                                  {v.color_hex && (
-                                    <span className="w-3 h-3 rounded-full border" style={{ backgroundColor: v.color_hex }} />
-                                  )}
+                                <Button key={v.id} variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={(e) => { e.stopPropagation(); handleAddItem(product, v); }}>
+                                  {v.color_hex && <span className="h-3 w-3 rounded-full border" style={{ backgroundColor: v.color_hex }} />}
                                   {[v.size_name, v.color_name].filter(Boolean).join(' · ') || 'Standard'}
                                   {v.price != null && <span className="opacity-80">৳{v.price}</span>}
                                   <span className="opacity-60">({v.stock})</span>
-                                  <Plus className="h-3 w-3 ml-0.5" />
+                                  <Plus className="ml-0.5 h-3 w-3" />
                                 </Button>
                               ))}
                             </div>
@@ -516,106 +443,101 @@ const CreateOrderModal = ({ open, onOpenChange }: CreateOrderModalProps) => {
                     </div>
                   )}
                 </ScrollArea>
-              </div>
+              </section>
             </div>
 
-            {/* Right Column */}
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <h3 className="font-semibold text-sm">Order Items ({orderItems.length})</h3>
+            {/* Right: the order itself */}
+            <div className="space-y-3 lg:sticky lg:top-0 lg:self-start">
+              <section className="space-y-3 rounded-xl border bg-muted/30 p-3">
+                <h3 className="text-sm font-semibold"><span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">3</span>Order Items ({orderItems.length})</h3>
                 {orderItems.length === 0 ? (
-                  <div className="p-6 border rounded-lg text-center text-muted-foreground">
-                    <Package className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <div className="rounded-lg border border-dashed bg-background p-5 text-center text-muted-foreground">
+                    <Package className="mx-auto mb-1.5 h-7 w-7 opacity-50" />
                     <p className="text-sm">No items added yet</p>
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                  <div className="max-h-56 space-y-2 overflow-y-auto">
                     {orderItems.map((item, index) => (
-                      <div key={`${item.variant.id}`} className="flex items-center gap-2.5 p-2.5 border rounded-lg">
+                      <div key={`${item.variant.id}`} className="flex items-center gap-2.5 rounded-lg border bg-background p-2">
                         {item.product.image_url ? (
-                          <img src={adminThumbUrl(item.product.image_url, 40)} alt={item.product.name_en} loading="lazy" decoding="async" className="w-10 h-10 object-cover rounded" />
+                          <img src={adminThumbUrl(item.product.image_url, 40)} alt={item.product.name_en} loading="lazy" decoding="async" className="h-10 w-10 rounded object-cover" />
                         ) : (
-                          <div className="w-10 h-10 bg-muted rounded flex items-center justify-center">
-                            <Package className="h-5 w-5 text-muted-foreground" />
-                          </div>
+                          <div className="flex h-10 w-10 items-center justify-center rounded bg-muted"><Package className="h-5 w-5 text-muted-foreground" /></div>
                         )}
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate">{item.product.name_en}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {[item.variant.size_name, item.variant.color_name].filter(Boolean).join(' · ') || 'Standard'} | ৳{unitOf(item)}
-                          </p>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{item.product.name_en}</p>
+                          <p className="text-xs text-muted-foreground">{[item.variant.size_name, item.variant.color_name].filter(Boolean).join(' · ') || 'Standard'} | ৳{unitOf(item)}</p>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(index, -1)} disabled={item.quantity <= 1}>
-                            <Minus className="h-3 w-3" />
-                          </Button>
+                        <div className="flex items-center gap-1">
+                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(index, -1)} disabled={item.quantity <= 1}><Minus className="h-3 w-3" /></Button>
                           <span className="w-6 text-center text-sm">{item.quantity}</span>
-                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(index, 1)}>
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveItem(index)}>
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
+                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(index, 1)}><Plus className="h-3 w-3" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveItem(index)}><Trash2 className="h-3 w-3" /></Button>
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
-              </div>
 
-              {/* Summary */}
-              <div className="p-3 border rounded-lg space-y-2">
-                <h3 className="font-semibold text-sm">Order Summary</h3>
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span>৳{subtotal}</span>
+                <div className="space-y-1.5">
+                  <Label>Order came from *</Label>
+                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Order came from">
+                    {MANUAL_CHANNELS.map((c) => (
+                      <button key={c} type="button" role="radio" aria-checked={channel === c} onClick={() => setChannel(c)}
+                        className={`rounded-full border px-3 py-1 text-xs ${channel === c ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'}`}>{CHANNEL_LABEL[c]}</button>
+                    ))}
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Shipping</span>
-                    <span>৳{shippingCost}</span>
-                  </div>
-                  {/* Discount */}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Notes</Label>
+                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Order notes" rows={2} className="bg-background" />
+                </div>
+
+                <div className="space-y-1.5 rounded-lg border bg-background p-3 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>৳{subtotal}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Shipping</span><span>৳{shippingCost}</span></div>
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Discount</span>
                     {validDiscount > 0 ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-green-600 font-medium">-৳{validDiscount}</span>
-                        <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setDiscountModalOpen(true)}>
-                          <Tag className="h-3 w-3" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => { setDiscountAmount(0); setDiscountNote(''); }}>
-                          <X className="h-3 w-3" />
-                        </Button>
+                        <span className="font-medium text-green-600">-৳{validDiscount}</span>
+                        <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setDiscountModalOpen(true)}><Tag className="h-3 w-3" /></Button>
+                        <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => { setDiscountAmount(0); setDiscountNote(''); }}><X className="h-3 w-3" /></Button>
                       </div>
                     ) : (
-                      <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setDiscountModalOpen(true)}>
-                        <Tag className="h-3 w-3" /> Apply
-                      </Button>
+                      <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setDiscountModalOpen(true)}><Tag className="h-3 w-3" /> Apply</Button>
                     )}
                   </div>
-                  {discountNote && validDiscount > 0 && (
-                    <p className="text-xs text-muted-foreground italic pl-1">{discountNote}</p>
-                  )}
+                  {discountNote && validDiscount > 0 && <p className="pl-1 text-xs italic text-muted-foreground">{discountNote}</p>}
                   <Separator />
-                  <div className="flex justify-between font-semibold">
-                    <span>Total</span>
-                    <span className="text-primary">৳{total}</span>
-                  </div>
+                  <div className="flex justify-between text-base font-semibold"><span>Total</span><span className="text-primary">৳{total}</span></div>
                 </div>
-              </div>
 
-              <Button
-                onClick={() => createOrderMutation.mutate()}
-                disabled={createOrderMutation.isPending || orderItems.length === 0}
-                className="w-full h-11"
-              >
-                {createOrderMutation.isPending ? (
-                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating Order...</>
-                ) : (
-                  'Create Order'
-                )}
-              </Button>
+                <Button onClick={() => createOrderMutation.mutate()} disabled={createOrderMutation.isPending || orderItems.length === 0} className="h-11 w-full">
+                  {createOrderMutation.isPending ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating Order...</>) : 'Create Order'}
+                </Button>
+              </section>
+
+              <details className="rounded-xl border p-3 text-sm">
+                <summary className="cursor-pointer font-semibold">Facebook Attribution (Optional)</summary>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Source</Label>
+                    <select value={fbSource} onChange={(e) => setFbSource(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      <option value="">Select...</option>
+                      <option value="facebook">Facebook</option>
+                      <option value="instagram">Instagram</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="manual">Manual</option>
+                      <option value="organic">Organic</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1"><Label className="text-xs">Facebook Click ID (fbclid)</Label><Input value={fbClickId} onChange={(e) => setFbClickId(e.target.value)} placeholder="fbclid..." className="h-9 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">fbp</Label><Input value={fbp} onChange={(e) => setFbp(e.target.value)} placeholder="fb.1.xxx" className="h-9 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">fbc</Label><Input value={fbc} onChange={(e) => setFbc(e.target.value)} placeholder="fb.1.xxx" className="h-9 text-xs" /></div>
+                </div>
+              </details>
             </div>
           </div>
         </div>
